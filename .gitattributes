@@ -1,0 +1,16 @@
+* text=auto
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.lua text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+*.vmt text eol=lf
+*.vtf binary
+*.mdl binary
+*.vtx binary
+*.vvd binary
+*.phy binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.png binary

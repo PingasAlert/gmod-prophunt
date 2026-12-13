@@ -1,0 +1,8 @@
+"ph_standalone"
+{
+    "base"       "base"
+    "title"      "Prop Hunt Standalone"
+    "category"   "pvp"
+    "menusystem" "1"
+    "maps"       "^ph_"
+}

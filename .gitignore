@@ -1,0 +1,36 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.cfg
+*.pem
+*.key
+*.pfx
+.vscode/
+.idea/
+
+# Game data, local builds, and Workshop packages
+/cache/
+/data/
+/downloads/
+/logs/
+/build/
+/dist/
+*.log
+*.gma
+*.bsp
+*.dmp
+
+# Local workspace references and backups
+/_server/
+/_backups/
+/_remote_check/
+/_decompiled/
+/_workshop_extracted/
+/_*_source/
+/node_modules/
+*.bak
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
