@@ -1,0 +1,161 @@
+-- Run with Lua 5.4 from the repository root. These checks simulate the two
+-- Lua realms and Derma events. Dedicated server timing is tested separately.
+local source = "addons/ph_dev_menu/lua/"
+local function noop() end
+local function copy(t)
+    local result = {}
+    for k,v in pairs(t) do result[k] = v end
+    return result
+end
+local now, lan, messages = 10, true, {}
+local function actor(id, role)
+    return {
+        UserID = function() return id end, IsBot = function() return false end,
+        IsSuperAdmin = function() return role == "superadmin" end,
+        IsListenServerHost = function() return false end,
+        IsPlayer = function() return true end, ChatPrint = noop
+    }
+end
+local owner, guest = actor(4, "superadmin"), actor(5, "user")
+local function realm(server)
+    local r = setmetatable({ SERVER = server, CLIENT = not server }, {__index = _G})
+    r.receivers, r.commands, r.hooks = {}, {}, {}
+    r.engine = {ActiveGamemode = function() return "prop_hunt" end}
+    r.GAMEMODE = {Name = "Prop Hunt (Hide'n'Seek)", RoundLength = 300, RoundPostLength = 8,
+        OnPreRoundStart = noop, InRound = function() return true end}
+    r.HUNTER_BLINDLOCK_TIME, r.TAUNT_DELAY, r.HUNTER_FIRE_PENALTY = 30, 2, 5
+    r.player = {GetHumans = function() return {owner, guest} end}
+    r.IsValid = function(p) return p and not p.removed end
+    r.GetConVar = function() return {GetBool = function() return lan end} end
+    r.util = {AddNetworkString = noop}
+    r.RealTime = function() return now end
+    r.CurTime = r.RealTime
+    r.GetGlobalFloat = function(key) return key == "RoundEndTime" and 300 or 0 end
+    r.GetGlobalBool = function() return true end
+    r.GetGlobalInt = function(_, fallback) return fallback end
+    r.SetGlobalInt = function(_, value) r.published = value end
+    r.hook = {Add = function(_, key, fn) r.hooks[key] = fn end}
+    r.concommand = {Add = function(key, fn) r.commands[key] = fn end}
+    r.AddCSLuaFile = noop
+    r.game = { GetMap = function() return "ph_urbandecay" end }
+    local packet
+    local function write(value, size)
+        packet.bits = packet.bits + (size or 0)
+        table.insert(packet.items, value)
+    end
+    local function read() return table.remove(packet.items, 1) end
+    local function send() messages[#messages + 1] = packet end
+    r.net = {
+        Start = function(name) packet = {name = name, items = {}, bits = 0} end,
+        Send = send, SendToServer = send,
+        Receive = function(name, fn) r.receivers[name] = fn end,
+        WriteString = write, WriteUInt = write, WriteBool = function(value) write(value, 1) end,
+        ReadUInt = read, ReadString = read, ReadBool = read
+    }
+    function r.deliver(to)
+        packet = assert(table.remove(messages, 1), "missing message")
+        r.receivers[packet.name](packet.bits, to)
+    end
+    r.include = function(path) return assert(loadfile(source .. path, "t", r))() end
+    return r
+end
+
+local s, c = realm(true), realm(false)
+local nodes, buttons = {}, {}
+c.ScrW, c.ScrH = function() return 1280 end, function() return 720 end
+c.Color = function(...) return {...} end
+c.surface = {CreateFont = noop, SetDrawColor = noop, DrawRect = noop}
+c.TEXT_ALIGN_LEFT, c.TEXT_ALIGN_CENTER, c.TEXT_ALIGN_RIGHT = 0, 1, 2
+c.table = setmetatable({ Copy = copy }, {__index = table})
+c.math = setmetatable({Clamp = function(v, low, high) return math.max(low, math.min(v, high)) end,
+    Round = function(n) return math.floor(n + 0.5) end}, {__index = math})
+local painting
+c.draw = { RoundedBox = noop, SimpleText = function(text)
+    if painting.kind == "DButton" then buttons[text] = painting end
+end }
+local widget = {
+    SetMouseInputEnabled = noop, SetCursor = noop, MouseCapture = noop, SetTitle = noop,
+    ShowCloseButton = noop, Center = noop, MakePopup = noop, SetText = noop, SetTooltip = noop,
+    SetSize = function(self,w,h) self.w,self.h = w,h end,
+    SetPos = function(self,x,y) self.x,self.y = x,y end,
+    GetCanvas = function(self) return self end, IsHovered = function() return false end,
+    GetWide = function(self) return self.w end, CursorPos = function(self) return self.pointer,0 end,
+    IsEnabled = function(self) return self.enabled ~= false end,
+    SetEnabled = function(self,b) self.enabled = b end,
+    Remove = function(self) self.removed = true end
+}
+c.MOUSE_LEFT = 1
+c.vgui = {Create = function(kind,parent)
+    local p = setmetatable({kind = kind,parent = parent}, {__index = widget})
+    nodes[#nodes+1] = p
+    return p
+end}
+local function paint()
+    for _,p in ipairs(nodes) do
+        painting = p
+        if p.Think then p:Think() end
+        if p.Paint then p:Paint(p.w,p.h) end
+    end
+end
+
+s.include("autorun/phdev_boot.lua")
+c.include("autorun/phdev_boot.lua")
+local D, ui = s.PHDevMenu, c.PHDevMenu
+assert(D.allowed(owner) and not D.allowed(guest))
+lan = false
+assert(not D.allowed(owner))
+s.commands.phdev(owner)
+assert(#messages == 0)
+lan = true
+s.commands.phdev_grant(guest, "phdev_grant", {"5"})
+assert(not D.allowed(guest), "a client cannot grant privileges")
+s.commands.phdev_grant(nil, "phdev_grant", {"5"})
+assert(D.allowed(guest))
+c.deliver()
+s.commands.phdev_revoke(nil, "phdev_revoke", {"5"})
+c.deliver()
+assert(not D.allowed(guest) and ui.frame.removed)
+nodes = {}
+s.commands.phdev(owner)
+c.deliver()
+paint()
+assert(ui.model.draft.hide == 30 and not buttons.Apply:IsEnabled())
+buttons["+"]:DoClick()
+assert(ui.model.draft.pause == 9)
+buttons.Revert:DoClick()
+assert(ui.model.draft.pause == 8)
+local sliders = {}
+for _,p in ipairs(nodes) do if p.OnCursorMoved then sliders[#sliders+1] = p end end
+assert(#sliders == 5)
+sliders[3].pointer = 0
+sliders[3]:OnMousePressed(1)
+sliders[3]:OnMouseReleased()
+paint()
+assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
+sliders[4].pointer = 0
+sliders[4]:OnMousePressed(1)
+sliders[4]:OnMouseReleased()
+paint()
+assert(buttons.Apply:IsEnabled())
+buttons.Apply:DoClick()
+assert(messages[1].bits == 112)
+s.deliver(guest)
+assert(#messages == 0 and D.state.version == 0)
+now = now + 3
+paint()
+buttons.Apply:DoClick()
+s.deliver(owner)
+c.deliver()
+assert(ui.model.version == 1 and D.state.values.duration == 30)
+assert(s.GAMEMODE.RoundLength == 300 and s.HUNTER_BLINDLOCK_TIME == 30)
+s.GAMEMODE:OnPreRoundStart(2)
+assert(s.GAMEMODE.RoundLength == 30 and s.published == 3)
+s.hooks["PHDev.Refresh"]()
+assert(s.HUNTER_BLINDLOCK_TIME == 3)
+buttons.Defaults:DoClick()
+assert(ui.model.draft.hide == 30 and ui.model.draft.duration == 300)
+buttons["+30 s"]:DoClick()
+assert(messages[1].bits == 17)
+s.deliver(guest)
+assert(#messages == 0)
+print("PASS permissions, serialization, client controls, draft validation and round transitions")

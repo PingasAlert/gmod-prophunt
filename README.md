@@ -1,10 +1,32 @@
 # Prop Hunt for Garry's Mod
 
+## LAN developer menu
+
+The [developer add-on](addons/ph_dev_menu) runs alongside [PropHunt (Hide'n'Seek) – Original](https://steamcommunity.com/sharedfiles/filedetails/?id=135509255) and its bundled Fretta base. It leaves the original files intact.
+
+Copy `addons/ph_dev_menu` to the server's `garrysmod/addons/` folder and restart the LAN server once. Join as a superadmin or listen-server host and type **`!phdev`** in chat or **`phdev`** in the game console. To assign a key, use `bind F6 phdev` only if that key is free.
+
+| Control | When it takes effect |
+| --- | --- |
+| −30 s or +30 s | Immediately changes the current round clock. At least five seconds must remain for hunting. |
+| Wrong prop penalty and taunt cooldown | On **Apply** |
+| Total round time and hiding time | Next round after **Apply**. The hiding period counts toward the total. |
+| Between rounds | Next break after **Apply** |
+| Movement bounds | Local preview of your own prop's movement hull. Toggle it off in the same menu. |
+
+**Revert** discards unsaved edits. **Defaults** stages the starting settings for this map. Press **Apply** to use them. Settings reset on map load. The server rejects invalid or outdated edits and denies access when `sv_lan` is off.
+
+For a temporary tester, run `phdev_grant` in the **server console** to list connected players. Run `phdev_grant <user ID>` to open the menu for that player or `phdev_revoke <user ID>` to withdraw temporary access. Access ends on disconnect or map load. These commands do not change ULX groups.
+
+Run `lua tests/phdev.lua` with Lua 5.4 from the repository root for simulated client and server checks.
+
+## Standalone prototype
+
 A standalone hide-and-seek gamemode built on Garry's Mod's built-in `base` gamemode. It has no dependency on Prop Hunt: Enhanced, X2Z, Fretta, or ULX.
 
 **Development status** — The project has a menu entry and loads shared Lua on both the server and client. Teams, rounds, and disguises are still to come.
 
-## Try the development build
+### Try the standalone build
 
 1. Close Garry's Mod and copy [`gamemodes/ph_standalone`](gamemodes/ph_standalone) into your game's `garrysmod/gamemodes/` directory.
 2. Start Garry's Mod and select **Prop Hunt Standalone** in the gamemode menu.
@@ -12,7 +34,7 @@ A standalone hide-and-seek gamemode built on Garry's Mod's built-in `base` gamem
 
 For a dedicated server, use `+gamemode ph_standalone +map gm_construct` in the launch options. Individual maps may require extra content.
 
-## Project layout
+### Prototype layout
 
 | File | Purpose |
 | --- | --- |
