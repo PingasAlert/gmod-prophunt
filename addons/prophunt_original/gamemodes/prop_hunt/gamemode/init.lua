@@ -216,14 +216,23 @@ end
 hook.Add("InitPostEntity", "PH_RemoveWeaponsAndItems", RemoveWeaponsAndItems)
 
 
--- Called when round ends
-function RoundEnd()
-	for _, pl in pairs(team.GetPlayers(TEAM_HUNTERS)) do
-		pl:Blind(false)
-		pl:UnLock()
+local function releaseHunter(pl)
+	-- Invalidate pending lock and release callbacks for this spawn.
+	pl.PHHunterSpawnGeneration = (pl.PHHunterSpawnGeneration or 0) + 1
+	pl:Blind(false)
+	pl:UnLock()
+end
+
+-- This also runs for silent deaths, which skip the class death callback.
+hook.Add("PostPlayerDeath", "PH_ReleaseHunter", function(pl)
+	if pl:Team() == TEAM_HUNTERS then releaseHunter(pl) end
+end)
+
+function GM:OnRoundEnd()
+	for _, pl in ipairs(team.GetPlayers(TEAM_HUNTERS)) do
+		releaseHunter(pl)
 	end
 end
-hook.Add("RoundEnd", "PH_RoundEnd", RoundEnd)
 
 
 -- This is called when the round time ends (props win)

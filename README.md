@@ -47,7 +47,11 @@ Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn 
 
 ## Round timing
 
-The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. Clock adjustments update the shared deadline and the timer from the same remaining-time value. A game length of zero or less means unlimited time.
+The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.
+
+Hunters regain their view and movement when hiding ends, when they die or when the round ends early. Pending callbacks from a previous spawn cannot lock or release a Hunter in a later round.
+
+Run `lua tests/rounds.lua` from the repository root with Lua 5.4 to simulate round transitions, Hunter cleanup, clock changes and competing round results.
 
 ## Taunts
 

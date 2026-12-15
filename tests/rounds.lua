@@ -1,0 +1,182 @@
+-- Run from the repository root with Lua 5.4. Use the real round callbacks
+-- and control the clock so deaths, timeouts and old callbacks can overlap.
+local modes = "addons/prophunt_original/gamemodes/"
+local gm = {RoundBased=true, RoundLimit=4, RoundPreStartTime=0, RoundLength=120,
+    RoundPostLength=3, PHConfig={startRound=function() end}}
+local H, P = 1, 2
+local now, globals, timers, hooks = 0, {}, {}, {}
+local scores, messages, roster = {}, {}, {}
+local function noop() end
+local function get(key, fallback)
+    if globals[key] == nil then return fallback end
+    return globals[key]
+end
+local function set(key, value) globals[key] = value end
+local function near(a,b) return math.abs(a-b) < 0.0001 end
+local function players(id)
+    local list = {}
+    for _, pl in ipairs(roster) do
+        if pl:Team() == id then list[#list+1] = pl end
+    end
+    return list
+end
+
+local timer = {}
+function timer.Create(name, delay, reps, fn)
+    timers[name] = {at=now+delay, reps=reps, fn=fn}
+end
+function timer.Exists(name) return timers[name] ~= nil end
+function timer.Remove(name) timers[name] = nil end
+timer.Destroy = timer.Remove
+function timer.TimeLeft(name) return timers[name] and timers[name].at - now end
+function timer.Adjust(name, delay, reps, fn)
+    if not timers[name] then return false end
+    timer.Create(name, delay, reps, fn or timers[name].fn)
+    -- Dedicated servers can successfully adjust without returning true.
+end
+local delayed = {}
+function timer.Simple(delay, fn)
+    delayed[#delayed+1] = {at=now+delay, fn=fn}
+end
+local function advance(seconds)
+    local target = now + seconds
+    while true do
+        local index
+        for i, task in ipairs(delayed) do
+            if task.at <= target and (not index or task.at < delayed[index].at) then index = i end
+        end
+        if not index then break end
+        local task = table.remove(delayed, index)
+        now = task.at
+        task.fn()
+    end
+    now = target
+end
+local function fire(name)
+    local task = assert(timers[name], "missing timer "..name)
+    assert(task.reps == 1 and task.at >= now)
+    advance(task.at - now)
+    assert(task == timers[name], "timer was replaced while waiting")
+    timer.Remove(name)
+    task.fn()
+end
+
+local hunterClass, delta
+local env = setmetatable({
+    GM=gm, GAMEMODE=gm, SERVER=true, TEAM_HUNTERS=H, TEAM_PROPS=P, HUNTER_BLINDLOCK_TIME=10,
+    CurTime=function() return now end, timer=timer, engine={TickInterval=function() return 0.015 end},
+    GetGlobalInt=get, GetGlobalBool=get, GetGlobalFloat=get, SetGlobalFloat=set,
+    SetGlobalInt=set, SetGlobalBool=set, SetGlobalString=set, SetGlobalEntity=set,
+    math=setmetatable({Clamp=function(x,a,b) return math.max(a,math.min(x,b)) end}, {__index=math}),
+    isnumber=function(n) return type(n)=="number" end, IsValid=function(p) return p ~= nil end,
+    hook={Add=function(event,key,fn)
+        hooks[event]=hooks[event] or {}
+        hooks[event][key]=fn
+    end},
+    team={GetPlayers=players, NumPlayers=function(id) return #players(id) end,
+        GetName=function(id) return id==H and "Hunters" or "Props" end,
+        AddScore=function(id,n) scores[id]=(scores[id] or 0)+n end},
+    player={GetAll=function() return roster end},
+    player_class={Register=function(name,cls) assert(name=="Hunter") hunterClass=cls end},
+    net={Start=function(name) assert(name=="RoundAddedTime") end, WriteFloat=function(n) delta=n end,
+        Broadcast=function() messages[#messages+1]=delta end, Receive=noop},
+    PHDevMenu={original=function() return true end}, GetConVar=function() return {GetBool=function() return true end} end,
+    concommand={Add=noop}, util={AddNetworkString=noop}, game={CleanUpMap=noop, GetMap=function() return 'gm_construct' end},
+    AddCSLuaFile=noop, include=noop, file={Exists=function() return false end},
+    UTIL_StripAllPlayers=noop, UTIL_FreezeAllPlayers=noop, UTIL_UnFreezeAllPlayers=noop
+}, {__index=_G})
+
+-- Translate the GLua operators used by the bundled sources for stock Lua.
+local function loadGLua(path)
+    local f = assert(io.open(path))
+    local code = f:read("a")
+    f:close()
+    code = code:gsub("//","--"):gsub("!=","~="):gsub("!([%a_(])","not %1")
+               :gsub("&&"," and "):gsub("||"," or ")
+    assert(load(code, "@"..path, "t", env))()
+end
+loadGLua(modes.."fretta/gamemode/round_controller.lua")
+loadGLua(modes.."prop_hunt/gamemode/sh_teams.lua")
+loadGLua(modes.."prop_hunt/gamemode/player_class/class_hunter.lua")
+loadGLua(modes.."prop_hunt/gamemode/init.lua")
+loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
+
+local function actor(id)
+    local pl = {alive=true}
+    function pl:Team() return id end
+    function pl:Alive() return self.alive end
+    function pl:Blind(b) self.blind=b end
+    function pl:Lock() self.locked=true end
+    function pl:UnLock() self.locked=false end
+    function pl:CreateRagdoll() end
+    return pl
+end
+local hunter, prop = actor(H), actor(P)
+function gm:SpawnPropHuntPlayers()
+    for _, pl in ipairs(roster) do pl.alive=true end
+    hunterClass:OnSpawn(hunter)
+end
+function gm:GetTimeLimit() return -1 end
+function gm:EndOfGame() self.IsEndOfGame=true end
+local function die(silent)
+    hunter.alive=false
+    if not silent then hunterClass:OnDeath(hunter) end
+    for _, fn in pairs(hooks.PostPlayerDeath) do fn(hunter) end
+    assert(not hunter.blind and not hunter.locked, "release before spectating")
+end
+local function start(number)
+    fire("Fretta.NextRound")
+    assert(gm:InRound() and globals.RoundNumber==number and hunter.blind)
+    assert(not gm:PreRoundStart(number))
+    fire("Fretta.RoundStart")
+    assert(not gm:RoundStart() and near(timer.TimeLeft("RoundEndTimer"),120))
+    advance(2)
+    assert(hunter.locked and hunter.blind)
+end
+
+gm:StartRoundBasedGame()
+fire("Fretta.NextRound")
+assert(not gm:InRound() and timer.TimeLeft("Fretta.NextRound")==1)
+roster = {hunter,prop}
+start(1)
+local oldTimeout = timers.RoundEndTimer.fn
+die(false)
+advance(0.2)
+assert(not gm:InRound() and scores[P]==1 and not timers.RoundEndTimer and not timers.CheckRoundEnd)
+assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and not scores[H])
+assert(near(timer.TimeLeft("Fretta.NextRound"),3))
+
+start(2)
+oldTimeout()
+assert(gm:InRound() and scores[P]==1, "old timeout ignored")
+assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
+start(3)
+advance(4) -- Past round 2's original release, before round 3's release.
+assert(hunter.blind and hunter.locked, "old release cannot affect the next round")
+die(true)
+advance(0.25)
+assert(scores[P]==2)
+
+start(4)
+advance(8)
+assert(not hunter.blind and not hunter.locked, "normal release")
+local clock, deadline = env.PHDevMenu.clock, globals.RoundEndTime
+local adjust = timer.Adjust
+timer.Adjust = function() return false end
+assert(not clock(4,true) and globals.RoundEndTime==deadline and #messages==0, "reject failed adjustment")
+timer.Adjust = adjust
+assert(not clock(3,true), "ignore requests for a previous round")
+assert(not gm:AddRoundTime(-120), "do not move the deadline into the past")
+assert(not gm:AddRoundTime(math.huge), "reject non-finite input")
+assert(clock(4,true) and near(globals.RoundEndTime,deadline+30) and near(timer.TimeLeft("RoundEndTimer"),140))
+assert(clock(4,false) and near(globals.RoundEndTime,deadline) and near(timer.TimeLeft("RoundEndTimer"),110))
+assert(#messages==2 and messages[1]==30 and messages[2]==-30)
+advance(109.9)
+die(false)
+fire("RoundEndTimer")
+advance(0.25)
+assert(scores[P]==3 and globals.RoundResult==P, "timeout and delayed death score only once")
+assert(not gm:AddRoundTime(30) and not clock(4,true))
+fire("Fretta.NextRound")
+assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])
+print("PASS round transitions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")

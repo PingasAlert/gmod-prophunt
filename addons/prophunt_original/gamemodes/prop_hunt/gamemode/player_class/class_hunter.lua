@@ -45,29 +45,16 @@ function CLASS:OnSpawn(pl)
 			&& GetGlobalFloat("RoundStartTime", 0) == roundStart
 	end
 	
-	--function MyLockFunc()
-	--function MyUnlockFunc()
-	
-	local unblindfunc = function()
-		if ( !isCurrentHunter() ) then return end
-		pl:Blind(false)
-	end
-	local lockfunc = function()
-		if ( !isCurrentHunter() ) then return end
-		pl.Lock(pl)
-	end
-	local unlockfunc = function()
-		if ( !isCurrentHunter() ) then return end
-		pl.UnLock(pl)
-	end
-	
 	if unlock_time > 2 then
 		pl:Blind(true)
-		
-		timer.Simple(unlock_time, unblindfunc)
-		
-		timer.Simple(2, lockfunc)
-		timer.Simple(unlock_time, unlockfunc)
+		timer.Simple(2, function()
+			if isCurrentHunter() then pl:Lock() end
+		end)
+		timer.Simple(unlock_time, function()
+			if !isCurrentHunter() then return end
+			pl:Blind(false)
+			pl:UnLock()
+		end)
 	end
 end
 
@@ -75,7 +62,6 @@ end
 -- Called when a player dies with this class
 function CLASS:OnDeath(pl, attacker, dmginfo)
 	pl:CreateRagdoll()
-	pl:UnLock()
 end
 
 

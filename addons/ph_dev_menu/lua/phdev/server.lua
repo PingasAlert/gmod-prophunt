@@ -42,7 +42,7 @@ function D.clock(number, add)
         or revisedEnd < GetGlobalFloat("RoundStartTime", now) + HUNTER_BLINDLOCK_TIME + 5 then
         return false, "Keep 5 seconds to hunt and under 1 hour left."
     end
-    if not GAMEMODE:AddRoundTime(delta) then return false, "The round clock has already ended." end
+    if not GAMEMODE:AddRoundTime(delta) then return false, "Could not update the round clock." end
     return true, add and "Added 30 seconds." or "Removed 30 seconds."
 end
 

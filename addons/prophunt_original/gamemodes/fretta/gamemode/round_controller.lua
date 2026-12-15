@@ -78,18 +78,19 @@ function GM:AddRoundTime( fAddedTime )
 	if ( !isnumber( fAddedTime ) || fAddedTime != fAddedTime || fAddedTime == 0 ) then return false end
 
 	local now = CurTime()
-	local roundNumber = GetGlobalInt( "RoundNumber" )
-	local endTime = GetGlobalFloat( "RoundEndTime", 0 ) + fAddedTime
+	local oldEnd = GetGlobalFloat( "RoundEndTime", 0 )
+	if ( oldEnd <= now ) then return false end
+	local endTime = oldEnd + fAddedTime
 	local remaining = endTime - now
-	if ( remaining <= 0 ) then return false end
+	if ( remaining <= 0 || remaining == math.huge ) then return false end
 
+	-- Keep the original callback. Some server builds adjust the timer without
+	-- returning true, so verify the actual deadline to within one server tick.
+	timer.Adjust( "RoundEndTimer", remaining, 1 )
+	local actual = timer.TimeLeft( "RoundEndTimer" )
+	if ( !actual || actual <= 0 || math.abs( actual - remaining ) > engine.TickInterval() ) then return false end
 	SetGlobalFloat( "RoundEndTime", endTime )
-	timer.Adjust( "RoundEndTimer", remaining, 1, function()
-		if ( GAMEMODE:InRound() && GetGlobalInt( "RoundNumber" ) == roundNumber ) then
-			GAMEMODE:RoundTimerEnd()
-		end
-	end )
-	
+
 	net.Start( "RoundAddedTime" )
 		net.WriteFloat( fAddedTime )
 	net.Broadcast()
