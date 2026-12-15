@@ -35,6 +35,10 @@ Before spawning, the server corrects gaps larger than one with the fewest possib
 
 Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16, team picker callbacks and round announcements.
 
+## Taunts
+
+The built-in F3 random taunt is disabled for both teams. The original sounds remain in the repository. The separate ULX taunt menu has not been installed yet.
+
 ## Server configuration
 
 The gamemode owns the [five shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.
@@ -54,7 +58,7 @@ The server uses the original defaults unless a map script or a server profile ov
 | Key | Allowed integers | Unit |
 | --- | --- | --- |
 | `penalty` | 0–50 | HP |
-| `taunt` | 1–30 | seconds |
+| `taunt` | 1–30 | seconds, retained for compatibility while stock taunts are disabled |
 | `duration` | 30–900 | seconds, including hiding |
 | `hide` | 3–120 | seconds |
 | `pause` | 3–30 | seconds |
@@ -80,7 +84,7 @@ Install both add-ons from this checkout together and start the LAN server. Join 
 | Control | When it takes effect |
 | --- | --- |
 | −30 s or +30 s | Immediately changes the current round clock. At least five seconds must remain for hunting. |
-| Wrong prop penalty and taunt cooldown | On **Apply** |
+| Wrong prop penalty | On **Apply** |
 | Total round time and hiding time | Next round after **Apply**. The hiding period counts toward the total. |
 | Between rounds | Next break after **Apply** |
 | Movement bounds | Local preview of your own prop's movement hull. Toggle it off in the same menu. |

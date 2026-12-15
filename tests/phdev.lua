@@ -170,15 +170,20 @@ buttons.Revert:DoClick()
 assert(ui.model.draft.pause == 8)
 local sliders = {}
 for _,p in ipairs(nodes) do if p.OnCursorMoved then sliders[#sliders+1] = p end end
-assert(#sliders == 5)
+assert(#sliders == 4, "hide the inactive stock taunt cooldown")
+ui.model.saved.taunt = 9
+buttons.Defaults:DoClick()
+assert(ui.model.draft.taunt == 9, "defaults preserve the hidden cooldown")
+ui.model.saved.taunt = ui.model.initial.taunt
+buttons.Revert:DoClick()
+sliders[2].pointer = 0
+sliders[2]:OnMousePressed(1)
+sliders[2]:OnMouseReleased()
+paint()
+assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
 sliders[3].pointer = 0
 sliders[3]:OnMousePressed(1)
 sliders[3]:OnMouseReleased()
-paint()
-assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
-sliders[4].pointer = 0
-sliders[4]:OnMousePressed(1)
-sliders[4]:OnMouseReleased()
 paint()
 assert(buttons.Apply:IsEnabled())
 buttons.Apply:DoClick()

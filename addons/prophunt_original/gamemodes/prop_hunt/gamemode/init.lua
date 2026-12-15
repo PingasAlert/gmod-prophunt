@@ -32,10 +32,6 @@ USABLE_PROP_ENTITIES = {
 }
 
 
--- Send the required resources to the client
-for _, taunt in pairs(HUNTER_TAUNTS) do resource.AddFile("sound/"..taunt) end
-for _, taunt in pairs(PROP_TAUNTS) do resource.AddFile("sound/"..taunt) end
-
 -- Called when an entity takes damage
 function EntityTakeDamage(ent, dmginfo)
     local att = dmginfo:GetAttacker()
@@ -142,22 +138,8 @@ function GM:PlayerUse(pl, ent)
 	return true
 end
 
--- Called when player presses [F3]. Plays a taunt for their team
-function GM:ShowSpare1(pl)
-	if GAMEMODE:InRound() && pl:Alive() && (pl:Team() == TEAM_HUNTERS || pl:Team() == TEAM_PROPS) && pl.last_taunt_time + TAUNT_DELAY <= CurTime() && #PROP_TAUNTS > 1 && #HUNTER_TAUNTS > 1 then
-		repeat
-			if pl:Team() == TEAM_HUNTERS then
-				rand_taunt = table.Random(HUNTER_TAUNTS)
-			else
-				rand_taunt = table.Random(PROP_TAUNTS)
-			end
-		until rand_taunt != pl.last_taunt
-		
-		pl.last_taunt_time = CurTime()
-		pl.last_taunt = rand_taunt
-		
-		pl:EmitSound(rand_taunt, 100)
-	end	
+-- Replace the stock F3 handler even on Lua refresh. Add-on hooks can still use it.
+function GM:ShowSpare1()
 end
 
 --[[
@@ -211,7 +193,6 @@ function PlayerSpawn(pl)
 	pl:SetRenderMode( RENDERMODE_TRANSALPHA )
 	pl:UnLock()
 	pl:ResetHull()
-	pl.last_taunt_time = 0
 	
 	umsg.Start("ResetHull", pl)
 	umsg.End()

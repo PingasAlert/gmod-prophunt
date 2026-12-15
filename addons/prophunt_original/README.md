@@ -33,9 +33,6 @@ A: You need to be in the "hiders" team, obviously. If so, place yourself in fron
 Q: How do I swap team? 
 A: Just press 'F2' 
 
-Q: How can I taunt? <-- MUST TRY! 
-A: Just press 'F3' when in prop mode. 
-
 Q: How do i lock where my prop is facing?
 A: Just press 'R' when looking at the direction you like when in prop mode. 
 
