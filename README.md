@@ -27,11 +27,13 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hi
 
 **Auto-assign** joins the smaller of Hunters and Props, with a random choice on ties. You can also pick a side or spectate. The picker shows roster counts, including eliminated players. Spectators and unassigned players do not count toward either side.
 
+The first round waits for someone to join Hunters or Props. One player is enough for solo testing. Joining during a round keeps the current round running, and you spawn at the start of the next one. Hold **TAB** to view the scoreboard above the team, round and time display.
+
 The server checks each request against the same [team rules](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_teams.lua) as the picker. Players already on a side can switch directly to the other side only between rounds, and only if the move keeps the teams balanced or narrows an existing gap. Fretta's team-switch cooldown still applies. These choices refer to the current roster. Teams normally trade roles at the next round.
 
 Before spawning, the server corrects gaps larger than one with the fewest possible changes. It prioritizes bots, then players least recently reassigned, then newer arrivals. With normal role rotation enabled, a player selected for balance stays on their current side for that round. The correction never kills or respawns a player. Setting `SWAP_TEAMS_EVERY_ROUND` to `0` in the original configuration disables rotation even after a team scores.
 
-Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16 and the team picker callbacks.
+Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16, team picker callbacks and round announcements.
 
 ## Server configuration
 

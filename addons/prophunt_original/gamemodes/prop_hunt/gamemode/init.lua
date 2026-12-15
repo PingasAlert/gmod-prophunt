@@ -36,28 +36,6 @@ USABLE_PROP_ENTITIES = {
 for _, taunt in pairs(HUNTER_TAUNTS) do resource.AddFile("sound/"..taunt) end
 for _, taunt in pairs(PROP_TAUNTS) do resource.AddFile("sound/"..taunt) end
 
--- Called alot
-function GM:CheckPlayerDeathRoundEnd()
-	if !GAMEMODE.RoundBased || !GAMEMODE:InRound() then 
-		return
-	end
-
-	local Teams = GAMEMODE:GetTeamAliveCounts()
-
-	if table.Count(Teams) == 0 then
-		GAMEMODE:RoundEndWithResult(1001, "Draw, everyone loses!")
-		return
-	end
-
-	if table.Count(Teams) == 1 then
-		local TeamID = table.GetFirstKey(Teams)
-		GAMEMODE:RoundEndWithResult(TeamID, team.GetName(1).." win!")
-		return
-	end
-	
-end
-
-
 -- Called when an entity takes damage
 function EntityTakeDamage(ent, dmginfo)
     local att = dmginfo:GetAttacker()

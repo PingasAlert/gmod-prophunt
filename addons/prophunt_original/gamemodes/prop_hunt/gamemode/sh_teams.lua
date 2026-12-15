@@ -59,7 +59,7 @@ if CLIENT then
         if self.AllowAutoTeam then
             local auto = picker:AddSelectButton("Auto-assign", function()
                 RunConsoleCommand("autoteam")
-            end, "Join the smaller team. If the teams are tied, either side can be chosen.")
+            end, "Join the smaller team. Ties are decided at random.")
             auto.Think = function(b)
                 local ply = LocalPlayer()
                 b:SetDisabled(not IsValid(ply) or playing(ply:Team()) or
@@ -76,6 +76,26 @@ if CLIENT then
         picker:MakePopup()
     end
     return
+end
+
+-- Fretta retries while the lobby is empty. A single player can still test either side.
+function GM:CanStartRound()
+    return team.NumPlayers(TEAM_HUNTERS) + team.NumPlayers(TEAM_PROPS) > 0
+end
+
+function GM:CheckPlayerDeathRoundEnd(oldTeam)
+    if not self.RoundBased or not self:InRound() or not playing(oldTeam) then return end
+
+    local alive = self:GetTeamAliveCounts()
+    if alive[TEAM_HUNTERS] and alive[TEAM_PROPS] then return end
+    if not self:CanStartRound() then
+        self:RoundEnd()
+    elseif not alive[TEAM_HUNTERS] and not alive[TEAM_PROPS] then
+        self:RoundEndWithResult(1001, "Draw, everyone loses!")
+    else
+        local winner = alive[TEAM_HUNTERS] and TEAM_HUNTERS or TEAM_PROPS
+        self:RoundEndWithResult(winner, team.GetName(winner) .. " win!")
+    end
 end
 
 function GM:PlayerCanJoinTeam(ply, id)

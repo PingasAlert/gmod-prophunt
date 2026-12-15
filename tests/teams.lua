@@ -43,6 +43,43 @@ local function loadTeams(client)
 end
 
 local gm, server = loadTeams(false)
+-- The delayed death check must use the team at the time of the event.
+local observer = add(S)
+local joining = add(U)
+assert(not gm:CanStartRound(), "wait in a spectator-only lobby")
+joining.id = P
+assert(gm:CanStartRound(), "allow solo testing")
+local alive, result, announcement = {}, nil, nil
+gm.RoundBased = true
+function gm:InRound() return active end
+function gm:GetTeamAliveCounts() return alive end
+function gm:RoundEndWithResult(id, text) result, announcement = id, text end
+function gm:RoundEnd() result = "empty" end
+gm:CheckPlayerDeathRoundEnd(H)
+assert(not result, "ignore events between rounds")
+active = true
+gm:CheckPlayerDeathRoundEnd(U)
+alive = {[P]=1}
+observer.id = H
+gm:CheckPlayerDeathRoundEnd(S)
+assert(not result, "joining cannot produce a draw or award the other team a win")
+alive[H] = 1
+gm:CheckPlayerDeathRoundEnd(P)
+assert(not result, "both teams still alive")
+alive[H] = nil
+gm:CheckPlayerDeathRoundEnd(H)
+assert(result == P and announcement == "Props win!")
+alive = {[H]=1}
+gm:CheckPlayerDeathRoundEnd(P)
+assert(result == H and announcement == "Hunters win!")
+alive = {}
+gm:CheckPlayerDeathRoundEnd(H)
+assert(result == 1001 and announcement == "Draw, everyone loses!")
+roster = {}
+gm:CheckPlayerDeathRoundEnd(P)
+assert(result == "empty", "last disconnect should end without a result")
+active = false
+
 local cases = 0
 for total=0,16 do
     for hunters=0,total do
@@ -131,4 +168,4 @@ localPlayer.id = S
 add(H)
 refresh()
 assert(buttons.Hunters.disabled and not buttons.Props.disabled and buttons.Spectator.disabled)
-print("PASS " .. cases .. " roster cases, switch rules, auto-assign, spectator and picker controls")
+print("PASS " .. cases .. " roster cases, round announcements, switch rules, auto-assign, spectator and picker controls")

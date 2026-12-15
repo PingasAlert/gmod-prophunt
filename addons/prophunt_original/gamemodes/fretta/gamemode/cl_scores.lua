@@ -16,14 +16,15 @@ end
 
 function GM:ScoreboardShow()
 	
-	GAMEMODE:GetScoreboard():SetVisible( true )
-	GAMEMODE:PositionScoreboard( GAMEMODE:GetScoreboard() )
+	local board = self:GetScoreboard()
+	self:PositionScoreboard( board )
+	board:SetVisible( true )
 	
 end
 
 function GM:ScoreboardHide()
 	
-	GAMEMODE:GetScoreboard():SetVisible( false )
+	if ( IsValid( g_ScoreBoard ) ) then g_ScoreBoard:SetVisible( false ) end
 	
 end
 
@@ -80,8 +81,10 @@ end
 function GM:PositionScoreboard( ScoreBoard )
 
 	if ( GAMEMODE.TeamBased ) then
-		ScoreBoard:SetSize( math.min( 1024, ScrW() ), ScrH() - 50 )
-		ScoreBoard:SetPos( (ScrW() - ScoreBoard:GetWide()) * 0.5,  25 )
+		-- Leave the team, round and time bar visible above the HUD's 32px inset.
+		local top, bottom = 25, 96
+		ScoreBoard:SetSize( math.min( 1024, ScrW() ), ScrH() - top - bottom )
+		ScoreBoard:SetPos( (ScrW() - ScoreBoard:GetWide()) * 0.5, top )
 	else
 		ScoreBoard:SetSize( 512, ScrH() - 64 )
 		ScoreBoard:SetPos( (ScrW() - ScoreBoard:GetWide()) / 2, 32 )

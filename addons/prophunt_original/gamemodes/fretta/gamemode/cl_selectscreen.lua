@@ -24,7 +24,6 @@ function PANEL:Init()
 		self.lblMain:SetColor( color_white )
 		
 	self.pnlMain = vgui.Create( "DPanelList", self )
-		self.pnlMain:SetNoSizing( true )
 		self.pnlMain:SetDrawBackground( false )
 		self.pnlMain:EnableVerticalScrollbar()
 		
@@ -47,6 +46,7 @@ function PANEL:Init()
 		self.lblHoverText:SetColor( color_white )
 		self.lblHoverText:SetContentAlignment( 8 )
 		self.lblHoverText:SetWrap( true )
+		self.lblHoverText:SetAutoStretchVertical( true )
 		
 	self.lblFooterText = vgui.Create( "DLabel", self )
 		self.lblFooterText:SetText( "" )
@@ -104,6 +104,7 @@ function PANEL:AddPanelButton( icon, title, pnlfnc )
 		
 		self.pnlMain:Clear()
 		btn.pPanel:SetVisible( true )
+		self.pnlMain:SetNoSizing( true )
 		self.pnlMain:AddItem( btn.pPanel )
 	
 	end
@@ -118,6 +119,8 @@ end
 function PANEL:ClearSelectedPanel()
 
 	self.pnlMain:Clear()
+	-- Let the list supply the width. SizeToContents would shrink wrapped text.
+	self.pnlMain:SetNoSizing( false )
 	self.pnlMain:AddItem( self.lblHoverText )
 
 	for k, btn in pairs( self.BottomButtons ) do
@@ -224,9 +227,6 @@ function PANEL:PerformLayout()
 	self.pnlButtons:SetSize( 210, (CENTER_HEIGHT * 2) - self.btnCancel:GetTall() - 20 - 20 - 20 )
 	
 	self.btnCancel:SetPos( ScrW() * 0.5 + InnerWidth * 0.5 - self.btnCancel:GetWide(), CenterY + CENTER_HEIGHT - self.btnCancel:GetTall() - 20 )
-	
-	self.lblHoverText:SetPos( ScrW() * 0.5 - InnerWidth * 0.5 + 50, (CenterY - 150) )
-	self.lblHoverText:SetSize( 300, 300 )
 	
 	self.pnlMain:SetPos( self.pnlButtons.x + self.pnlButtons:GetWide() + 10, self.pnlButtons.y )
 	self.pnlMain:SetSize( InnerWidth - self.pnlButtons:GetWide() - 10, 400 )

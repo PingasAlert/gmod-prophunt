@@ -105,7 +105,9 @@ function GM:PreRoundStart( iNum )
 	end
 	
 	if ( !GAMEMODE:CanStartRound( iNum ) ) then
-	
+		-- The break is over, even if the next round has to wait for players.
+		if ( GetGlobalInt( "RoundResult", 0 ) != 0 ) then GAMEMODE:ClearRoundResult() end
+
 		timer.Simple( 1, function() GAMEMODE:PreRoundStart( iNum ) end ) // In a second, check to see if we can start
 		return;
 		
@@ -246,8 +248,21 @@ function GM:CheckPlayerDeathRoundEnd()
 	
 end
 
-hook.Add( "PlayerDisconnected", "RoundCheck_PlayerDisconnect", function() timer.Simple( 0.2, function() GAMEMODE:CheckPlayerDeathRoundEnd() end ) end )
-hook.Add( "PostPlayerDeath", "RoundCheck_PostPlayerDeath", function() timer.Simple( 0.2, function() GAMEMODE:CheckPlayerDeathRoundEnd() end ) end )
+local function queueRoundCheck( ply )
+	if ( !GAMEMODE:InRound() ) then return end
+
+	-- PlayerJoinTeam can silently kill an observer before assigning the new team.
+	local oldTeam = ply:Team()
+	local round = GetGlobalInt( "RoundNumber" )
+	timer.Simple( 0.2, function()
+		if ( round == GetGlobalInt( "RoundNumber" ) ) then
+			GAMEMODE:CheckPlayerDeathRoundEnd( oldTeam )
+		end
+	end )
+end
+
+hook.Add( "PlayerDisconnected", "RoundCheck_PlayerDisconnect", queueRoundCheck )
+hook.Add( "PostPlayerDeath", "RoundCheck_PostPlayerDeath", queueRoundCheck )
 
 //
 // You should use this to check any round end conditions 
