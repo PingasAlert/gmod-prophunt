@@ -1,5 +1,11 @@
 # Prop Hunt for Garry's Mod
 
+## Original Hide'n'Seek
+
+Development starts from [Kowalski7cc's original release source at b4fef29](https://github.com/kowalski7cc/prophunt-hidenseek-original/commit/b4fef293ac9c83058ffe814cd1fae521630d8fd1). The [original add-on](addons/prophunt_original) contains [Prop Hunt](addons/prophunt_original/gamemodes/prop_hunt), its [Fretta base](addons/prophunt_original/gamemodes/fretta), [credits](addons/prophunt_original/README.md), and the [upstream license](addons/prophunt_original/COPYNG). The import preserves all 103 distributed files. Only the upstream Git settings were omitted.
+
+The server loads `prop_hunt` from `garrysmod/addons/prophunt_original`. The developer menu lives in a separate add-on. The standalone prototype below is archived for reference.
+
 ## LAN developer menu
 
 The [developer add-on](addons/ph_dev_menu) runs alongside [PropHunt (Hide'n'Seek) – Original](https://steamcommunity.com/sharedfiles/filedetails/?id=135509255) and its bundled Fretta base. It leaves the original files intact.

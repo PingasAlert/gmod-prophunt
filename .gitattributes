@@ -14,3 +14,5 @@
 *.mp3 binary
 *.ogg binary
 *.png binary
+# Preserve the exact upstream bytes on Windows, including mixed line endings.
+addons/prophunt_original/** -text
