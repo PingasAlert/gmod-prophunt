@@ -6,6 +6,23 @@ Development starts from [Kowalski7cc's original release source at b4fef29](https
 
 The server loads `prop_hunt` from `garrysmod/addons/prophunt_original`. The developer menu lives in a separate add-on. The standalone prototype below is archived for reference.
 
+### Sync the LAN server
+
+Run the first command from the repository root to preview changes. Run the second to apply them. Replace the example path with the folder containing `garrysmod`.
+
+```powershell
+py -3 tools/sync_lan.py "D:\GMod-PropHunt"
+py -3 tools/sync_lan.py "D:\GMod-PropHunt" --apply
+```
+
+The script reads the working copies of tracked files in both add-ons, including uncommitted edits. It backs up files it replaces under the server's `backups` folder and verifies each copy. Server-only files stay in place. Sync runs on demand and leaves the server running.
+
+The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream commit. Its root corresponds to `addons/prophunt_original` in this project. This command exports the 103 original files with their original line endings, even on Windows. The developer menu stays separate.
+
+```powershell
+git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hidenseek.zip original-hidenseek-b4fef29 gamemodes addon.json README.md COPYNG
+```
+
 ## LAN developer menu
 
 The [developer add-on](addons/ph_dev_menu) runs alongside [PropHunt (Hide'n'Seek) – Original](https://steamcommunity.com/sharedfiles/filedetails/?id=135509255) and its bundled Fretta base. It leaves the original files intact.

@@ -1,0 +1,68 @@
+"""Preview or copy tracked Prop Hunt files from this checkout to a local server."""
+
+import argparse
+import hashlib
+from datetime import datetime
+from pathlib import Path
+import shutil
+import subprocess
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ADDONS = ("addons/prophunt_original", "addons/ph_dev_menu")
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).digest() if path.exists() else None
+
+
+def sync(server, apply):
+    game = server.resolve() / "garrysmod"
+    if not (game / "addons").is_dir():
+        raise SystemExit(f"Missing server folder: {game / 'addons'}")
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", *ADDONS], cwd=ROOT
+    ).decode("utf-8").split("\0")[:-1]
+    if not all(any(name.startswith(addon + "/") for name in tracked) for addon in ADDONS):
+        raise SystemExit("Both add-ons must be tracked in this checkout.")
+
+    changes = []
+    for name in tracked:
+        src, dst = ROOT / name, game / name
+        if src.resolve() != src or dst.resolve() != dst or not src.is_file():
+            raise SystemExit(f"Check missing file or redirected path: {name}")
+        before, after = digest(dst), digest(src)
+        if before != after:
+            print("New" if before is None else "Changed", name)
+            changes.append((name, before, after))
+
+    print(f"Checked {len(tracked)} files. {len(changes)} to copy.")
+    if not apply or not changes:
+        return
+    backup = game.parent / "backups" / datetime.now().strftime("before-sync-%Y%m%d-%H%M%S-%f")
+    backup.mkdir(parents=True, exist_ok=False)
+    print("Backup folder", backup)
+    for name, before, _ in changes:
+        if before is not None:
+            saved = backup / name
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(game / name, saved)
+            if digest(saved) != before:
+                raise SystemExit(f"Backup mismatch: {name}")
+    for name, before, after in changes:
+        src, dst = ROOT / name, game / name
+        if digest(dst) != before or digest(src) != after:
+            raise SystemExit(f"File changed during sync: {name}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if digest(dst) != after:
+            raise SystemExit(f"Copy mismatch: {name}")
+    print(f"Copied and verified {len(changes)} files.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("server", type=Path, help="Server directory containing garrysmod")
+    parser.add_argument("--apply", action="store_true", help="Back up and copy changes")
+    args = parser.parse_args()
+    sync(args.server, args.apply)
