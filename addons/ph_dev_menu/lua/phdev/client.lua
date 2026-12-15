@@ -126,9 +126,12 @@ local function show(model)
     local card = create("DPanel", frame, 20, 55, w - 40, 67)
     card.Paint = function(_, width, height)
         local active = GetGlobalBool("InRound", false)
-        local left = math.max(0, math.ceil(GetGlobalFloat("RoundEndTime", 0) - CurTime()))
-        local hidden = GetGlobalFloat("RoundStartTime", 0) + (HUNTER_BLINDLOCK_TIME or 0) > CurTime()
-        local phase = active and (hidden and "HIDING" or "HUNTING") or "WAITING"
+        local now, start = CurTime(), GetGlobalFloat("RoundStartTime", 0)
+        -- Fretta's HUD counts down to the start first, then floors the time left.
+        local deadline = start > now and start or GetGlobalFloat("RoundEndTime", 0)
+        local left = math.max(0, math.floor(deadline - now))
+        local hidden = start + (HUNTER_BLINDLOCK_TIME or 0) > now
+        local phase = active and (start > now and "STARTING" or hidden and "HIDING" or "HUNTING") or "WAITING"
         draw.RoundedBox(8, 0, 0, width, height, inset)
         label(active and string.format("%02d:%02d", math.floor(left / 60), left % 60) or "--:--", "Clock", 16, 34)
         label("ROUND " .. GetGlobalInt("RoundNumber", 0) .. "   /   " .. phase, "Key", 116, 22, mint)
@@ -138,7 +141,10 @@ local function show(model)
     local plus = button(card, w - 140, 16, 84, 35, "+30 s", function() clockChange(true) end)
     for _, b in ipairs({minus, plus}) do
         b:SetTooltip("Changes the current round immediately")
-        b.Think = function(self) self:SetEnabled(GetGlobalBool("InRound", false)) end
+        b.Think = function(self)
+            self:SetEnabled(GetGlobalBool("InRound", false) and GetGlobalFloat("RoundStartTime", 0) <= CurTime()
+                and GetGlobalFloat("RoundEndTime", 0) > CurTime())
+        end
     end
 
     local scroll = create("DScrollPanel", frame, 20, 130, w - 40, h - 205)

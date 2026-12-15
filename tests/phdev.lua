@@ -69,8 +69,10 @@ c.TEXT_ALIGN_LEFT, c.TEXT_ALIGN_CENTER, c.TEXT_ALIGN_RIGHT = 0, 1, 2
 c.table = setmetatable({ Copy = copy }, {__index = table})
 c.math = setmetatable({Clamp = function(v, low, high) return math.max(low, math.min(v, high)) end,
     Round = function(n) return math.floor(n + 0.5) end}, {__index = math})
-local painting
-c.draw = { RoundedBox = noop, SimpleText = function(text)
+local painting, clockText, roundText
+c.draw = { RoundedBox = noop, SimpleText = function(text, font)
+    if font == "PHDev.Clock" then clockText = text end
+    if font == "PHDev.Key" and text:match("^ROUND %d") then roundText = text end
     if painting.kind == "DButton" then buttons[text] = painting end
 end }
 local widget = {
@@ -120,6 +122,21 @@ s.commands.phdev(owner)
 c.deliver()
 paint()
 assert(ui.model.draft.hide == 30 and not buttons.Apply:IsEnabled())
+-- Match Fretta's DHudCountdown with fractional time remaining and during pre-start.
+local oldFloat, oldBool = c.GetGlobalFloat, c.GetGlobalBool
+now = 10.25
+paint()
+assert(clockText == "04:49" and roundText:find("HIDING") and buttons["+30 s"]:IsEnabled())
+c.GetGlobalFloat = function(key) return key == "RoundStartTime" and 14 or -1 end
+paint()
+assert(clockText == "00:03" and roundText:find("STARTING") and not buttons["-30 s"]:IsEnabled())
+c.GetGlobalBool = function() return false end
+paint()
+assert(clockText == "--:--" and roundText:find("WAITING") and not buttons["+30 s"]:IsEnabled())
+c.GetGlobalFloat, c.GetGlobalBool = oldFloat, oldBool
+now = 38.1
+paint()
+assert(clockText == "04:21" and roundText:find("HUNTING") and buttons["-30 s"]:IsEnabled())
 buttons["+"]:DoClick()
 assert(ui.model.draft.pause == 9)
 buttons.Revert:DoClick()
