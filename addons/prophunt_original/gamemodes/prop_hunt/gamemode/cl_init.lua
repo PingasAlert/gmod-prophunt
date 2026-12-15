@@ -1,6 +1,8 @@
 include("sh_init.lua")
 include("rotation_lock.lua")
 
+include("prop_hunt/settings.lua").bindClient()
+
 -- Decides where  the player view should be (forces third person for props)
 function GM:CalcView(pl, origin, angles, fov)
 	local view = {} 

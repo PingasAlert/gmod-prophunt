@@ -1,24 +1,15 @@
--- Only the LAN server can authorize an edit. Keep the protocol identical on both realms.
-if SERVER then AddCSLuaFile("phdev/client.lua") end
+-- The menu is optional. The configuration belongs to the bundled gamemode.
+if not file.Exists("prop_hunt/settings.lua", "LUA") then return end
+if SERVER then
+    AddCSLuaFile("prop_hunt/settings.lua")
+    AddCSLuaFile("phdev/client.lua")
+end
 
 PHDevMenu = PHDevMenu or {}
 local D = PHDevMenu
 
-D.fields = {
-    { key = "penalty", label = "Wrong prop penalty", unit = "HP", min = 0, max = 50 },
-    { key = "taunt", label = "Taunt cooldown", unit = "s", min = 1, max = 30 },
-    { key = "duration", label = "Total round time", unit = "s", min = 30, max = 900 },
-    { key = "hide", label = "Hiding time", unit = "s", min = 3, max = 120 },
-    { key = "pause", label = "Between rounds", unit = "s", min = 3, max = 30 }
-}
-
-function D.valid(values)
-    for _, f in ipairs(D.fields) do
-        local n = values[f.key]
-        if type(n) ~= "number" or n % 1 ~= 0 or n < f.min or n > f.max then return false end
-    end
-    return values.duration >= values.hide + 5
-end
+local rules = include("prop_hunt/settings.lua")
+D.fields, D.valid = rules.fields, rules.validate
 
 function D.write(values)
     for _, f in ipairs(D.fields) do net.WriteUInt(values[f.key], 16) end

@@ -21,7 +21,8 @@ GM.Email	= "kowalski.7cc@xspacesoft.com"
 GM.Website	= "https://github.com/kowalski7cc/prophunt-hidenseek-original"
 
 -- Help info
-GM.Help = [[Prop Hunt is a twist on the classic backyard game Hide and Seek.
+function GM:RefreshPropHuntHelp()
+self.Help = [[Prop Hunt is a twist on the classic backyard game Hide and Seek.
 
 As a Prop you have ]]..HUNTER_BLINDLOCK_TIME..[[ seconds to replicate an existing prop on the map and then find a good hiding spot. Press [E] to replicate the prop you are looking at. Your health is scaled based on the size of the prop you replicate.
 
@@ -30,6 +31,8 @@ As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ 
 Both teams can press [F3] to play a taunt sound.
 
 Props can press [R] to lock their rotation.]]
+end
+GM:RefreshPropHuntHelp()
 
 
 -- Fretta configuration
@@ -46,6 +49,7 @@ GM.RoundBased				= true
 GM.RoundLimit				= ROUNDS_PER_MAP
 GM.RoundLength 				= ROUND_TIME
 GM.RoundPreStartTime		= 0
+GM.RoundPostLength          = ROUND_POST_TIME
 GM.SelectModel				= false
 GM.SuicideString			= "suicided or died mysteriously."
 GM.TeamBased 				= true

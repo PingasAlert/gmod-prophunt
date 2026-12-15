@@ -23,11 +23,47 @@ The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream 
 git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hidenseek.zip original-hidenseek-b4fef29 gamemodes addon.json README.md COPYNG
 ```
 
+## Server configuration
+
+The gamemode owns the [five shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.
+
+The server uses the original defaults unless a map script or a server profile overrides them. To set persistent defaults, put a JSON object in `garrysmod/data/prop_hunt/settings.json` on the server. All keys are optional. Omitted keys use the map's defaults.
+
+```json
+{
+  "penalty": 5,
+  "taunt": 2,
+  "duration": 300,
+  "hide": 30,
+  "pause": 8
+}
+```
+
+| Key | Allowed integers | Unit |
+| --- | --- | --- |
+| `penalty` | 0–50 | HP |
+| `taunt` | 1–30 | seconds |
+| `duration` | 30–900 | seconds, including hiding |
+| `hide` | 3–120 | seconds |
+| `pause` | 3–30 | seconds |
+
+Leave at least five seconds for hunting. Invalid profiles fall back to the map defaults at startup. Invalid reloads leave current and queued values intact.
+
+Use these commands in the **dedicated server console**. The LAN and public launchers share the same profile when they use the same server directory.
+
+| Command | Effect |
+| --- | --- |
+| `ph_config_show` | Print active values and the values queued for the next round. |
+| `ph_config_save` | Persist all five applied settings, including queued changes, for future maps and restarts. Keep the last different profile in `settings_previous.json`. |
+| `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing changes follow the same rules as Apply. Reopen any existing menu to see updated values. |
+
+The profile stays outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
+
 ## LAN developer menu
 
-The [developer add-on](addons/ph_dev_menu) runs alongside [PropHunt (Hide'n'Seek) – Original](https://steamcommunity.com/sharedfiles/filedetails/?id=135509255) and its bundled Fretta base. It leaves the original files intact.
+The [developer add-on](addons/ph_dev_menu) uses the configuration built into this project’s version of [PropHunt (Hide'n'Seek) – Original](https://steamcommunity.com/sharedfiles/filedetails/?id=135509255).
 
-Copy `addons/ph_dev_menu` to the server's `garrysmod/addons/` folder and restart the LAN server once. Join as a superadmin or listen-server host and type **`!phdev`** in chat or **`phdev`** in the game console. To assign a key, use `bind F6 phdev` only if that key is free.
+Install both add-ons from this checkout together and start the LAN server. Join as a superadmin or listen-server host and type **`!phdev`** in chat or **`phdev`** in the game console. To assign a key, use `bind F6 phdev` only if that key is free.
 
 | Control | When it takes effect |
 | --- | --- |
@@ -37,7 +73,7 @@ Copy `addons/ph_dev_menu` to the server's `garrysmod/addons/` folder and restart
 | Between rounds | Next break after **Apply** |
 | Movement bounds | Local preview of your own prop's movement hull. Toggle it off in the same menu. |
 
-**Revert** discards unsaved edits. **Defaults** stages the starting settings for this map. Press **Apply** to use them. Settings reset on map load. The server rejects invalid or outdated edits and denies access when `sv_lan` is off.
+**Revert** discards unsaved edits. **Defaults** stages the settings from startup or the last successful profile reload. **Apply** changes this map only. The server rejects invalid or outdated edits and denies menu access when `sv_lan` is off.
 
 For a temporary tester, run `phdev_grant` in the **server console** to list connected players. Run `phdev_grant <user ID>` to open the menu for that player or `phdev_revoke <user ID>` to withdraw temporary access. Access ends on disconnect or map load. These commands do not change ULX groups.
 

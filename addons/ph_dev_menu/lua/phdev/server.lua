@@ -2,7 +2,7 @@ local D = PHDevMenu
 local lan = GetConVar("sv_lan")
 local tag = "[PH Dev] "
 local function enabled()
-    return lan and lan:GetBool() and D.original()
+    return lan and lan:GetBool() and D.original() and GAMEMODE.PHConfig ~= nil
 end
 
 for _, name in ipairs({"Open", "Apply", "Clock", "Result", "Close"}) do
@@ -21,68 +21,13 @@ hook.Add("PlayerDisconnected", "PHDev.Clear", function(ply)
     D.grants[ply], cooldown[ply] = nil, nil
 end)
 
-local function snapshot()
-    return {
-        penalty = HUNTER_FIRE_PENALTY, taunt = TAUNT_DELAY, duration = GAMEMODE.RoundLength,
-        hide = HUNTER_BLINDLOCK_TIME, pause = GAMEMODE.RoundPostLength
-    }
-end
-
--- Lazily capture this map's settings after the original gamemode has initialized.
 local function state()
-    if not D.state then
-        D.state = { initial = snapshot(), values = snapshot(), version = 0 }
-    end
-    return D.state
+    return GAMEMODE.PHConfig
 end
-
-local function setLive(v)
-    HUNTER_FIRE_PENALTY, TAUNT_DELAY = v.penalty, v.taunt
-    GAMEMODE.RoundPostLength = v.pause
-end
-
-local function setRound(v)
-    D.state.active = v
-    HUNTER_BLINDLOCK_TIME, ROUND_TIME = v.hide, v.duration
-    GAMEMODE.RoundLength = v.duration
-    -- Also reaches late joiners. The original HUD reads the Lua global each frame.
-    SetGlobalInt("PHDev.ActiveHide", v.hide)
-end
-
--- Fretta calls this method directly, just before it spawns both teams. Its hunter
--- class creates release timers on spawn, so never change hide time mid-round.
-local function installRoundHandler()
-    if not enabled() or GAMEMODE.OnPreRoundStart == D.wrapper then return end
-    local original = GAMEMODE.OnPreRoundStart
-    if type(original) ~= "function" then return end
-    D.wrapper = function(gm, number, ...)
-        if enabled() and D.state and D.state.version > 0 then
-            setLive(D.state.values)
-            setRound(D.state.values)
-        end
-        return original(gm, number, ...)
-    end
-    GAMEMODE.OnPreRoundStart = D.wrapper
-end
-
-hook.Add("OnReloaded", "PHDev.Refresh", function()
-    if not enabled() or not D.state or D.state.version == 0 then return end
-    installRoundHandler()
-    setLive(D.state.values)
-    if D.state.active then setRound(D.state.active) end
-end)
 
 function D.apply(values, version)
     if not enabled() then return false, "LAN testing is unavailable." end
-    local s = state()
-    if version ~= s.version then return false, "Another edit loaded. Review values." end
-    if not D.valid(values) then return false, "Check the limits and leave 5 seconds to hunt." end
-    installRoundHandler()
-    s.active = snapshot()
-    s.values = values
-    s.version = s.version + 1
-    setLive(values)
-    return true, "Saved for this map."
+    return state().apply(values, version)
 end
 
 function D.clock(number, add)

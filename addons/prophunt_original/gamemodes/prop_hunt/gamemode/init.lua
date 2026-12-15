@@ -1,6 +1,7 @@
 -- Send the required lua files to the client
 AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("sh_config.lua")
+AddCSLuaFile("prop_hunt/settings.lua")
 AddCSLuaFile("sh_init.lua")
 AddCSLuaFile("sh_player.lua")
 AddCSLuaFile("rotation_lock.lua")
@@ -14,6 +15,7 @@ end
 
 -- Include the required lua files
 include("sh_init.lua")
+include("sv_config.lua")
 include("rotation_lock.lua")
 
 
@@ -275,6 +277,7 @@ end
 
 -- Called before start of round
 function GM:OnPreRoundStart(num)
+	self.PHConfig.startRound(self)
 	game.CleanUpMap()
 	
 		if GetGlobalInt("RoundNumber") != 1 && (SWAP_TEAMS_EVERY_ROUND == 1 || ((team.GetScore(TEAM_PROPS) + team.GetScore(TEAM_HUNTERS)) > 0 || SWAP_TEAMS_POINTS_ZERO==1)) then

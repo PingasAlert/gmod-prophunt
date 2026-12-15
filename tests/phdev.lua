@@ -1,6 +1,8 @@
 -- Run with Lua 5.4 from the repository root. These checks simulate the two
 -- Lua realms and Derma events. Dedicated server timing is tested separately.
 local source = "addons/ph_dev_menu/lua/"
+local original = "addons/prophunt_original/"
+local mode = original .. "gamemodes/prop_hunt/gamemode/"
 local function noop() end
 local function copy(t)
     local result = {}
@@ -17,23 +19,42 @@ local function actor(id, role)
     }
 end
 local owner, guest = actor(4, "superadmin"), actor(5, "user")
-local function realm(server)
+-- Stand-in for Garry's Mod JSON serialization. The dedicated test uses real JSON.
+local records, replicated, serial = {}, {}, 0
+local function encode(values)
+    serial = serial + 1
+    local id = "{" .. serial .. "}"
+    records[id] = copy(values)
+    return id
+end
+local function realm(server, files)
     local r = setmetatable({ SERVER = server, CLIENT = not server }, {__index = _G})
     r.receivers, r.commands, r.hooks = {}, {}, {}
     r.engine = {ActiveGamemode = function() return "prop_hunt" end}
     r.GAMEMODE = {Name = "Prop Hunt (Hide'n'Seek)", RoundLength = 300, RoundPostLength = 8,
-        OnPreRoundStart = noop, InRound = function() return true end}
-    r.HUNTER_BLINDLOCK_TIME, r.TAUNT_DELAY, r.HUNTER_FIRE_PENALTY = 30, 2, 5
+        RefreshPropHuntHelp = noop, InRound = function() return true end}
     r.player = {GetHumans = function() return {owner, guest} end}
     r.IsValid = function(p) return p and not p.removed end
     r.GetConVar = function() return {GetBool = function() return lan end} end
-    r.util = {AddNetworkString = noop}
+    r.util = {AddNetworkString = noop, TableToJSON = encode,
+        JSONToTable = function(id) return records[id] and copy(records[id]) end}
+    r.table = setmetatable({ Copy = copy }, {__index = table})
+    r.files = files or {}
+    r.file = {
+        Exists = function(name, realm)
+            return (realm == "LUA" and name == "prop_hunt/settings.lua") or r.files[name] ~= nil
+        end,
+        Read = function(name) return r.files[name] end,
+        Write = function(name, value) r.files[name] = value end,
+        CreateDir = noop
+    }
     r.RealTime = function() return now end
     r.CurTime = r.RealTime
     r.GetGlobalFloat = function(key) return key == "RoundEndTime" and 300 or 0 end
     r.GetGlobalBool = function() return true end
     r.GetGlobalInt = function(_, fallback) return fallback end
-    r.SetGlobalInt = function(_, value) r.published = value end
+    r.SetGlobalString = function(key, value) replicated[key] = value end
+    r.GetGlobalString = function(key, fallback) return replicated[key] or fallback end
     r.hook = {Add = function(_, key, fn) r.hooks[key] = fn end}
     r.concommand = {Add = function(key, fn) r.commands[key] = fn end}
     r.AddCSLuaFile = noop
@@ -56,7 +77,13 @@ local function realm(server)
         packet = assert(table.remove(messages, 1), "missing message")
         r.receivers[packet.name](packet.bits, to)
     end
-    r.include = function(path) return assert(loadfile(source .. path, "t", r))() end
+    r.include = function(path)
+        local dir = path == "prop_hunt/settings.lua" and (original .. "lua/") or source
+        return assert(loadfile(dir .. path, "t", r))()
+    end
+    assert(loadfile(mode .. "sh_config.lua", "t", r))()
+    r.GAMEMODE.RoundLength, r.GAMEMODE.RoundPostLength = r.ROUND_TIME, r.ROUND_POST_TIME
+    if server then assert(loadfile(mode .. "sv_config.lua", "t", r))() end
     return r
 end
 
@@ -66,7 +93,6 @@ c.ScrW, c.ScrH = function() return 1280 end, function() return 720 end
 c.Color = function(...) return {...} end
 c.surface = {CreateFont = noop, SetDrawColor = noop, DrawRect = noop}
 c.TEXT_ALIGN_LEFT, c.TEXT_ALIGN_CENTER, c.TEXT_ALIGN_RIGHT = 0, 1, 2
-c.table = setmetatable({ Copy = copy }, {__index = table})
 c.math = setmetatable({Clamp = function(v, low, high) return math.max(low, math.min(v, high)) end,
     Round = function(n) return math.floor(n + 0.5) end}, {__index = math})
 local painting, clockText, roundText
@@ -103,6 +129,7 @@ end
 s.include("autorun/phdev_boot.lua")
 c.include("autorun/phdev_boot.lua")
 local D, ui = s.PHDevMenu, c.PHDevMenu
+local config = s.GAMEMODE.PHConfig
 assert(D.allowed(owner) and not D.allowed(guest))
 lan = false
 assert(not D.allowed(owner))
@@ -157,17 +184,29 @@ assert(buttons.Apply:IsEnabled())
 buttons.Apply:DoClick()
 assert(messages[1].bits == 112)
 s.deliver(guest)
-assert(#messages == 0 and D.state.version == 0)
+assert(#messages == 0 and config.version == 0)
 now = now + 3
 paint()
 buttons.Apply:DoClick()
 s.deliver(owner)
 c.deliver()
-assert(ui.model.version == 1 and D.state.values.duration == 30)
+assert(ui.model.version == 1 and config.values.duration == 30)
 assert(s.GAMEMODE.RoundLength == 300 and s.HUNTER_BLINDLOCK_TIME == 30)
-s.GAMEMODE:OnPreRoundStart(2)
-assert(s.GAMEMODE.RoundLength == 30 and s.published == 3)
-s.hooks["PHDev.Refresh"]()
+assert(records[replicated["PHConfig.Active"]].hide == 30)
+local late = realm(false)
+late.include("prop_hunt/settings.lua").bindClient()
+late.hooks["PHConfig.Active"]()
+assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300)
+assert(not D.apply(config.initial, 0))
+config.startRound(s.GAMEMODE)
+assert(s.GAMEMODE.RoundLength == 30 and records[replicated["PHConfig.Active"]].hide == 3)
+late.hooks["PHConfig.Active"]()
+assert(late.HUNTER_BLINDLOCK_TIME == 3 and late.GAMEMODE.RoundLength == 30)
+late.ROUND_TIME = 300
+late.hooks["PHConfig.Restore"]()
+assert(late.ROUND_TIME == 30)
+s.HUNTER_BLINDLOCK_TIME = 30
+s.hooks["PHConfig.Restore"]()
 assert(s.HUNTER_BLINDLOCK_TIME == 3)
 buttons.Defaults:DoClick()
 assert(ui.model.draft.hide == 30 and ui.model.draft.duration == 300)
@@ -175,4 +214,32 @@ buttons["+30 s"]:DoClick()
 assert(messages[1].bits == 17)
 s.deliver(guest)
 assert(#messages == 0)
-print("PASS permissions, serialization, client controls, draft validation and round transitions")
+local profile = "prop_hunt/settings.json"
+assert(not next(s.files), "Apply should never write to disk")
+s.commands.ph_config_save(owner)
+assert(not next(s.files), "Only the server console may save")
+s.commands.ph_config_save(nil)
+local saved = s.files[profile]
+local fresh = realm(true, s.files)
+local settings = fresh.GAMEMODE.PHConfig
+assert(settings.version == 0 and fresh.ROUND_TIME == 30 and fresh.HUNTER_BLINDLOCK_TIME == 3)
+for _, bad in ipairs({"broken", "{bad}", encode({oops = 1}), encode({penalty = -1}),
+    encode({duration = 30, hide = 26}), encode({taunt = 1.5}), encode({hide = "10"})}) do
+    s.files[profile] = bad
+    fresh.commands.ph_config_reload(nil)
+    assert(settings.version == 0 and fresh.ROUND_TIME == 30)
+end
+assert(realm(true, s.files).ROUND_TIME == 300)
+s.files[profile] = encode({penalty = 8, duration = 120})
+fresh.commands.ph_config_reload(owner)
+assert(settings.version == 0)
+fresh.commands.ph_config_reload(nil)
+assert(fresh.HUNTER_FIRE_PENALTY == 8 and fresh.ROUND_TIME == 30 and settings.values.hide == 30)
+fresh.hooks["PHConfig.Restore"]()
+assert(fresh.HUNTER_BLINDLOCK_TIME == 3)
+settings.startRound(fresh.GAMEMODE)
+assert(fresh.ROUND_TIME == 120 and fresh.HUNTER_BLINDLOCK_TIME == 30)
+s.files[profile] = saved
+fresh.commands.ph_config_save(nil)
+assert(s.files["prop_hunt/settings_previous.json"] == saved)
+print("PASS permissions, menu, configuration, persistence, reload and round transitions")

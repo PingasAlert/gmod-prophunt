@@ -38,13 +38,6 @@ local function button(parent, x, y, w, h, text, action, primary)
     return b
 end
 
--- sh_config.lua runs separately on clients. Sync the active round, never the draft.
-hook.Add("Think", "PHDev.HideClock", function()
-    local seconds = GetGlobalInt("PHDev.ActiveHide", 0)
-    if seconds > 0 and HUNTER_BLINDLOCK_TIME ~= seconds and D.original() then
-        HUNTER_BLINDLOCK_TIME = seconds
-    end
-end)
 
 hook.Add("PostDrawTranslucentRenderables", "PHDev.OwnHull", function(depth, sky)
     if not D.showHull or depth or sky then return end
@@ -173,7 +166,7 @@ local function show(model)
         if not D.valid(model.draft) then
             label("Leave 5 s to hunt after hiding.", "Small", 2, 34, amber)
         else
-            label(model.note ~= "" and model.note or "Resets on map load", "Small", 2, 34, muted)
+            label(model.note ~= "" and model.note or "Apply changes this map only", "Small", 2, 34, muted)
         end
     end
     local function stage(source)

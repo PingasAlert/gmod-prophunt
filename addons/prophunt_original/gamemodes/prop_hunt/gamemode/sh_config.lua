@@ -14,12 +14,13 @@ BANNED_PROP_MODELS = {
 GAME_TIME = 30
 
 
--- Number of seconds hunters are blinded/locked at the beginning of the map (Default: 30)
-HUNTER_BLINDLOCK_TIME = 30
-
-
--- Health points removed from hunters when they shoot  (Default: 25)
-HUNTER_FIRE_PENALTY = 5
+-- Compatibility globals for the original gamemode and map scripts.
+local settings = include("prop_hunt/settings.lua").defaults()
+HUNTER_BLINDLOCK_TIME = settings.hide
+HUNTER_FIRE_PENALTY = settings.penalty
+TAUNT_DELAY = settings.taunt
+ROUND_TIME = settings.duration
+ROUND_POST_TIME = settings.pause
 
 
 -- How much health to give back to the Hunter after killing a prop (Default: 100)
@@ -168,16 +169,8 @@ PROP_TAUNTS = {
 }
 
 
--- Seconds a player has to wait before they can taunt again (Default: 2 or 3)
-TAUNT_DELAY = 2
-
-
 -- Rounds played on a map (Default: 10)
 ROUNDS_PER_MAP = 10
-
-
--- Time (in seconds) for each round (Default: 300)
-ROUND_TIME = 300
 
 
 -- Determains if players should be team swapped every round [0 = No, 1 = Yes] (Default: 1)
