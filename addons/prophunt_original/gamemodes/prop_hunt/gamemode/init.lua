@@ -229,19 +229,10 @@ hook.Add("PostPlayerDeath", "PH_ReleaseHunter", function(pl)
 end)
 
 function GM:OnRoundEnd()
+	self.PHRoundRoster = nil
 	for _, pl in ipairs(team.GetPlayers(TEAM_HUNTERS)) do
 		releaseHunter(pl)
 	end
-end
-
-
--- This is called when the round time ends (props win)
-function GM:RoundTimerEnd()
-	if !GAMEMODE:InRound() then
-		return
-	end
-   
-	GAMEMODE:RoundEndWithResult(TEAM_PROPS, "Props win!")
 end
 
 
@@ -253,5 +244,6 @@ function GM:OnPreRoundStart(num)
 
 	UTIL_StripAllPlayers()
 	self:SpawnPropHuntPlayers()
+	self:RecordPropHuntRoster()
 	UTIL_FreezeAllPlayers()
 end

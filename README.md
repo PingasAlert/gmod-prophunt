@@ -35,6 +35,16 @@ Before spawning, the server corrects gaps larger than one with the fewest possib
 
 Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16, team picker callbacks and round announcements.
 
+## Winning and scoring
+
+The server records the Hunters and Props in play after each round starts. Only those players count toward the result. Leaving the server or moving to Spectator takes a player out of contention. A late joiner waits for the next round.
+
+- Hunters win when the last Prop is out and a Hunter survives, even if the clock expires during the delayed death check.
+- Props win when the last Hunter is out or at least one Prop survives until time runs out.
+- If both sides are eliminated together, the result is a draw. If everyone leaves, the round ends quietly. Solo practice also ends without a score.
+
+The team totals on **TAB** count rounds won by each role. Kills and suicides affect individual stats only. A draw awards no points. Players trade roles once at the start of the next round when rotation is enabled. The scores stay with Hunters and Props.
+
 ## Round spawns
 
 At round start the server [rebuilds the spawn list](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_spawns.lua) after map cleanup and team balancing. Only Hunters and Props who can respawn enter play. Spectators and players still choosing a team keep their current view.

@@ -34,7 +34,7 @@ GM:RefreshPropHuntHelp()
 
 
 -- Fretta configuration
-GM.AddFragsToTeamScore		= true
+GM.AddFragsToTeamScore		= false -- Team totals count round wins. Frags stay on player rows.
 GM.CanOnlySpectateOwnTeam 	= true
 GM.ValidSpectatorModes 		= { OBS_MODE_CHASE, OBS_MODE_IN_EYE, OBS_MODE_ROAMING }
 GM.Data 					= {}
