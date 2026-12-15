@@ -35,6 +35,16 @@ Before spawning, the server corrects gaps larger than one with the fewest possib
 
 Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16, team picker callbacks and round announcements.
 
+## Round spawns
+
+At round start the server [rebuilds the spawn list](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_spawns.lua) after map cleanup and team balancing. Only Hunters and Props who can respawn enter play. Spectators and players still choosing a team keep their current view.
+
+Players get first choice of their team's markers, then shared starts such as `info_player_start` and `info_player_deathmatch`. A standing player must fit, and spots already assigned this round are reserved. When markers run out, the server checks nearby ground up to 96 units away before trying the other team's starts. It never asks the engine to kill an occupant to make room.
+
+If no position passes those checks, the server logs the map and player ID and leaves placement to the engine. Check the map's start entities if you see `[Prop Hunt] No clear spawn` in the server console.
+
+Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes.
+
 ## Taunts
 
 The built-in F3 random taunt is disabled for both teams. The original sounds remain in the repository. The separate ULX taunt menu has not been installed yet.

@@ -17,6 +17,7 @@ end
 -- Include the required lua files
 include("sh_init.lua")
 include("sv_config.lua")
+include("sv_spawns.lua")
 include("rotation_lock.lua")
 
 
@@ -242,6 +243,6 @@ function GM:OnPreRoundStart(num)
 	self:PreparePropHuntTeams(num)
 
 	UTIL_StripAllPlayers()
-	UTIL_SpawnAllPlayers()
+	self:SpawnPropHuntPlayers()
 	UTIL_FreezeAllPlayers()
 end
