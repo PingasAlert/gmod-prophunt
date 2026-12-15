@@ -3,6 +3,7 @@ AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("sh_config.lua")
 AddCSLuaFile("prop_hunt/settings.lua")
 AddCSLuaFile("sh_init.lua")
+AddCSLuaFile("sh_teams.lua")
 AddCSLuaFile("sh_player.lua")
 AddCSLuaFile("rotation_lock.lua")
 
@@ -279,22 +280,8 @@ end
 function GM:OnPreRoundStart(num)
 	self.PHConfig.startRound(self)
 	game.CleanUpMap()
-	
-		if GetGlobalInt("RoundNumber") != 1 && (SWAP_TEAMS_EVERY_ROUND == 1 || ((team.GetScore(TEAM_PROPS) + team.GetScore(TEAM_HUNTERS)) > 0 || SWAP_TEAMS_POINTS_ZERO==1)) then
-		for _, pl in pairs(player.GetAll()) do
-				if pl:Team() == TEAM_PROPS || pl:Team() == TEAM_HUNTERS then
-				if pl:Team() == TEAM_PROPS then
-					pl:SetTeam(TEAM_HUNTERS)
-				else
-					pl:SetTeam(TEAM_PROPS)
-				end
-				
-				pl:ChatPrint("Teams have been swapped!")
+	self:PreparePropHuntTeams(num)
 
-			end
-		end
-	end
-	
 	UTIL_StripAllPlayers()
 	UTIL_SpawnAllPlayers()
 	UTIL_FreezeAllPlayers()

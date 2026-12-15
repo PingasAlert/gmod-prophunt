@@ -23,6 +23,16 @@ The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream 
 git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hidenseek.zip original-hidenseek-b4fef29 gamemodes addon.json README.md COPYNG
 ```
 
+## Team selection and balancing
+
+**Auto-assign** joins the smaller of Hunters and Props, with a random choice on ties. You can also pick a side or spectate. The picker shows roster counts, including eliminated players. Spectators and unassigned players do not count toward either side.
+
+The server checks each request against the same [team rules](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_teams.lua) as the picker. Players already on a side can switch directly to the other side only between rounds, and only if the move keeps the teams balanced or narrows an existing gap. Fretta's team-switch cooldown still applies. These choices refer to the current roster. Teams normally trade roles at the next round.
+
+Before spawning, the server corrects gaps larger than one with the fewest possible changes. It prioritizes bots, then players least recently reassigned, then newer arrivals. With normal role rotation enabled, a player selected for balance stays on their current side for that round. The correction never kills or respawns a player. Setting `SWAP_TEAMS_EVERY_ROUND` to `0` in the original configuration disables rotation even after a team scores.
+
+Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16 and the team picker callbacks.
+
 ## Server configuration
 
 The gamemode owns the [five shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.

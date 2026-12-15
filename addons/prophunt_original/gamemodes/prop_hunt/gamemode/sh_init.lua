@@ -53,6 +53,10 @@ GM.RoundPostLength          = ROUND_POST_TIME
 GM.SelectModel				= false
 GM.SuicideString			= "suicided or died mysteriously."
 GM.TeamBased 				= true
+GM.AutomaticTeamBalance      = false -- Fretta's periodic balancer can kill live players.
+GM.ForceJoinBalancedTeams    = true
+
+include("sh_teams.lua")
 
 
 -- Called on gamemdoe initialization to create teams
