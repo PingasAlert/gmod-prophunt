@@ -74,17 +74,26 @@ end
 
 // You can add round time by calling this (takes time in seconds)
 function GM:AddRoundTime( fAddedTime )
-	
-	if( !GAMEMODE:InRound() ) then // don't add time if round is not in progress
-		return
-	end
-	
-	SetGlobalFloat( "RoundEndTime", GetGlobalFloat( "RoundEndTime", CurTime() ) + fAddedTime );
-	timer.Adjust( "RoundEndTimer", GetGlobalFloat( "RoundEndTime" ) - GetGlobalFloat( "RoundStartTime" ), 0, function() GAMEMODE:RoundTimerEnd() end );
+	if ( !GAMEMODE:InRound() || !timer.Exists( "RoundEndTimer" ) ) then return false end
+	if ( !isnumber( fAddedTime ) || fAddedTime != fAddedTime || fAddedTime == 0 ) then return false end
+
+	local now = CurTime()
+	local roundNumber = GetGlobalInt( "RoundNumber" )
+	local endTime = GetGlobalFloat( "RoundEndTime", 0 ) + fAddedTime
+	local remaining = endTime - now
+	if ( remaining <= 0 ) then return false end
+
+	SetGlobalFloat( "RoundEndTime", endTime )
+	timer.Adjust( "RoundEndTimer", remaining, 1, function()
+		if ( GAMEMODE:InRound() && GetGlobalInt( "RoundNumber" ) == roundNumber ) then
+			GAMEMODE:RoundTimerEnd()
+		end
+	end )
 	
 	net.Start( "RoundAddedTime" )
 		net.WriteFloat( fAddedTime )
 	net.Broadcast()
+	return true
 
 end
 
@@ -96,47 +105,95 @@ end
 //
 // Internal, override OnPreRoundStart if you want to do stuff here
 //
+function GM:QueueRoundStart( iNum, delay, generation )
+	if ( self:InRound() || self.IsEndOfGame ) then return false end
+	if ( self.PHQueuedRound == iNum && timer.Exists( "Fretta.NextRound" ) ) then return true end
+
+	self.PHRoundQueue = ( self.PHRoundQueue or 0 ) + 1
+	local queue = self.PHRoundQueue
+	self.PHQueuedRound = iNum
+	timer.Create( "Fretta.NextRound", math.max( 0, delay or 0 ), 1, function()
+		if ( self.PHRoundQueue != queue || self.PHQueuedRound != iNum || self:InRound() ) then return end
+		if ( generation && self.PHRoundGeneration != generation ) then return end
+		self.PHQueuedRound = nil
+		self:PreRoundStart( iNum )
+	end )
+	return true
+end
+
 function GM:PreRoundStart( iNum )
+	if ( self:InRound() || self.IsEndOfGame || self.PHStartingRound ) then return false end
+	timer.Remove( "Fretta.NextRound" )
+	self.PHQueuedRound = nil
+	self.PHRoundQueue = ( self.PHRoundQueue or 0 ) + 1
 
 	// Should the game end?
-	if( CurTime() >= GAMEMODE.GetTimeLimit() || GAMEMODE:HasReachedRoundLimit( iNum ) ) then
+	local timeLimit = GAMEMODE:GetTimeLimit()
+	if ( ( timeLimit >= 0 && CurTime() >= timeLimit ) || GAMEMODE:HasReachedRoundLimit( iNum ) ) then
 		GAMEMODE:EndOfGame( true );
-		return;
+		return false
 	end
 	
 	if ( !GAMEMODE:CanStartRound( iNum ) ) then
 		-- The break is over, even if the next round has to wait for players.
 		if ( GetGlobalInt( "RoundResult", 0 ) != 0 ) then GAMEMODE:ClearRoundResult() end
-
-		timer.Simple( 1, function() GAMEMODE:PreRoundStart( iNum ) end ) // In a second, check to see if we can start
-		return;
+		self:QueueRoundStart( iNum, 1 )
+		return false
 		
 	end
 
-	timer.Simple( GAMEMODE.RoundPreStartTime, function() GAMEMODE:RoundStart() end )
+	self.PHStartingRound = true
+	self.PHRoundGeneration = ( self.PHRoundGeneration or 0 ) + 1
+	local generation = self.PHRoundGeneration
+	self.PHRoundEnding = false
 	SetGlobalInt( "RoundNumber", iNum )
 	SetGlobalFloat( "RoundStartTime", CurTime() + GAMEMODE.RoundPreStartTime )
+	SetGlobalFloat( "RoundEndTime", -1 )
 	
 	GAMEMODE:ClearRoundResult()
 	GAMEMODE:OnPreRoundStart( GetGlobalInt( "RoundNumber" ) )
 	GAMEMODE:SetInRound( true )
+	self.PHStartingRound = false
+
+	timer.Create( "Fretta.RoundStart", math.max( 0, GAMEMODE.RoundPreStartTime ), 1, function()
+		if ( self.PHRoundGeneration == generation && self:InRound()
+			&& GetGlobalInt( "RoundNumber" ) == iNum ) then
+			self:RoundStart( generation )
+		end
+	end )
+	return true
 
 end
 
 //
 // Internal, override OnRoundStart if you want to do stuff here
 //
-function GM:RoundStart()
+function GM:RoundStart( generation )
+	if ( !self:InRound() || ( generation && generation != self.PHRoundGeneration ) ) then return false end
+	if ( self.PHRoundStartedGeneration == self.PHRoundGeneration ) then return false end
 
 	local roundNum = GetGlobalInt( "RoundNumber" );
-	local roundDuration = GAMEMODE:GetRoundTime( roundNum )
+	local roundDuration = math.max( 1, tonumber( GAMEMODE:GetRoundTime( roundNum ) ) or 1 )
+	local generationNow = self.PHRoundGeneration
+	self.PHRoundStartedGeneration = generationNow
+	SetGlobalFloat( "RoundEndTime", CurTime() + roundDuration )
+	timer.Create( "RoundEndTimer", roundDuration, 1, function()
+		if ( GAMEMODE:InRound() && GAMEMODE.PHRoundGeneration == generationNow
+			&& GetGlobalInt( "RoundNumber" ) == roundNum ) then
+			GAMEMODE:RoundTimerEnd()
+		end
+	end )
+	timer.Create( "CheckRoundEnd", 1, 0, function()
+		if ( !GAMEMODE:InRound() || GAMEMODE.PHRoundGeneration != generationNow
+			|| GetGlobalInt( "RoundNumber" ) != roundNum ) then
+			timer.Remove( "CheckRoundEnd" )
+			return
+		end
+		GAMEMODE:CheckRoundEnd()
+	end )
 	
 	GAMEMODE:OnRoundStart( roundNum )
-
-	timer.Create( "RoundEndTimer", roundDuration, 0, function() GAMEMODE:RoundTimerEnd() end )
-	timer.Create( "CheckRoundEnd", 1, 0, function() GAMEMODE:CheckRoundEnd() end )
-	
-	SetGlobalFloat( "RoundEndTime", CurTime() + roundDuration );
+	return true
 	
 end
 
@@ -158,23 +215,24 @@ end
 // Round Ended with Result
 //
 function GM:RoundEndWithResult( result, resulttext )
+	if ( !GAMEMODE:InRound() || self.PHRoundEnding ) then return false end
 
 	resulttext = GAMEMODE:ProcessResultText( result, resulttext )
 	
 	if type( result ) == "number" then // the result is a team ID
 
 		GAMEMODE:SetRoundResult( result, resulttext )
-		GAMEMODE:RoundEnd()
+		if ( !GAMEMODE:RoundEnd() ) then return false end
 		GAMEMODE:OnRoundResult( result, resulttext )
 		
 	else // the result is a player
 	
 		GAMEMODE:SetRoundWinner( result, resulttext )
-		GAMEMODE:RoundEnd()
+		if ( !GAMEMODE:RoundEnd() ) then return false end
 		GAMEMODE:OnRoundWinner( result, resulttext )
 	
 	end
-	
+	return true
 end
 
 //
@@ -182,22 +240,19 @@ end
 //
 function GM:RoundEnd()
 
-	if ( !GAMEMODE:InRound() ) then 
-		// if someone uses RoundEnd incorrectly then do a trace.
-		MsgN("WARNING: RoundEnd being called while gamemode not in round...")
-		debug.Trace()
-		return 
-	end
-	
-	GAMEMODE:OnRoundEnd( GetGlobalInt( "RoundNumber" ) )
-
+	if ( !GAMEMODE:InRound() || self.PHRoundEnding ) then return false end
+	self.PHRoundEnding = true
+	local roundNum = GetGlobalInt( "RoundNumber" )
+	local generation = self.PHRoundGeneration
 	self:SetInRound( false )
 	
 	timer.Destroy( "RoundEndTimer" )
 	timer.Destroy( "CheckRoundEnd" )
+	timer.Remove( "Fretta.RoundStart" )
 	SetGlobalFloat( "RoundEndTime", -1 )
-	
-	timer.Simple( GAMEMODE.RoundPostLength, function() GAMEMODE:PreRoundStart( GetGlobalInt( "RoundNumber" )+1 ) end )
+	GAMEMODE:OnRoundEnd( roundNum )
+	self:QueueRoundStart( roundNum + 1, GAMEMODE.RoundPostLength, generation )
+	return true
 	
 end
 

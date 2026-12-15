@@ -36,21 +36,13 @@ function D.clock(number, add)
     local now = CurTime()
     local ends = GetGlobalFloat("RoundEndTime", 0)
     local delta = add and 30 or -30
-    local remaining = ends + delta - now
+    local revisedEnd = ends + delta
+    local remaining = revisedEnd - now
     if ends <= now or remaining < 5 or remaining > 3600
-        or ends + delta < GetGlobalFloat("RoundStartTime", now) + HUNTER_BLINDLOCK_TIME + 5 then
+        or revisedEnd < GetGlobalFloat("RoundStartTime", now) + HUNTER_BLINDLOCK_TIME + 5 then
         return false, "Keep 5 seconds to hunt and under 1 hour left."
     end
-    -- Replace the existing deadline using time remaining, not total elapsed time.
-    timer.Create("RoundEndTimer", remaining, 1, function()
-        if GAMEMODE:InRound() and GetGlobalInt("RoundNumber") == number then
-            GAMEMODE:RoundTimerEnd()
-        end
-    end)
-    SetGlobalFloat("RoundEndTime", ends + delta)
-    net.Start("RoundAddedTime")
-    net.WriteFloat(delta)
-    net.Broadcast()
+    if not GAMEMODE:AddRoundTime(delta) then return false, "The round clock has already ended." end
     return true, add and "Added 30 seconds." or "Removed 30 seconds."
 end
 

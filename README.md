@@ -45,6 +45,10 @@ If no position passes those checks, the server logs the map and player ID and le
 
 Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes.
 
+## Round timing
+
+The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. Clock adjustments update the shared deadline and the timer from the same remaining-time value. A game length of zero or less means unlimited time.
+
 ## Taunts
 
 The built-in F3 random taunt is disabled for both teams. The original sounds remain in the repository. The separate ULX taunt menu has not been installed yet.

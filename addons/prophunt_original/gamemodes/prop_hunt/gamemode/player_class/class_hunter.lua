@@ -33,21 +33,31 @@ end
 
 -- Called when player spawns with this class
 function CLASS:OnSpawn(pl)
-	local unlock_time = math.Clamp(HUNTER_BLINDLOCK_TIME - (CurTime() - GetGlobalFloat("RoundStartTime", 0)), 0, HUNTER_BLINDLOCK_TIME)
+	pl.PHHunterSpawnGeneration = ( pl.PHHunterSpawnGeneration or 0 ) + 1
+	local spawnGeneration = pl.PHHunterSpawnGeneration
+	local round = GetGlobalInt("RoundNumber", 0)
+	local roundStart = GetGlobalFloat("RoundStartTime", 0)
+	local unlock_time = math.Clamp(HUNTER_BLINDLOCK_TIME - (CurTime() - roundStart), 0, HUNTER_BLINDLOCK_TIME)
+	local function isCurrentHunter()
+		return IsValid(pl) && pl:Alive() && pl:Team() == TEAM_HUNTERS
+			&& pl.PHHunterSpawnGeneration == spawnGeneration
+			&& GAMEMODE:InRound() && GetGlobalInt("RoundNumber", 0) == round
+			&& GetGlobalFloat("RoundStartTime", 0) == roundStart
+	end
 	
 	--function MyLockFunc()
 	--function MyUnlockFunc()
 	
 	local unblindfunc = function()
-		--MyUnblindFunc(pl.Blind(false))
+		if ( !isCurrentHunter() ) then return end
 		pl:Blind(false)
 	end
 	local lockfunc = function()
-		--MyLockFunc(pl.Lock())
+		if ( !isCurrentHunter() ) then return end
 		pl.Lock(pl)
 	end
 	local unlockfunc = function()
-		--MyUnlockFunc(pl.UnLock())
+		if ( !isCurrentHunter() ) then return end
 		pl.UnLock(pl)
 	end
 	
