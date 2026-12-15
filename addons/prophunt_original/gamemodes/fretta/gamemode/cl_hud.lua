@@ -1,5 +1,6 @@
 
-local hudScreen = nil
+-- The VGUI panel survives Lua auto-refresh. Keep its handle across reloads too.
+-- g_FrettaHUD is replaced on the first draw and on subsequent state changes.
 local Alive = false
 local Class = nil
 local Team = 0
@@ -13,7 +14,7 @@ local ObserveTarget = NULL
 local InVote = false
 
 function GM:AddHUDItem( item, pos, parent )
-	hudScreen:AddItem( item, parent, pos )
+	g_FrettaHUD:AddItem( item, parent, pos )
 end
 
 function GM:HUDNeedsUpdate()
@@ -58,8 +59,8 @@ function GM:RefreshHUD()
 	if ( !GAMEMODE:HUDNeedsUpdate() ) then return end
 	GAMEMODE:OnHUDUpdated()
 	
-	if ( IsValid( hudScreen ) ) then hudScreen:Remove() end
-	hudScreen = vgui.Create( "DHudLayout" )
+	if ( IsValid( g_FrettaHUD ) ) then g_FrettaHUD:Remove() end
+	g_FrettaHUD = vgui.Create( "DHudLayout" )
 	
 	if ( InVote ) then return end
 	

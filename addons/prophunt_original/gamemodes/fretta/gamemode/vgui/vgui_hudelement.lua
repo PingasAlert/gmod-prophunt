@@ -13,6 +13,7 @@ function PANEL:SetLabel( text )
 	self.LabelPanel:SetText( text )
 	self.LabelPanel:SetTextColor( self:GetTextLabelColor() )
 	self.LabelPanel:SetFont( self:GetTextLabelFont() )
+	self.LabelPanel:SetContentAlignment( 5 )
 
 end
 
@@ -21,19 +22,23 @@ end
 ---------------------------------------------------------*/
 function PANEL:PerformLayout()
 
-	self:SetContentAlignment( 5 )
-
-	if ( self.LabelPanel ) then
-		self.LabelPanel:SetPos( self:GetPadding(), self:GetPadding() )
-		self.LabelPanel:SizeToContents()
-		self.LabelPanel:SetSize( self.LabelPanel:GetWide() + self:GetPadding() * 0.5, self.LabelPanel:GetTall() + self:GetPadding() * 0.5 )
-		self:SetTextInset( self.LabelPanel:GetWide() + self:GetPadding(), 0 )
-		self:SetContentAlignment( 4 )
+	local pad = self:GetPadding() * 0.5
+	if not self.LabelPanel then
+		self:SetContentAlignment( 5 )
+		local w, h = self:GetContentSize()
+		self:SetSize( w + pad * 2, h + pad * 2 )
+		return
 	end
 
-	self:SizeToContents( )
-	self:SetSize( self:GetWide() + self:GetPadding(), self:GetTall() + self:GetPadding() )
-	
+	-- Give the label and value the same vertical center, even with different fonts.
+	local labelW, labelH = self.LabelPanel:GetContentSize()
+	self:SetContentAlignment( 4 )
+	self:SetTextInset( pad + labelW + pad, 0 )
+	local w, h = self:GetContentSize() -- Includes the left text inset.
+	self:SetSize( w + pad, math.max( h, labelH ) + pad * 2 )
+	self.LabelPanel:SetPos( pad, 0 )
+	self.LabelPanel:SetSize( labelW, self:GetTall() )
+
 end
 
 derma.DefineControl( "DHudElement", "A HUD Element", PANEL, "HudBase" )

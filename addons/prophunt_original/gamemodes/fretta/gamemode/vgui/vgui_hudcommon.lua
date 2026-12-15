@@ -24,22 +24,23 @@ end
 
 function PANEL:PerformLayout()
 
-	if ( self.m_Horizontal ) then
-	local x = self.m_Spacing
+	if not self.m_Horizontal then return end
+
+	-- Center children against this frame's height, including the first layout.
+	local width = self.m_Spacing
 	local tallest = 0
-	for k, v in pairs( self.m_Items ) do
-	
-		v:SetPos( x, 0 )
-		x = x + v:GetWide() + self.m_Spacing
-		tallest = math.max( tallest, v:GetTall() )
-		
-		if ( self.m_AlignBottom ) then v:AlignBottom() end
-		if ( self.m_AlignCenter ) then v:CenterVertical() end
-	
+	for _, item in ipairs( self.m_Items ) do
+		width = width + item:GetWide() + self.m_Spacing
+		tallest = math.max( tallest, item:GetTall() )
 	end
-	self:SetSize( x, tallest )
-	else
-		// todo.
+	self:SetSize( width, tallest )
+
+	local x = self.m_Spacing
+	for _, item in ipairs( self.m_Items ) do
+		item:SetPos( x, 0 )
+		if self.m_AlignBottom then item:AlignBottom() end
+		if self.m_AlignCenter then item:CenterVertical() end
+		x = x + item:GetWide() + self.m_Spacing
 	end
 
 end
