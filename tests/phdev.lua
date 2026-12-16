@@ -58,7 +58,7 @@ local function realm(server, files)
     r.hook = {Add = function(_, key, fn) r.hooks[key] = fn end}
     r.concommand = {Add = function(key, fn) r.commands[key] = fn end}
     r.AddCSLuaFile = noop
-    r.game = { GetMap = function() return "ph_urbandecay" end }
+    r.game = { GetMap = function() return "gm_construct" end }
     local packet
     local function write(value, size)
         packet.bits = packet.bits + (size or 0)

@@ -69,7 +69,7 @@ local env = setmetatable({
     SetGlobalInt=set, SetGlobalBool=set, SetGlobalString=set, SetGlobalEntity=set,
     math=setmetatable({Clamp=function(x,a,b) return math.max(a,math.min(x,b)) end}, {__index=math}),
     isnumber=function(n) return type(n)=="number" end, IsValid=function(p) return p ~= nil end,
-    hook={GetTable=function() return hooks end, Add=function(event,key,fn)
+    hook={Add=function(event,key,fn)
         hooks[event]=hooks[event] or {}
         hooks[event][key]=fn
     end},
@@ -116,7 +116,7 @@ end
 local hunter, prop = actor(H), actor(P)
 
 -- Map cleanup creates new entities but leaves Lua state and player inventory intact.
-local cleanups, displays = 0, 0
+local cleanups = 0
 local function pickup(fromMap, owner)
     return {CreatedByMap=function() return fromMap end, GetOwner=function() return owner end,
         Remove=function(self) self.removed=true end}
@@ -134,9 +134,6 @@ local function recreateMap(event)
     assert(item.removed and drop.removed and not owned.removed and not addon.removed)
 end
 recreateMap("InitPostEntity")
-local keypad = {entered="3", processing=true, unlocked=true}
-env.PH_URBANDECAY_KEYPAD = keypad
-env.hook.Add("InitPostEntity","PHUrbanDecayKeypadInit",function() displays=displays+1 end)
 function env.game.CleanUpMap()
     cleanups=cleanups+1
     recreateMap("PostCleanupMap")
@@ -178,8 +175,6 @@ fire("Fretta.NextRound")
 assert(not gm:InRound() and timer.TimeLeft("Fretta.NextRound")==1)
 roster = {hunter,prop}
 start(1)
-assert(keypad.unlocked and displays==0, "unrelated maps skip keypad reset")
-env.game.GetMap=function() return "ph_urbandecay" end
 local oldTimeout = timers.RoundEndTimer.fn
 die(false)
 advance(0.2)
@@ -188,13 +183,10 @@ assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and n
 assert(near(timer.TimeLeft("Fretta.NextRound"),3))
 
 start(2)
-assert(not keypad.unlocked and not keypad.processing and keypad.entered=="" and displays==1)
-env.PH_URBANDECAY_KEYPAD=nil
 oldTimeout()
 assert(gm:InRound() and scores[P]==1, "old timeout ignored")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
 start(3)
-assert(displays==1, "optional keypad absent")
 advance(4) -- Past round 2's original release, before round 3's release.
 assert(hunter.blind and hunter.locked, "old release cannot affect the next round")
 die(true)

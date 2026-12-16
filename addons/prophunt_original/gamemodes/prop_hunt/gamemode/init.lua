@@ -219,22 +219,6 @@ end
 hook.Add("InitPostEntity", "PH_RemoveWeaponsAndItems", removeMapPickups)
 hook.Add("PostCleanupMap", "PH_RemoveWeaponsAndItems", removeMapPickups)
 
--- Urban Decay stores keypad input outside the map entities. Reuse its
--- startup handler to reset the display and switches on the new entities.
-hook.Add("PostCleanupMap", "PH_ResetUrbanDecayKeypad", function()
-	if game.GetMap() ~= "ph_urbandecay" then return end
-	local keypad = PH_URBANDECAY_KEYPAD
-	if type(keypad) ~= "table" then return end
-
-	keypad.entered = ""
-	keypad.processing = false
-	keypad.unlocked = false
-	local init = hook.GetTable().InitPostEntity
-	if init and type(init.PHUrbanDecayKeypadInit) == "function" then
-		init.PHUrbanDecayKeypadInit()
-	end
-end)
-
 
 local function releaseHunter(pl)
 	-- Invalidate pending lock and release callbacks for this spawn.

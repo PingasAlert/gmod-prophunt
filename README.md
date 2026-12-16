@@ -55,7 +55,7 @@ A Hunter who eliminates a disguised Prop gets one kill and the configured `HUNTE
 
 ## Round spawns
 
-Each round restores map objects and removes unowned map pickups before players spawn. Player equipment and objects added by other add-ons are excluded from the pickup filter. On `ph_urbandecay`, the server also clears the optional keypad's input and resets its lock and display.
+Each round restores map objects and removes unowned map pickups before players spawn. Player equipment and objects added by other add-ons are excluded from the pickup filter.
 
 Spawning clears the previous life's death time, respawn countdown and door cooldown. Team scores carry over when players swap sides.
 
