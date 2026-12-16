@@ -13,6 +13,23 @@
   - [x] Run three rounds with six bots and verify late joins, spectator targets, scoring, disconnects and disguise health.
   - [ ] Verify the HUD, spectator camera and team changes with two human clients on LAN.
 
+## Phase 2 — Prop mechanics
+
+- [x] 2.1 [Review the existing disguise system](docs/disguises.md).
+- [ ] 2.2 Improve player collision bounds for different sizes and model origins.
+- [ ] 2.3 Check how closely hits on a disguise match the visible model.
+- [ ] 2.4 Reject transformations that would trap the player.
+- [ ] 2.5 Review health calculations across model sizes and repeated changes.
+- [ ] 2.6 Improve rotation locking.
+- [ ] 2.7 Smooth the third-person camera and keep it clear of walls.
+- [ ] 2.8 Add free camera mode.
+- [ ] 2.9 Fix door and moving-platform interactions.
+- [ ] 2.10 Support Hammer map hazards.
+- [ ] 2.11 Improve eligibility checks and banned model handling.
+- [ ] 2.12 Integrate the custom Prop Selector.
+- [ ] 2.13 Add replacement of the object the player is looking at.
+- [ ] 2.14 Allow a return to the default player model.
+
 ## HUD
 
 - [x] Center the team name, round number and timer vertically in the bottom info bar. Keep both ends equally padded and the three groups evenly spaced.
