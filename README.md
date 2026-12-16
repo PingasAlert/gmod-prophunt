@@ -47,6 +47,8 @@ The team totals on **TAB** count rounds won by each role. Kills and suicides aff
 
 ## Deaths and spectating
 
+Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.
+
 Joining Hunters or Props during a round puts you in observer mode until the next round starts. Eliminated players also wait for the next round. Switching to Spectator removes you from play without a suicide penalty.
 
 While observing, use **Jump** to switch between chase, first person and free roam. **Primary fire** and **secondary fire** cycle through targets in either direction. Players on a team can follow living teammates. Spectators can follow either team. If a target dies or leaves, the camera picks another eligible player or returns to free roam.
@@ -74,6 +76,16 @@ The round controller uses named, one-shot timers for lobby checks, round starts,
 Hunters regain their view and movement when hiding ends, when they die or when the round ends early. Pending callbacks from a previous spawn cannot lock or release a Hunter in a later round.
 
 Run `lua tests/rounds.lua` from the repository root with Lua 5.4 to simulate map and player resets, round transitions, Hunter cleanup, clock changes and competing round results.
+
+## Multiplayer test
+
+Use a disposable dedicated server with the two project add-ons, default settings and at least six slots. Copy [the multiplayer test](tests/multiplayer.lua) into that server's `garrysmod/lua/autorun/server/` directory only. Start it with these arguments.
+
+```text
+-game garrysmod -console -condebug -ip 127.0.0.1 -port 27184 -strictportbind +sv_lan 1 +hostname PH-Multiplayer-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_construct
+```
+
+The test uses bots to check late joins, spectator targets, disguise health, eliminations, disconnects, team changes and scoring across three rounds. Look for `[PH18] DONE` in the console with no `FAIL` lines or Lua errors. Stop the test server afterward. This script stays outside LAN sync.
 
 ## Taunts
 

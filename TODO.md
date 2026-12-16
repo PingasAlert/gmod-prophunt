@@ -10,6 +10,8 @@
 - [x] 1.6 Review deaths, spectator behavior and late joins.
 - [x] 1.7 Verify map cleanup and round resets.
 - [ ] 1.8 Test multiplayer gameplay and fix remaining bugs.
+  - [x] Run three rounds with six bots and verify late joins, spectator targets, scoring, disconnects and disguise health.
+  - [ ] Verify the HUD, spectator camera and team changes with two human clients on LAN.
 
 ## HUD
 

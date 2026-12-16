@@ -104,10 +104,11 @@ function GM:PlayerUse(pl, ent)
 			pl:ChatPrint("That prop has been banned by the server.")
 		elseif ent:GetPhysicsObject():IsValid() && pl.ph_prop:GetModel() != ent:GetModel() then
 			local ent_health = math.Clamp(ent:GetPhysicsObject():GetVolume() / 250, 1, 200)
-			local new_health = math.Clamp((pl.ph_prop.health / pl.ph_prop.max_health) * ent_health, 1, 200)
-			local per = pl.ph_prop.health / pl.ph_prop.max_health
-			pl.ph_prop.health = new_health
-			
+			-- Keep fractional damage even on a one-HP disguise. Only the HUD
+			-- and player health need whole numbers, as in ph_prop:OnTakeDamage.
+			local fraction = pl.ph_prop.health / pl.ph_prop.max_health
+			pl.ph_prop.health = fraction * ent_health
+			local new_health = math.ceil(pl.ph_prop.health)
 			pl.ph_prop.max_health = ent_health
 			pl.ph_prop:SetModel(ent:GetModel())
 			pl.ph_prop:SetSkin(ent:GetSkin())

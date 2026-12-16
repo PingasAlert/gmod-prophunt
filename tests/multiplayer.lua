@@ -1,0 +1,101 @@
+-- Run only on an empty, disposable loopback server.
+if not SERVER or not game.IsDedicated() then return end
+local function check(ok, label)
+    print("[PH18] " .. (ok and "PASS " or "FAIL ") .. label)
+end
+
+hook.Add("InitPostEntity","PHMultiplayerTest",function()
+    local gm=GAMEMODE
+    if GetHostName()~="PH-Multiplayer-Test" or #player.GetAll()>0 then return end
+    if engine.ActiveGamemode()~="prop_hunt" or not GetConVar("sv_lan"):GetBool() then return end
+    gm.PHConfig.values.pause=3
+    gm.PHConfig.values.hide=3
+    local spectator,late
+    local H,P=TEAM_HUNTERS,TEAM_PROPS
+    local function playing(id)
+        local active={}
+        for _,pl in ipairs(team.GetPlayers(id)) do
+            if pl:Alive() and not pl:IsObserver() then active[#active+1]=pl end
+        end
+        return active
+    end
+    timer.Simple(1,function()
+        for i=1,4 do player.CreateNextBot("Player"..i) end
+        spectator=player.CreateNextBot("Spectator")
+        gm:PlayerJoinTeam(spectator,TEAM_SPECTATOR)
+    end)
+    -- Never run test actions on human players.
+    local seen=0
+    timer.Create("PHMultiplayer",0.2,0,function()
+        if #player.GetHumans()>0 then timer.Remove("PHMultiplayer") return end
+        local num=GetGlobalInt("RoundNumber")
+        if not gm:InRound() or not timer.Exists("RoundEndTimer") or seen==num then return end
+        seen=num
+        timer.Simple(3.5,function()
+            if #player.GetHumans()>0 then return end
+            local h,p=playing(H),playing(P)
+            print("[PH18] ROUND",num,#h,#p,team.GetScore(H),team.GetScore(P))
+            check(spectator:IsObserver() and spectator:Team()==TEAM_SPECTATOR,"spectator preserved")
+            check(#ents.FindByClass("ph_prop")==#p,"exactly one disguise per Prop")
+            check(#gm:GetSpectatorTargets(spectator)==#h+#p,"both teams visible to spectator")
+            check(not h[1]:IsFrozen() and not p[1]:IsFrozen(),"players released")
+            if num==1 then
+                check(#h==2 and #p==2,"balanced opening")
+                late=player.CreateNextBot("Late")
+                check(late:IsObserver() and not table.HasValue(gm.PHRoundRoster[late:Team()],late),"late join waits")
+                check(#gm:GetSpectatorTargets(late)==2 and not gm:IsValidSpectatorTarget(late,late:Team()==H and p[1] or h[1]),"late join sees teammates only")
+                local hunter,victim=h[1],p[1]
+                local kills,deaths=hunter:Frags(),victim:Deaths()
+                local disguise=victim.ph_prop
+                hunter:SetHealth(95)
+                disguise:TakeDamage(25,hunter,hunter)
+                check(victim:Health()==75 and p[2]:Health()==100,"damage isolated to one disguise")
+                -- NextBots can idle crouched. Disguise changes require a standing player.
+                victim:RemoveFlags(FL_DUCKING)
+                local function transform(model)
+                    local obj=ents.Create("prop_physics")
+                    obj:SetModel(model)
+                    obj:SetPos(victim:GetPos()+Vector(0,0,150))
+                    obj:Spawn()
+                    gm:PlayerUse(victim,obj)
+                    check(disguise:GetModel():lower()==model:lower(),"copied "..model)
+                    obj:Remove()
+                end
+                transform("models/props_junk/PopCan01a.mdl")
+                check(victim:Health()==1,"small disguise displays one HP")
+                transform("models/props_c17/oildrum001.mdl")
+                check(math.abs(disguise.health/disguise.max_health-0.75)<0.0001,"disguise changes preserve damage")
+                check(victim:Health()==math.ceil(disguise.health),"display agrees with damage handler")
+                disguise:TakeDamage(300,hunter,hunter)
+                timer.Simple(0.6,function()
+                    check(gm:InRound() and not victim:Alive() and not IsValid(disguise),"first elimination keeps round running")
+                    check(victim:Deaths()==deaths+1 and hunter:Frags()==kills+1,"one death and one frag")
+                    check(hunter:Health()==math.min(100,95+HUNTER_KILL_BONUS),"bonus capped")
+                    check(#gm:GetSpectatorTargets(victim)==1,"one surviving teammate")
+                    p[2]:Kick("test disconnect")
+                end)
+            elseif num==2 then
+                check(team.GetScore(H)==1 and team.GetScore(P)==0,"last Prop disconnect awards Hunters once")
+                check(late:Alive() and not late:IsObserver() and #h==2 and #p==2,"late player joins balanced round")
+                local deaths=h[1]:Deaths()
+                gm:PlayerJoinTeam(h[1],TEAM_SPECTATOR)
+                check(h[1]:IsObserver() and h[1]:Deaths()==deaths,"switching to spectator avoids death penalty")
+                timer.Simple(0.5,function()
+                    check(gm:InRound() and #playing(H)==1,"remaining Hunter keeps round running")
+                    gm:PlayerJoinTeam(h[2],TEAM_SPECTATOR)
+                end)
+            elseif num==3 then
+                check(team.GetScore(H)==1 and team.GetScore(P)==1,"last Hunter departure awards Props once")
+                check(#h==1 and #p==1,"two remaining players rebalanced")
+                h[1]:KillSilent()
+                p[1]:KillSilent()
+                timer.Simple(0.5,function()
+                    check(not gm:InRound() and GetGlobalInt("RoundResult")==1001,"simultaneous elimination draws")
+                    check(team.GetScore(H)==1 and team.GetScore(P)==1,"draw keeps scores")
+                    timer.Remove("PHMultiplayer")
+                    print("[PH18] DONE")
+                end)
+            end
+        end)
+    end)
+end)
