@@ -69,7 +69,7 @@ local env = setmetatable({
     SetGlobalInt=set, SetGlobalBool=set, SetGlobalString=set, SetGlobalEntity=set,
     math=setmetatable({Clamp=function(x,a,b) return math.max(a,math.min(x,b)) end}, {__index=math}),
     isnumber=function(n) return type(n)=="number" end, IsValid=function(p) return p ~= nil end,
-    hook={Add=function(event,key,fn)
+    hook={GetTable=function() return hooks end, Add=function(event,key,fn)
         hooks[event]=hooks[event] or {}
         hooks[event][key]=fn
     end},
@@ -81,7 +81,7 @@ local env = setmetatable({
     net={Start=function(name) assert(name=="RoundAddedTime") end, WriteFloat=function(n) delta=n end,
         Broadcast=function() messages[#messages+1]=delta end, Receive=noop},
     PHDevMenu={original=function() return true end}, GetConVar=function() return {GetBool=function() return true end} end,
-    concommand={Add=noop}, util={AddNetworkString=noop}, game={CleanUpMap=noop, GetMap=function() return 'gm_construct' end},
+    concommand={Add=noop}, util={AddNetworkString=noop}, game={GetMap=function() return 'gm_construct' end},
     AddCSLuaFile=noop, include=noop, file={Exists=function() return false end},
     UTIL_StripAllPlayers=noop, UTIL_FreezeAllPlayers=noop, UTIL_UnFreezeAllPlayers=noop
 }, {__index=_G})
@@ -102,7 +102,9 @@ loadGLua(modes.."prop_hunt/gamemode/init.lua")
 loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
 
 local function actor(id)
-    local pl = {alive=true}
+    local pl = {alive=true, GetHands=noop, RemoveProp=noop, SetColor=noop,
+        SetRenderMode=noop, ResetHull=noop, SetCollisionGroup=noop}
+    function pl:SetNWFloat(key,value) self[key]=value end
     function pl:Team() return id end
     function pl:Alive() return self.alive end
     function pl:Blind(b) self.blind=b end
@@ -112,8 +114,44 @@ local function actor(id)
     return pl
 end
 local hunter, prop = actor(H), actor(P)
+
+-- Map cleanup creates new entities but leaves Lua state and player inventory intact.
+local cleanups, displays = 0, 0
+local function pickup(fromMap, owner)
+    return {CreatedByMap=function() return fromMap end, GetOwner=function() return owner end,
+        Remove=function(self) self.removed=true end}
+end
+local owned, addon = pickup(true,hunter), pickup(false)
+local item, drop
+env.ents = {Create=noop, FindByClass=function(pattern)
+    if pattern=="item_*" then return {item,addon} end
+    assert(pattern=="weapon_*")
+    return {drop,owned}
+end}
+local function recreateMap(event)
+    item, drop = pickup(true), pickup(true)
+    for _, fn in pairs(hooks[event]) do fn() end
+    assert(item.removed and drop.removed and not owned.removed and not addon.removed)
+end
+recreateMap("InitPostEntity")
+local keypad = {entered="3", processing=true, unlocked=true}
+env.PH_URBANDECAY_KEYPAD = keypad
+env.hook.Add("InitPostEntity","PHUrbanDecayKeypadInit",function() displays=displays+1 end)
+function env.game.CleanUpMap()
+    cleanups=cleanups+1
+    recreateMap("PostCleanupMap")
+end
+
+env.umsg = {Start=noop, End=noop}
+env.Color = noop
 function gm:SpawnPropHuntPlayers()
-    for _, pl in ipairs(roster) do pl.alive=true end
+    assert(item.removed and drop.removed, "map reset before spawning")
+    for _, pl in ipairs(roster) do
+        pl.alive=true
+        pl.DeathTime, pl.NextSpawnTime, pl.last_door_time, pl.RespawnTime = now, now+2, now, now+10
+        hooks.PlayerSpawn.PH_PlayerSpawn(pl)
+        assert(not pl.DeathTime and not pl.NextSpawnTime and not pl.last_door_time and pl.RespawnTime==0)
+    end
     hunterClass:OnSpawn(hunter)
 end
 function gm:GetTimeLimit() return -1 end
@@ -128,6 +166,7 @@ local function start(number)
     fire("Fretta.NextRound")
     assert(gm:InRound() and globals.RoundNumber==number and hunter.blind)
     assert(not gm:PreRoundStart(number))
+    assert(cleanups==number, "one map cleanup per playable round")
     fire("Fretta.RoundStart")
     assert(not gm:RoundStart() and near(timer.TimeLeft("RoundEndTimer"),120))
     advance(2)
@@ -139,6 +178,8 @@ fire("Fretta.NextRound")
 assert(not gm:InRound() and timer.TimeLeft("Fretta.NextRound")==1)
 roster = {hunter,prop}
 start(1)
+assert(keypad.unlocked and displays==0, "unrelated maps skip keypad reset")
+env.game.GetMap=function() return "ph_urbandecay" end
 local oldTimeout = timers.RoundEndTimer.fn
 die(false)
 advance(0.2)
@@ -147,10 +188,13 @@ assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and n
 assert(near(timer.TimeLeft("Fretta.NextRound"),3))
 
 start(2)
+assert(not keypad.unlocked and not keypad.processing and keypad.entered=="" and displays==1)
+env.PH_URBANDECAY_KEYPAD=nil
 oldTimeout()
 assert(gm:InRound() and scores[P]==1, "old timeout ignored")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
 start(3)
+assert(displays==1, "optional keypad absent")
 advance(4) -- Past round 2's original release, before round 3's release.
 assert(hunter.blind and hunter.locked, "old release cannot affect the next round")
 die(true)
@@ -179,4 +223,4 @@ assert(scores[P]==3 and globals.RoundResult==P, "timeout and delayed death score
 assert(not gm:AddRoundTime(30) and not clock(4,true))
 fire("Fretta.NextRound")
 assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])
-print("PASS round transitions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")
+print("PASS map and player resets, round transitions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")

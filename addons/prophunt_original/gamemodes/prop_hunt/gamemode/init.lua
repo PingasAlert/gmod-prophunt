@@ -159,8 +159,12 @@ end
 hook.Add("PlayerDisconnected", "PH_PlayerDisconnected", PlayerDisconnected)
 
 
--- Called when the players spawns
+-- Fretta and the base gamemode store these timestamps on the player across lives.
 function PlayerSpawn(pl)
+	pl.DeathTime = nil
+	pl.NextSpawnTime = nil
+	pl.last_door_time = nil
+	pl:SetNWFloat("RespawnTime", 0)
 
 	local oldhands = pl:GetHands()
 	if ( IsValid( oldhands ) ) then oldhands:Remove() end
@@ -204,17 +208,32 @@ end
 hook.Add("PlayerSpawn", "PH_PlayerSpawn", PlayerSpawn)
 
 
--- Removes all weapons on a map
-function RemoveWeaponsAndItems()
-	for _, wep in pairs(ents.FindByClass("weapon_*")) do
-		wep:Remove()
-	end
-	
-	for _, item in pairs(ents.FindByClass("item_*")) do
-		item:Remove()
+-- CleanUpMap recreates map pickups. Leave player loadouts alone.
+local function removeMapPickups()
+	for _, pattern in ipairs({"weapon_*", "item_*"}) do
+		for _, ent in ipairs(ents.FindByClass(pattern)) do
+			if ent:CreatedByMap() and not IsValid(ent:GetOwner()) then ent:Remove() end
+		end
 	end
 end
-hook.Add("InitPostEntity", "PH_RemoveWeaponsAndItems", RemoveWeaponsAndItems)
+hook.Add("InitPostEntity", "PH_RemoveWeaponsAndItems", removeMapPickups)
+hook.Add("PostCleanupMap", "PH_RemoveWeaponsAndItems", removeMapPickups)
+
+-- Urban Decay stores keypad input outside the map entities. Reuse its
+-- startup handler to reset the display and switches on the new entities.
+hook.Add("PostCleanupMap", "PH_ResetUrbanDecayKeypad", function()
+	if game.GetMap() ~= "ph_urbandecay" then return end
+	local keypad = PH_URBANDECAY_KEYPAD
+	if type(keypad) ~= "table" then return end
+
+	keypad.entered = ""
+	keypad.processing = false
+	keypad.unlocked = false
+	local init = hook.GetTable().InitPostEntity
+	if init and type(init.PHUrbanDecayKeypadInit) == "function" then
+		init.PHUrbanDecayKeypadInit()
+	end
+end)
 
 
 local function releaseHunter(pl)

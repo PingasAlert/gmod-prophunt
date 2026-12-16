@@ -55,6 +55,10 @@ A Hunter who eliminates a disguised Prop gets one kill and the configured `HUNTE
 
 ## Round spawns
 
+Each round restores map objects and removes unowned map pickups before players spawn. Player equipment and objects added by other add-ons are excluded from the pickup filter. On `ph_urbandecay`, the server also clears the optional keypad's input and resets its lock and display.
+
+Spawning clears the previous life's death time, respawn countdown and door cooldown. Team scores carry over when players swap sides.
+
 At round start the server [rebuilds the spawn list](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_spawns.lua) after map cleanup and team balancing. Only Hunters and Props who can respawn enter play. Spectators and players still choosing a team keep their current view.
 
 Players get first choice of their team's markers, then shared starts such as `info_player_start` and `info_player_deathmatch`. A standing player must fit, and spots already assigned this round are reserved. When markers run out, the server checks nearby ground up to 96 units away before trying the other team's starts. It never asks the engine to kill an occupant to make room.
@@ -69,7 +73,7 @@ The round controller uses named, one-shot timers for lobby checks, round starts,
 
 Hunters regain their view and movement when hiding ends, when they die or when the round ends early. Pending callbacks from a previous spawn cannot lock or release a Hunter in a later round.
 
-Run `lua tests/rounds.lua` from the repository root with Lua 5.4 to simulate round transitions, Hunter cleanup, clock changes and competing round results.
+Run `lua tests/rounds.lua` from the repository root with Lua 5.4 to simulate map and player resets, round transitions, Hunter cleanup, clock changes and competing round results.
 
 ## Taunts
 
