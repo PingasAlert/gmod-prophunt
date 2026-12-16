@@ -29,181 +29,104 @@ end
    Desc: Is our player spectating - and valid?
 ---------------------------------------------------------*/
 function GM:IsValidSpectator( pl )
-
-	if ( !IsValid( pl ) ) then return false end
-	if ( pl:Team() != TEAM_SPECTATOR && !pl:IsObserver() ) then return false end
-	
-	return true
-
+	return IsValid(pl) and pl:IsObserver() and pl:Team() ~= TEAM_CONNECTING
+		and pl:Team() ~= TEAM_UNASSIGNED
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:IsValidSpectatorTarget( Player pl, Entity ent )
-   Desc: Checks to make sure a spectated entity is valid.
-		 By default, you can change GM.CanOnlySpectate own team if you want to
-		 prevent players from spectating the other team.
----------------------------------------------------------*/
 function GM:IsValidSpectatorTarget( pl, ent )
-
-	if ( !IsValid( ent ) ) then return false end
-	if ( ent == pl ) then return false end
-	if ( !table.HasValue( GAMEMODE:GetValidSpectatorEntityNames( pl ), ent:GetClass() ) ) then return false end
-	if ( ent:IsPlayer() && !ent:Alive() ) then return false end
-	if ( ent:IsPlayer() && ent:IsObserver() ) then return false end
-	if ( pl:Team() != TEAM_SPECTATOR && ent:IsPlayer() && GAMEMODE.CanOnlySpectateOwnTeam && pl:Team() != ent:Team() ) then return false end
-	
-	return true
-
+	if not IsValid(ent) or ent == pl then return false end
+	if not table.HasValue(self:GetValidSpectatorEntityNames(pl), ent:GetClass()) then return false end
+	if not ent:IsPlayer() then return true end
+	if not ent:Alive() or ent:IsObserver() then return false end
+	local id = ent:Team()
+	if id == TEAM_SPECTATOR or id == TEAM_UNASSIGNED or id == TEAM_CONNECTING then return false end
+	return pl:Team() == TEAM_SPECTATOR or not self.CanOnlySpectateOwnTeam or pl:Team() == id
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:GetSpectatorTargets( Player pl )
-   Desc: Returns a table of entities the player can spectate.
----------------------------------------------------------*/
+-- Filter once before cycling. Random retries can miss the only living teammate.
 function GM:GetSpectatorTargets( pl )
-
-	local t = {}
-	for k, v in pairs( GAMEMODE:GetValidSpectatorEntityNames( pl ) ) do
-		t = table.Merge( t, ents.FindByClass( v ) )
+	local targets = {}
+	for _, class in ipairs(self:GetValidSpectatorEntityNames(pl)) do
+		for _, ent in ipairs(ents.FindByClass(class)) do
+			if self:IsValidSpectatorTarget(pl, ent) then targets[#targets+1] = ent end
+		end
 	end
-	
-	return t
-
+	return targets
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:FindRandomSpectatorTarget( Player pl )
-   Desc: Finds a random player/ent we can spectate.
-		 This is called when a player is first put in spectate.
----------------------------------------------------------*/
 function GM:FindRandomSpectatorTarget( pl )
-
-	local Targets = GAMEMODE:GetSpectatorTargets( pl )
-	return table.Random( Targets )
-
+	local targets = self:GetSpectatorTargets(pl)
+	if #targets > 0 then return table.Random(targets) end
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:FindNextSpectatorTarget( Player pl, Entity ent )
-   Desc: Finds the next entity we can spectate.
-		 ent param is the current entity we are viewing.
----------------------------------------------------------*/
+local function cycleTarget(targets, current, step)
+	if #targets == 0 then return end
+	for i, ent in ipairs(targets) do
+		if ent == current then return targets[(i - 1 + step) % #targets + 1] end
+	end
+	return targets[step == 1 and 1 or #targets]
+end
+
 function GM:FindNextSpectatorTarget( pl, ent )
-
-	local Targets = GAMEMODE:GetSpectatorTargets( pl )
-	return table.FindNext( Targets, ent )
-
+	return cycleTarget(self:GetSpectatorTargets(pl), ent, 1)
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:FindPrevSpectatorTarget( Player pl, Entity ent )
-   Desc: Finds the previous entity we can spectate.
-		 ent param is the current entity we are viewing.
----------------------------------------------------------*/
 function GM:FindPrevSpectatorTarget( pl, ent )
-
-	local Targets = GAMEMODE:GetSpectatorTargets( pl )
-	return table.FindPrev( Targets, ent )
-
+	return cycleTarget(self:GetSpectatorTargets(pl), ent, -1)
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:StartEntitySpectate( Player pl )
-   Desc: Called when we start spectating.
----------------------------------------------------------*/
-function GM:StartEntitySpectate( pl )
+local function followsPlayer(mode)
+	return mode == OBS_MODE_IN_EYE or mode == OBS_MODE_CHASE
+end
 
-	local CurrentSpectateEntity = pl:GetObserverTarget()
-	
-	for i=1, 32 do
-	
-		if ( GAMEMODE:IsValidSpectatorTarget( pl, CurrentSpectateEntity ) ) then
-			pl:SpectateEntity( CurrentSpectateEntity )
+function GM:ChangeObserverMode( pl, mode, target )
+	local modes = self:GetValidSpectatorModes(pl)
+	if not table.HasValue(modes, mode) then mode = modes[1] end
+	if followsPlayer(mode) then
+		target = target or pl:GetObserverTarget()
+		if not self:IsValidSpectatorTarget(pl, target) then
+			target = self:FindRandomSpectatorTarget(pl)
+		end
+		if not target then
+			-- Keep the preferred follow mode for the next time a target exists.
+			pl:Spectate(table.HasValue(modes, OBS_MODE_ROAMING) and OBS_MODE_ROAMING or OBS_MODE_FIXED)
+			pl:SpectateEntity(NULL)
 			return
 		end
-	
-		CurrentSpectateEntity = GAMEMODE:FindRandomSpectatorTarget( pl )
-	
 	end
-
+	if not pl:IsBot() and pl:GetInfoNum("cl_spec_mode", 0) ~= mode then
+		pl:ConCommand("cl_spec_mode " .. mode)
+	end
+	pl:Spectate(mode)
+	pl:SpectateEntity(followsPlayer(mode) and target or NULL)
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:NextEntitySpectate( Player pl )
-   Desc: Called when we want to spec the next entity.
----------------------------------------------------------*/
+function GM:StartEntitySpectate( pl, target )
+	local mode = pl:GetObserverMode()
+	self:ChangeObserverMode(pl, followsPlayer(mode) and mode or OBS_MODE_CHASE, target)
+end
+
 function GM:NextEntitySpectate( pl )
-
-	local Target = pl:GetObserverTarget()
-	
-	for i=1, 32 do
-	
-		Target = GAMEMODE:FindNextSpectatorTarget( pl, Target )	
-		
-		if ( GAMEMODE:IsValidSpectatorTarget( pl, Target ) ) then
-			pl:SpectateEntity( Target )
-			return
-		end
-	
-	end
-
+	self:StartEntitySpectate(pl, self:FindNextSpectatorTarget(pl, pl:GetObserverTarget()))
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:PrevEntitySpectate( Player pl )
-   Desc: Called when we want to spec the previous entity.
----------------------------------------------------------*/
 function GM:PrevEntitySpectate( pl )
-
-	local Target = pl:GetObserverTarget()
-	
-	for i=1, 32 do
-	
-		Target = GAMEMODE:FindPrevSpectatorTarget( pl, Target )	
-		
-		if ( GAMEMODE:IsValidSpectatorTarget( pl, Target ) ) then
-			pl:SpectateEntity( Target )
-			return
-		end
-	
-	end
-
+	self:StartEntitySpectate(pl, self:FindPrevSpectatorTarget(pl, pl:GetObserverTarget()))
 end
 
-/*---------------------------------------------------------
-   Name: gamemode:ChangeObserverMode( Player pl, Number mode )
-   Desc: Change the observer mode of a player.
----------------------------------------------------------*/
-function GM:ChangeObserverMode( pl, mode )
-
-	if ( pl:GetInfoNum( "cl_spec_mode", 0) != mode ) then
-		pl:ConCommand( "cl_spec_mode "..mode )
-	end
-
-	if ( mode == OBS_MODE_IN_EYE || mode == OBS_MODE_CHASE ) then
-		GAMEMODE:StartEntitySpectate( pl, mode )
-	end
-	
-	pl:SpectateEntity( NULL )
-	pl:Spectate( mode )
-
-end
-
-/*---------------------------------------------------------
-   Name: gamemode:BecomeObserver( Player pl )
-   Desc: Called when we first become a spectator.
----------------------------------------------------------*/
 function GM:BecomeObserver( pl )
-
-	local mode = pl:GetInfoNum( "cl_spec_mode", OBS_MODE_CHASE )
-	
-	if ( !table.HasValue( GAMEMODE:GetValidSpectatorModes( pl ), mode ) ) then 
-		mode = table.FindNext( GAMEMODE:GetValidSpectatorModes( pl ), mode )
-	end
-	
-	GAMEMODE:ChangeObserverMode( pl, mode )
-
+	self:ChangeObserverMode(pl, pl:GetInfoNum("cl_spec_mode", OBS_MODE_CHASE))
 end
+
+-- A followed player can die, leave or change teams without a spectator keypress.
+timer.Create("Fretta.ValidateSpectators", 0.25, 0, function()
+	for _, pl in ipairs(player.GetHumans()) do
+		if followsPlayer(pl:GetObserverMode()) and GAMEMODE:IsValidSpectator(pl)
+			and not GAMEMODE:IsValidSpectatorTarget(pl, pl:GetObserverTarget()) then
+			GAMEMODE:StartEntitySpectate(pl)
+		end
+	end
+end)
 
 local function spec_mode( pl, cmd, args )
 

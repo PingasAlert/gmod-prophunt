@@ -21,12 +21,12 @@ function meta:Blind(bool)
 end
 
 
--- Blinds the player by setting view out into the void
+-- Clear the reference even if map cleanup has already removed the entity.
 function meta:RemoveProp()
 	if CLIENT || !self:IsValid() then return end
-	
-	if self.ph_prop && self.ph_prop:IsValid() then
-		self.ph_prop:Remove()
-		self.ph_prop = nil
-	end
+	local prop = self.ph_prop
+	self.ph_prop = nil
+	self.lockRotation = false
+	self.usesNewRotation = false
+	if IsValid(prop) then prop:Remove() end
 end

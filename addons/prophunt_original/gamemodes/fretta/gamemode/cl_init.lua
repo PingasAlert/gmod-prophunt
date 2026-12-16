@@ -115,12 +115,10 @@ end
 function GM:PlayerBindPress( pl, bind, down )
 
 	// Redirect binds to the spectate system
-	if ( pl:IsObserver() && down ) then
-	
-		if ( bind == "+jump" ) then 	RunConsoleCommand( "spec_mode" )	end
-		if ( bind == "+attack" ) then	RunConsoleCommand( "spec_next" )	end
-		if ( bind == "+attack2" ) then	RunConsoleCommand( "spec_prev" )	end
-		
+	if ( pl:IsObserver() && down && pl:Team() != TEAM_UNASSIGNED ) then
+		if ( bind == "+jump" ) then RunConsoleCommand( "spec_mode" ) return true end
+		if ( bind == "+attack" ) then RunConsoleCommand( "spec_next" ) return true end
+		if ( bind == "+attack2" ) then RunConsoleCommand( "spec_prev" ) return true end
 	end
 	
 	return false	

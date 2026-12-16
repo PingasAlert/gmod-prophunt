@@ -171,15 +171,7 @@ function GM:PlayerSpawn( pl )
 	
 		else
 		
-			pl:StripWeapons()
 			GAMEMODE:PlayerSpawnAsSpectator( pl )
-			
-			-- Follow a random player until we join a team
-			if ( #player.GetAll() > 1 ) then
-				pl:Spectate( OBS_MODE_CHASE )
-				pl:SpectateEntity( table.Random( player.GetAll() ) )
-			end
-			
 		end
 	
 		return
@@ -294,7 +286,9 @@ function GM:PlayerJoinTeam( ply, teamid )
 	local iOldTeam = ply:Team()
 	
 	if ( ply:Alive() ) then
-		if ( iOldTeam == TEAM_SPECTATOR || (iOldTeam == TEAM_UNASSIGNED && GAMEMODE.TeamBased) ) then
+		-- Leaving play still triggers the old team's round check, without a suicide.
+		if ( iOldTeam == TEAM_SPECTATOR || (iOldTeam == TEAM_UNASSIGNED && GAMEMODE.TeamBased)
+			|| (GAMEMODE.RoundBased && GAMEMODE.NoAutomaticSpawning) ) then
 			ply:KillSilent()
 		else
 			ply:Kill()
@@ -361,9 +355,6 @@ end
 
 function GM:OnPlayerChangedTeam( ply, oldteam, newteam )
 
-	-- Here's an immediate respawn thing by default. If you want to 
-	-- re-create something more like CS or some shit you could probably
-	-- change to a spectator or something while dead.
 	if ( newteam == TEAM_SPECTATOR ) then
 	
 		-- If we changed to spectator mode, respawn where we are
@@ -371,23 +362,18 @@ function GM:OnPlayerChangedTeam( ply, oldteam, newteam )
 		ply:Spawn()
 		ply:SetPos( Pos )
 		
-	elseif ( oldteam == TEAM_SPECTATOR ) then
-	
-		-- If we're changing from spectator, join the game
-		if ( !GAMEMODE.NoAutomaticSpawning ) then
-			ply:Spawn()
-		end
-	
-	elseif ( oldteam ~= TEAM_SPECTATOR ) then
-
+	elseif ( self.RoundBased && self.NoAutomaticSpawning ) then
+		-- Recheck the target against the new team, even when leaving free spectate.
+		-- Only the next round's spawn pass can put this player into play.
 		ply.LastTeamChange = CurTime()
-
+		self:BecomeObserver( ply )
+		if ( self:InRound() && !ply:IsBot() ) then
+			ply:ChatPrint( "Round in progress. You'll spawn at the start of the next round." )
+		end
+	elseif ( oldteam == TEAM_SPECTATOR ) then
+		if ( !self.NoAutomaticSpawning ) then ply:Spawn() end
 	else
-	
-		-- If we're straight up changing teams just hang
-		--  around until we're ready to respawn onto the 
-		--  team that we chose
-		
+		ply.LastTeamChange = CurTime()
 	end
 	
 	--PrintMessage( HUD_PRINTTALK, Format( "%s joined '%s'", ply:Nick(), team.GetName( newteam ) ) )
@@ -614,7 +600,7 @@ function GM:DoPlayerDeath( ply, attacker, dmginfo )
 		
 	end
 	
-	if ( GAMEMODE.EnableFreezeCam && IsValid( attacker ) && attacker != ply ) then
+	if ( GAMEMODE.EnableFreezeCam && GAMEMODE:IsValidSpectatorTarget( ply, attacker ) ) then
 	
 		ply:SpectateEntity( attacker )
 		ply:Spectate( OBS_MODE_FREEZECAM )

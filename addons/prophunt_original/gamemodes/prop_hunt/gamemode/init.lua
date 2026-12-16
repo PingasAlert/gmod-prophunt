@@ -96,7 +96,8 @@ end
 	
 -- Called when a player tries to use an object
 function GM:PlayerUse(pl, ent)
-	if !pl:Alive() || pl:Team() == TEAM_SPECTATOR then return false end
+	if !pl:Alive() || pl:IsObserver() || pl:Team() == TEAM_SPECTATOR then return false end
+	if pl:Team() == TEAM_PROPS && !IsValid(pl.ph_prop) then return false end
 	
 	if pl:Team() == TEAM_PROPS && pl:IsOnGround() && !pl:Crouching() && table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) && ent:GetModel() then
 		if table.HasValue(BANNED_PROP_MODELS, ent:GetModel()) then
@@ -226,6 +227,14 @@ end
 -- This also runs for silent deaths, which skip the class death callback.
 hook.Add("PostPlayerDeath", "PH_ReleaseHunter", function(pl)
 	if pl:Team() == TEAM_HUNTERS then releaseHunter(pl) end
+end)
+
+hook.Add("PostPlayerDeath", "PH_RemoveDisguise", function(pl)
+	if pl:Team() != TEAM_PROPS then return end
+	pl:RemoveProp()
+	pl:ResetHull()
+	umsg.Start("ResetHull", pl)
+	umsg.End()
 end)
 
 function GM:OnRoundEnd()

@@ -7,7 +7,7 @@ include("prop_hunt/settings.lua").bindClient()
 function GM:CalcView(pl, origin, angles, fov)
 	local view = {} 
 	
-	if blind then
+	if blind and pl:Alive() and pl:Team() == TEAM_HUNTERS and not pl:IsObserver() then
 		view.origin = Vector(20000, 0, 0)
 		view.angles = Angle(0, 0, 0)
 		view.fov = fov
@@ -20,7 +20,7 @@ function GM:CalcView(pl, origin, angles, fov)
  	view.fov = fov 
  	
  	-- Give the active weapon a go at changing the viewmodel position 
-	if pl:Team() == TEAM_PROPS && pl:Alive() then
+	if pl:Team() == TEAM_PROPS && pl:Alive() && !pl:IsObserver() then
 		view.origin = origin + Vector(0, 0, hullz - 60) + (angles:Forward() * -80)
 	else
 	 	local wep = pl:GetActiveWeapon() 
@@ -110,7 +110,7 @@ usermessage.Hook("SetBlind", SetBlind)
 function SetHull(um)
 	hullxy = um:ReadLong()
 	hullz = um:ReadLong()
-	new_health = um:ReadLong()
+	local new_health = um:ReadShort()
 	
 	LocalPlayer():SetHull(Vector(hullxy * -1, hullxy * -1, 0), Vector(hullxy, hullxy, hullz))
 	LocalPlayer():SetHullDuck(Vector(hullxy * -1, hullxy * -1, 0), Vector(hullxy, hullxy, hullz))

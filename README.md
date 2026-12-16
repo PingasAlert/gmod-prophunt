@@ -45,6 +45,14 @@ The server records the Hunters and Props in play after each round starts. Only t
 
 The team totals on **TAB** count rounds won by each role. Kills and suicides affect individual stats only. A draw awards no points. Players trade roles once at the start of the next round when rotation is enabled. The scores stay with Hunters and Props.
 
+## Deaths and spectating
+
+Joining Hunters or Props during a round puts you in observer mode until the next round starts. Eliminated players also wait for the next round. Switching to Spectator removes you from play without a suicide penalty.
+
+While observing, use **Jump** to switch between chase, first person and free roam. **Primary fire** and **secondary fire** cycle through targets in either direction. Players on a team can follow living teammates. Spectators can follow either team. If a target dies or leaves, the camera picks another eligible player or returns to free roam.
+
+A Hunter who eliminates a disguised Prop gets one kill and the configured `HUNTER_KILL_BONUS`, capped at 100 HP. The Prop gets one death. The server removes the disguise and resets its collision bounds before spectating.
+
 ## Round spawns
 
 At round start the server [rebuilds the spawn list](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_spawns.lua) after map cleanup and team balancing. Only Hunters and Props who can respawn enter play. Spectators and players still choosing a team keep their current view.

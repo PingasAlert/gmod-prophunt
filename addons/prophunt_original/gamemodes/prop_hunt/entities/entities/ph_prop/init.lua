@@ -14,41 +14,39 @@ function ENT:Initialize()
 end 
 
 
--- Called when we take damge
+-- The disguise owns its health. Only the current owner's live disguise
+-- can record an elimination, and only during the round.
 function ENT:OnTakeDamage(dmg)
 	local pl = self:GetOwner()
 	local attacker = dmg:GetAttacker()
-	local inflictor = dmg:GetInflictor()
+	if not GAMEMODE:InRound() or dmg:GetDamage() <= 0 then return end
+	if not IsValid(pl) or not pl:IsPlayer() or pl:Team() ~= TEAM_PROPS
+		or not pl:Alive() or pl.ph_prop ~= self then return end
+	if not IsValid(attacker) or not attacker:IsPlayer() or attacker:Team() ~= TEAM_HUNTERS
+		or not attacker:Alive() or attacker:IsObserver() then return end
 
-	-- Health
-	if pl && pl:IsValid() && pl:Alive() && pl:IsPlayer() && attacker:IsPlayer() && dmg:GetDamage() > 0 then
-		self.health = self.health - dmg:GetDamage()
-		pl:SetHealth(self.health)
-		
-		if self.health <= 0 then
-			pl:KillSilent()
-			
-			if inflictor && inflictor == attacker && inflictor:IsPlayer() then
-				inflictor = inflictor:GetActiveWeapon()
-				if !inflictor || inflictor == NULL then inflictor = attacker end
-			end
-			
-			net.Start( "PlayerKilledByPlayer" )
-		
-			net.WriteEntity( pl )
-			net.WriteString( inflictor:GetClass() )
-			net.WriteEntity( attacker )
-		
-			net.Broadcast()
-
-	
-			MsgAll(attacker:Name() .. " found and killed " .. pl:Name() .. "\n") 
-			
-			attacker:AddFrags(1)
-			pl:AddDeaths(1)
-			attacker:SetHealth(math.Clamp(attacker:Health() + GetConVar("HUNTER_KILL_BONUS"):GetInt(), 1, 100))
-			
-			pl:RemoveProp()
-		end
+	self.health = self.health - dmg:GetDamage()
+	if self.health > 0 then
+		pl:SetHealth(math.ceil(self.health))
+		return
 	end
+
+	-- PostPlayerDeath removes the disguise even for silent deaths. Capture
+	-- the notice first so nothing below relies on a removed entity.
+	local inflictor = dmg:GetInflictor()
+	if inflictor == attacker then inflictor = attacker:GetActiveWeapon() end
+	local cause = IsValid(inflictor) and inflictor:GetClass() or attacker:GetClass()
+	pl:KillSilent()
+	if pl:Alive() then return end
+
+	pl:AddDeaths(1)
+	attacker:AddFrags(1)
+	attacker:SetHealth(math.Clamp(attacker:Health() + HUNTER_KILL_BONUS, 1, 100))
+
+	net.Start("PlayerKilledByPlayer")
+		net.WriteEntity(pl)
+		net.WriteString(cause)
+		net.WriteEntity(attacker)
+	net.Broadcast()
+	MsgAll(attacker:Name() .. " found and killed " .. pl:Name() .. "\n")
 end

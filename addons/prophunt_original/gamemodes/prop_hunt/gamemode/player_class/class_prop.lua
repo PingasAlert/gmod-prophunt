@@ -33,11 +33,5 @@ function CLASS:OnSpawn(pl)
 end
 
 
--- Called when a player dies with this class
-function CLASS:OnDeath(pl, attacker, dmginfo)
-	pl:RemoveProp()
-end
-
-
 -- Register
 player_class.Register("Prop", CLASS)

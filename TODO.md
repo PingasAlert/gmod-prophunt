@@ -7,7 +7,7 @@
 - [x] 1.3 Improve player spawning and spawn-point selection.
 - [x] 1.4 Modernize round management and timers.
 - [x] 1.5 Review win conditions and team swapping.
-- [ ] 1.6 Review deaths, spectator behavior and late joins.
+- [x] 1.6 Review deaths, spectator behavior and late joins.
 - [ ] 1.7 Verify map cleanup and round resets.
 - [ ] 1.8 Test multiplayer gameplay and fix remaining bugs.
 
