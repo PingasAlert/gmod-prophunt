@@ -97,6 +97,7 @@ local function loadGLua(path)
 end
 loadGLua(modes.."fretta/gamemode/round_controller.lua")
 loadGLua(modes.."prop_hunt/gamemode/sh_teams.lua")
+loadGLua(modes.."prop_hunt/gamemode/sh_hulls.lua")
 loadGLua(modes.."prop_hunt/gamemode/player_class/class_hunter.lua")
 loadGLua(modes.."prop_hunt/gamemode/init.lua")
 loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
@@ -106,6 +107,7 @@ local function actor(id)
         SetRenderMode=noop, ResetHull=noop, SetCollisionGroup=noop}
     function pl:SetNWFloat(key,value) self[key]=value end
     function pl:Team() return id end
+    function pl:IsBot() return true end
     function pl:Alive() return self.alive end
     function pl:Blind(b) self.blind=b end
     function pl:Lock() self.locked=true end
@@ -139,7 +141,6 @@ function env.game.CleanUpMap()
     recreateMap("PostCleanupMap")
 end
 
-env.umsg = {Start=noop, End=noop}
 env.Color = noop
 function gm:SpawnPropHuntPlayers()
     assert(item.removed and drop.removed, "map reset before spawning")

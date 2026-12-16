@@ -28,30 +28,18 @@ if SERVER then
 
     -- Think hook for updating prop angles/position
     local function PROPHUNTROTHOOK_Think()
-        if !GetConVar("ph_rotation_support"):GetBool() then return end
-
         for _, pl in pairs(team.GetPlayers(TEAM_PROPS)) do
-            if not pl:IsValid() or not pl:Alive() or not pl.usesNewRotation then continue end
+            if not pl:IsValid() or not pl:Alive() then continue end
             local prop = pl.ph_prop
-            if not prop or not prop:IsValid() then continue end
+            if not IsValid(prop) then continue end
 
-            -- Update position
-            if prop:GetModel() == "models/player/kleiner.mdl" then
-                prop:SetPos(pl:GetPos())
-            else
-                prop:SetPos(pl:GetPos() - Vector(0,0,prop:OBBMins().z))
+            if not pl.usesNewRotation then
+                -- A parented disguise follows body yaw when rotation support is off.
+                if prop.PHShape then GAMEMODE:UpdatePropPose(pl, prop, pl:GetAngles().y) end
+                continue
             end
-
-            -- Update angles (always upright)
-            local ang = prop:GetAngles()
-            ang.pitch = 0
-            ang.roll = 0
-
-            if not pl.lockRotation then
-                ang.yaw = pl:EyeAngles().yaw -- update yaw only when unlocked
-            end
-
-            prop:SetAngles(ang)
+            local yaw = pl.lockRotation and prop:GetAngles().y or pl:EyeAngles().y
+            GAMEMODE:UpdatePropPose(pl, prop, yaw)
 
             -- Check R key for toggling lock
             if pl:KeyPressed(IN_RELOAD) then

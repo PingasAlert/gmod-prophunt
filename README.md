@@ -45,6 +45,12 @@ The server records the Hunters and Props in play after each round starts. Only t
 
 The team totals on **TAB** count rounds won by each role. Kills and suicides affect individual stats only. A draw awards no points. Players trade roles once at the start of the next round when rotation is enabled. The scores stay with Hunters and Props.
 
+## Disguises and movement
+
+Stand on the ground and press **E** on an eligible object to copy it. The movement box follows the disguise's width, depth and full height. Turning a long object changes how much space it needs. If a wall blocks the turn, the disguise keeps its last safe angle. If a new disguise cannot fit, move into a clearer space and try again.
+
+The [disguise measurements and test instructions](docs/disguises.md) cover the movement box. Run `lua tests/hulls.lua` with Lua 5.4 to check offset models, blocked turns and simulated client/server updates.
+
 ## Deaths and spectating
 
 Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.

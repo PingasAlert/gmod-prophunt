@@ -3,6 +3,7 @@ AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("sh_config.lua")
 AddCSLuaFile("prop_hunt/settings.lua")
 AddCSLuaFile("sh_init.lua")
+AddCSLuaFile("sh_hulls.lua")
 AddCSLuaFile("sh_teams.lua")
 AddCSLuaFile("sh_player.lua")
 AddCSLuaFile("rotation_lock.lua")
@@ -16,6 +17,7 @@ end
 
 -- Include the required lua files
 include("sh_init.lua")
+include("sh_hulls.lua")
 include("sv_config.lua")
 include("sv_spawns.lua")
 include("rotation_lock.lua")
@@ -103,32 +105,7 @@ function GM:PlayerUse(pl, ent)
 		if table.HasValue(BANNED_PROP_MODELS, ent:GetModel()) then
 			pl:ChatPrint("That prop has been banned by the server.")
 		elseif ent:GetPhysicsObject():IsValid() && pl.ph_prop:GetModel() != ent:GetModel() then
-			local ent_health = math.Clamp(ent:GetPhysicsObject():GetVolume() / 250, 1, 200)
-			-- Keep fractional damage even on a one-HP disguise. Only the HUD
-			-- and player health need whole numbers, as in ph_prop:OnTakeDamage.
-			local fraction = pl.ph_prop.health / pl.ph_prop.max_health
-			pl.ph_prop.health = fraction * ent_health
-			local new_health = math.ceil(pl.ph_prop.health)
-			pl.ph_prop.max_health = ent_health
-			pl.ph_prop:SetModel(ent:GetModel())
-			pl.ph_prop:SetSkin(ent:GetSkin())
-			pl.ph_prop:SetSolid(SOLID_BSP)
-			pl.ph_prop:SetPos(pl:GetPos() - Vector(0, 0, ent:OBBMins().z))
-			pl.ph_prop:SetAngles(pl:GetAngles())
-			
-			local hullxymax = math.Round(math.Max(ent:OBBMaxs().x, ent:OBBMaxs().y))
-			local hullxymin = hullxymax * -1
-			local hullz = math.Round(ent:OBBMaxs().z)
-			
-			pl:SetHull(Vector(hullxymin, hullxymin, 0), Vector(hullxymax, hullxymax, hullz))
-			pl:SetHullDuck(Vector(hullxymin, hullxymin, 0), Vector(hullxymax, hullxymax, hullz))
-			pl:SetHealth(new_health)
-			
-			umsg.Start("SetHull", pl)
-				umsg.Long(hullxymax)
-				umsg.Long(hullz)
-				umsg.Short(new_health)
-			umsg.End()
+			if not self:TryPropDisguise(pl, ent) then return false end
 		end
 	end
 	
@@ -199,10 +176,7 @@ function PlayerSpawn(pl)
 	pl:SetColor( Color(255, 255, 255, 255))
 	pl:SetRenderMode( RENDERMODE_TRANSALPHA )
 	pl:UnLock()
-	pl:ResetHull()
-	
-	umsg.Start("ResetHull", pl)
-	umsg.End()
+	GAMEMODE:ResetPropHull(pl)
 	
 	pl:SetCollisionGroup(COLLISION_GROUP_PASSABLE_DOOR)
 end
@@ -236,9 +210,7 @@ end)
 hook.Add("PostPlayerDeath", "PH_RemoveDisguise", function(pl)
 	if pl:Team() != TEAM_PROPS then return end
 	pl:RemoveProp()
-	pl:ResetHull()
-	umsg.Start("ResetHull", pl)
-	umsg.End()
+	GAMEMODE:ResetPropHull(pl)
 end)
 
 function GM:OnRoundEnd()

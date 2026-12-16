@@ -21,6 +21,7 @@ local function inspect(pl)
     assert(IsValid(disguise) and disguise:GetOwner() == pl, "No owned disguise")
     -- NextBots can idle crouched. Use the normal standing transformation path.
     pl:RemoveFlags(FL_DUCKING)
+    pl:SetEyeAngles(Angle(0, 0, 0))
     assert(pl:IsOnGround() and not pl:Crouching(), "Expected a standing bot")
     local origin = pl:GetPos()
     local function copy(ent)
@@ -34,7 +35,7 @@ local function inspect(pl)
         -- Compare the unrotated model box to the movement hull in Source units.
         local size, hull = maxs - mins, high - low
         local delta = size - hull
-        report(math.max(math.abs(delta.x), math.abs(delta.y), math.abs(delta.z)) <= 1,
+        report(math.max(math.abs(delta.x), math.abs(delta.y), math.abs(delta.z)) <= 0.5,
             string.format("%s bounds %.2f x %.2f x %.2f, hull %.2f x %.2f x %.2f",
                 ent:GetModel(), size.x, size.y, size.z, hull.x, hull.y, hull.z))
         local duckLow, duckHigh = pl:GetHullDuck()
@@ -45,6 +46,29 @@ local function inspect(pl)
     local drum = object("models/props_c17/oildrum001.mdl", origin + Vector(0, 0, 220))
     local couch = object("models/props_c17/FurnitureCouch001a.mdl", origin + Vector(0, 0, 330))
     measure(couch)
+    local _, initial = pl:GetHull()
+    GAMEMODE:UpdatePropPose(pl, disguise, 90)
+    local _, turned = pl:GetHull()
+    report(turned.x == initial.y and turned.y == initial.x and turned.z == initial.z,
+        "quarter turn swaps couch width and depth")
+    GAMEMODE:UpdatePropPose(pl, disguise, 45)
+    local _, diagonal = pl:GetHull()
+    local size = couch:OBBMaxs() - couch:OBBMins()
+    local projected = (size.x + size.y) / math.sqrt(2)
+    report(diagonal.x == diagonal.y and math.abs(diagonal.x * 2 - projected) <= 0.5,
+        "diagonal turn covers the rotated couch")
+    local center = disguise:LocalToWorld((couch:OBBMins() + couch:OBBMaxs()) / 2)
+    report(center:Distance(origin + Vector(0, 0, size.z / 2)) < 0.1,
+        "model centered above player feet after a turn")
+    GAMEMODE:UpdatePropPose(pl, disguise, 0)
+    -- Freeze an obstacle just outside the narrow side, inside the turned hull.
+    local edge = (initial.x + turned.x) / 2
+    local wall = object(drum:GetModel(), origin + Vector(edge - drum:OBBMins().x, 0, 1 - drum:OBBMins().z))
+    GAMEMODE:UpdatePropPose(pl, disguise, 90)
+    local _, besideWall = pl:GetHull()
+    report(besideWall == initial and math.abs(disguise:GetAngles().y) < 0.1,
+        "obstructed turn keeps the last safe angle and dimensions")
+    wall:Remove()
     couch:Remove()
     measure(can)
     measure(drum)

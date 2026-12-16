@@ -1,0 +1,116 @@
+-- Player hulls are world-aligned. Center the model horizontally over the
+-- player and put its lowest point at the player's feet.
+local function apply(pl, high)
+    if not high then
+        pl:ResetHull()
+        pl.PHHullHeight = nil
+        return
+    end
+    local low = Vector(-high.x, -high.y, 0)
+    pl:SetHull(low, high)
+    pl:SetHullDuck(low, high)
+    pl.PHHullHeight = high.z
+end
+
+-- Send exact dimensions to the owner for movement prediction. Use the same
+-- ordered channel for resets so an old resize cannot follow a respawn.
+local channel = "PH_PlayerHull"
+if CLIENT then
+    net.Receive(channel, function()
+        local pl = LocalPlayer()
+        if not IsValid(pl) then return end
+        local high
+        if net.ReadBool() then
+            high = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat())
+        end
+        apply(pl, high)
+    end)
+    return
+end
+
+util.AddNetworkString(channel)
+local function sync(pl, high)
+    apply(pl, high)
+    if pl:IsBot() then return end
+    net.Start(channel)
+    net.WriteBool(high ~= nil)
+    if high then
+        net.WriteFloat(high.x)
+        net.WriteFloat(high.y)
+        net.WriteFloat(high.z)
+    end
+    net.Send(pl)
+end
+
+function GM:ResetPropHull(pl)
+    sync(pl)
+end
+
+-- Round full dimensions outward to half units. Tiny eye movements then
+-- need no new hull or network message until the footprint actually changes.
+local function span(n)
+    return math.max(1, math.ceil(n * 2 - 0.000001) / 2)
+end
+
+local function orient(pl, prop, shape, yaw)
+    local angle = math.rad(yaw)
+    local c, s = math.cos(angle), math.sin(angle)
+    local x, y = shape.size.x, shape.size.y
+    local high = Vector(span(math.abs(c) * x + math.abs(s) * y) / 2,
+                        span(math.abs(s) * x + math.abs(c) * y) / 2,
+                        span(shape.size.z))
+    local old = shape.high
+    if not old or high.x > old.x or high.y > old.y or high.z > old.z then
+        local pos = pl:GetPos()
+        local trace = util.TraceHull({
+            start = pos, endpos = pos, filter = {pl, prop},
+            mins = Vector(-high.x, -high.y, 0), maxs = high,
+            mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
+        })
+        if trace.StartSolid or trace.AllSolid then return false end
+    end
+    if high ~= old then sync(pl, high) end
+    shape.high = high
+    shape.yaw = yaw
+    local center = shape.center
+    shape.offset = Vector(c * center.x - s * center.y, s * center.x + c * center.y, shape.bottom)
+    return true
+end
+
+local function place(pl, prop, shape)
+    prop:SetPos(pl:GetPos() - shape.offset)
+    prop:SetAngles(Angle(0, shape.yaw, 0))
+end
+
+function GM:UpdatePropPose(pl, prop, yaw)
+    local shape = prop.PHShape
+    if not shape then
+        -- The initial player disguise keeps the standard player hull.
+        prop:SetPos(pl:GetPos())
+        prop:SetAngles(Angle(0, yaw, 0))
+        return
+    end
+    -- A turn into a wall keeps the last safe orientation, even while moving.
+    if yaw ~= shape.yaw then orient(pl, prop, shape, yaw) end
+    place(pl, prop, shape)
+end
+
+function GM:TryPropDisguise(pl, ent)
+    local prop = pl.ph_prop
+    local mins, maxs = ent:OBBMins(), ent:OBBMaxs()
+    local shape = {size = maxs - mins, center = (mins + maxs) / 2, bottom = mins.z}
+    local yaw = pl.lockRotation and prop:GetAngles().y or pl:EyeAngles().y
+    if not orient(pl, prop, shape, yaw) then return false end
+
+    -- Keep fractional damage even on a one-HP disguise.
+    local fraction = prop.health / prop.max_health
+    prop.max_health = math.Clamp(ent:GetPhysicsObject():GetVolume() / 250, 1, 200)
+    prop.health = fraction * prop.max_health
+    pl:SetHealth(math.ceil(prop.health))
+    prop.PHShape = shape
+    prop:SetModel(ent:GetModel())
+    prop:SetSkin(ent:GetSkin())
+    prop:SetSolid(SOLID_BSP)
+    place(pl, prop, shape)
+    return true
+end

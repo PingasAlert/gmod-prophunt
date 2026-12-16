@@ -1,0 +1,94 @@
+-- Run with Lua 5.4. Load both sides of the real hull code and feed the
+-- owner's prediction code the messages produced by a simulated server.
+local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_hulls.lua"
+local function noop() end
+local vec = {}
+local function Vector(x, y, z) return setmetatable({x=x, y=y, z=z}, vec) end
+function vec.__eq(a,b) return a.x==b.x and a.y==b.y and a.z==b.z end
+function vec.__add(a,b) return Vector(a.x+b.x, a.y+b.y, a.z+b.z) end
+function vec.__sub(a,b) return Vector(a.x-b.x, a.y-b.y, a.z-b.z) end
+function vec.__div(a,n) return Vector(a.x/n, a.y/n, a.z/n) end
+
+local function player()
+    local pl = {yaw=0}
+    function pl:IsBot() return false end
+    function pl:GetPos() return Vector(10,20,30) end
+    function pl:EyeAngles() return {y=self.yaw} end
+    function pl:SetHull(low,high) self.low,self.high=low,high end
+    function pl:SetHullDuck(low,high) self.duckLow,self.duckHigh=low,high end
+    function pl:ResetHull() self.low,self.high,self.duckLow,self.duckHigh=nil,nil,nil,nil end
+    function pl:SetHealth(n) self.hp=n end
+    return pl
+end
+local server, client = player(), player()
+local channel, receive, buffer
+local sends, traces, blocked = 0, 0, false
+local net = {}
+function net.Receive(name, fn) channel,receive=name,fn end
+function net.Start(name) assert(name==channel) buffer={} end
+function net.WriteBool(b) buffer[1]=b end
+function net.ReadBool() return table.remove(buffer,1) end
+function net.WriteFloat(n) buffer[#buffer+1]=string.pack("f",n) end
+function net.ReadFloat() return (string.unpack("f",table.remove(buffer,1))) end
+function net.Send(pl)
+    assert(pl==server)
+    sends=sends+1
+    receive()
+    assert(#buffer==0 and client.low==pl.low and client.high==pl.high)
+    assert(client.duckLow==pl.low and client.duckHigh==pl.high)
+    assert(client.PHHullHeight==pl.PHHullHeight)
+end
+local function trace(t)
+    traces=traces+1
+    assert(t.filter[1]==server and t.filter[2]==server.ph_prop)
+    assert(t.start==server:GetPos() and t.endpos==t.start)
+    return {StartSolid=blocked}
+end
+local function loadRealm(isClient)
+    local env = setmetatable({
+        GM={}, CLIENT=isClient, net=net, Vector=Vector, Angle=function(_,y) return {y=y} end,
+        LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
+        math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
+        util={AddNetworkString=noop,TraceHull=trace}
+    }, {__index=_G})
+    assert(loadfile(path,"t",env))()
+    return env.GM
+end
+loadRealm(true)
+local gm=loadRealm(false)
+local prop={health=75,max_health=100,SetSolid=noop,SetSkin=noop}
+function prop:SetModel(model) self.model=model end
+function prop:SetPos(pos) self.pos=pos end
+function prop:SetAngles(ang) self.ang=ang end
+function prop:GetAngles() return self.ang end
+server.ph_prop=prop
+local source={
+    OBBMins=function() return Vector(-5,-12,-9) end,
+    OBBMaxs=function() return Vector(15,28,21) end,
+    GetModel=function() return "offset" end, GetSkin=function() return 0 end,
+    GetPhysicsObject=function() return {GetVolume=function() return 25000 end} end
+}
+
+blocked=true
+assert(not gm:TryPropDisguise(server,source))
+assert(not prop.model and prop.health==75 and sends==0)
+blocked=false
+assert(gm:TryPropDisguise(server,source))
+assert(prop.pos==Vector(5,12,39) and server.hp==75)
+assert(client.low==Vector(-10,-20,0) and client.high==Vector(10,20,30))
+gm:UpdatePropPose(server,prop,0)
+assert(sends==1 and traces==2,"stationary disguise should not retrace or resend")
+blocked=true
+gm:UpdatePropPose(server,prop,90)
+assert(sends==1 and prop.ang.y==0 and prop.pos==Vector(5,12,39),"blocked turn")
+blocked=false
+gm:UpdatePropPose(server,prop,90)
+assert(sends==2 and prop.ang.y==90 and client.high==Vector(20,10,30))
+assert(math.abs(prop.pos.x-18)<0.001 and math.abs(prop.pos.y-15)<0.001)
+gm:UpdatePropPose(server,prop,45)
+assert(client.high==Vector(21.25,21.25,30) and sends==3)
+gm:UpdatePropPose(server,prop,45.01)
+assert(sends==3,"small turns within rounding tolerance should not resend")
+gm:ResetPropHull(server)
+assert(sends==4 and not client.high and not client.PHHullHeight)
+print("PASS offset model, blocked turns, matching client/server hulls, resize messages and reset")

@@ -1,4 +1,5 @@
 include("sh_init.lua")
+include("sh_hulls.lua")
 include("rotation_lock.lua")
 
 include("prop_hunt/settings.lua").bindClient()
@@ -21,7 +22,7 @@ function GM:CalcView(pl, origin, angles, fov)
  	
  	-- Give the active weapon a go at changing the viewmodel position 
 	if pl:Team() == TEAM_PROPS && pl:Alive() && !pl:IsObserver() then
-		view.origin = origin + Vector(0, 0, hullz - 60) + (angles:Forward() * -80)
+		view.origin = origin + Vector(0, 0, (pl.PHHullHeight or 80) - 60) + (angles:Forward() * -80)
 	else
 	 	local wep = pl:GetActiveWeapon() 
 	 	if wep && wep != NULL then 
@@ -68,7 +69,6 @@ hook.Add("HUDPaint", "PH_HUDPaint", HUDPaint)
 
 -- Called immediately after starting the gamemode 
 function Initialize()
-	hullz = 80
 	--surface.CreateFont("Arial", 14, 1200, true, false, "ph_arial")
 	surface.CreateFont( "MyFont",
 	{
@@ -81,15 +81,6 @@ function Initialize()
 end
 hook.Add("Initialize", "PH_Initialize", Initialize)
 
-
--- Resets the player hull
-function ResetHull(um)
-	if LocalPlayer() && LocalPlayer():IsValid() then
-		LocalPlayer():ResetHull()
-		hullz = 80
-	end
-end
-usermessage.Hook("ResetHull", ResetHull)
 
 -- Show hands!
 function GM:PostDrawViewModel( vm, pl, weapon )
@@ -104,16 +95,3 @@ function SetBlind(um)
 	blind = um:ReadBool()
 end
 usermessage.Hook("SetBlind", SetBlind)
-
-
--- Sets the player hull
-function SetHull(um)
-	hullxy = um:ReadLong()
-	hullz = um:ReadLong()
-	local new_health = um:ReadShort()
-	
-	LocalPlayer():SetHull(Vector(hullxy * -1, hullxy * -1, 0), Vector(hullxy, hullxy, hullz))
-	LocalPlayer():SetHullDuck(Vector(hullxy * -1, hullxy * -1, 0), Vector(hullxy, hullxy, hullz))
-	LocalPlayer():SetHealth(new_health)
-end
-usermessage.Hook("SetHull", SetHull)

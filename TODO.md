@@ -16,7 +16,7 @@
 ## Phase 2 — Prop mechanics
 
 - [x] 2.1 [Review the existing disguise system](docs/disguises.md).
-- [ ] 2.2 Improve player collision bounds for different sizes and model origins.
+- [x] 2.2 [Improve player collision bounds for different sizes, model origins and rotations](docs/disguises.md).
 - [ ] 2.3 Check how closely hits on a disguise match the visible model.
 - [ ] 2.4 Reject transformations that would trap the player.
 - [ ] 2.5 Review health calculations across model sizes and repeated changes.
