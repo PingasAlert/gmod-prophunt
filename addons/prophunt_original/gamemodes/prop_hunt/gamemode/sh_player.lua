@@ -25,6 +25,12 @@ end
 function meta:RemoveProp()
 	if CLIENT || !self:IsValid() then return end
 	local prop = self.ph_prop
+	if self.PHPreviousCollisionGroup then
+		if self:GetCollisionGroup() == COLLISION_GROUP_IN_VEHICLE then
+			self:SetCollisionGroup(self.PHPreviousCollisionGroup)
+		end
+		self.PHPreviousCollisionGroup = nil
+	end
 	self.ph_prop = nil
 	self.lockRotation = false
 	self.usesNewRotation = false

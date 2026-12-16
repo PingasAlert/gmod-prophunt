@@ -34,7 +34,7 @@ if SERVER then
             if not IsValid(prop) then continue end
 
             if not pl.usesNewRotation then
-                -- A parented disguise follows body yaw when rotation support is off.
+                -- Follow body yaw when rotation support is off.
                 if prop.PHShape then GAMEMODE:UpdatePropPose(pl, prop, pl:GetAngles().y) end
                 continue
             end
@@ -74,7 +74,7 @@ if SERVER then
             if pl.usesNewRotation then
                 pl.lockRotation = false
                 pl.usesNewRotation = false
-                prop:SetParent(pl)
+                if not prop.PHShape then prop:SetParent(pl) end
             else
                 if prop:GetParent() and prop:GetParent():IsValid() then
                     prop:SetParent(nil)

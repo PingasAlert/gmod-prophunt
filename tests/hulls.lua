@@ -12,6 +12,8 @@ function vec.__div(a,n) return Vector(a.x/n, a.y/n, a.z/n) end
 local function player()
     local pl = {yaw=0}
     function pl:IsBot() return false end
+    function pl:GetCollisionGroup() return self.group or 15 end
+    function pl:SetCollisionGroup(value) self.group=value end
     function pl:GetPos() return Vector(10,20,30) end
     function pl:EyeAngles() return {y=self.yaw} end
     function pl:SetHull(low,high) self.low,self.high=low,high end
@@ -47,6 +49,7 @@ end
 local function loadRealm(isClient)
     local env = setmetatable({
         GM={}, CLIENT=isClient, net=net, Vector=Vector, Angle=function(_,y) return {y=y} end,
+        COLLISION_GROUP_IN_VEHICLE=10, SOLID_VPHYSICS=6,
         LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
         math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
         util={AddNetworkString=noop,TraceHull=trace}
@@ -56,7 +59,8 @@ local function loadRealm(isClient)
 end
 loadRealm(true)
 local gm=loadRealm(false)
-local prop={health=75,max_health=100,SetSolid=noop,SetSkin=noop}
+local prop={health=75,max_health=100,GetParent=noop,SetSkin=noop}
+function prop:SetSolid(value) self.solid=value end
 function prop:SetModel(model) self.model=model end
 function prop:SetPos(pos) self.pos=pos end
 function prop:SetAngles(ang) self.ang=ang end
@@ -74,6 +78,7 @@ assert(not gm:TryPropDisguise(server,source))
 assert(not prop.model and prop.health==75 and sends==0)
 blocked=false
 assert(gm:TryPropDisguise(server,source))
+assert(server.group==10 and prop.solid==6 and server.PHPreviousCollisionGroup==15)
 assert(prop.pos==Vector(5,12,39) and server.hp==75)
 assert(client.low==Vector(-10,-20,0) and client.high==Vector(10,20,30))
 gm:UpdatePropPose(server,prop,0)

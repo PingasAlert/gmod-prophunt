@@ -22,9 +22,16 @@ Phase 2.1 used only the top coordinate for height. Phase 2.2 subtracts the botto
 
 The same measurements held on `gm_flatgrass`. Both standing and crouched boxes matched. The couch swapped width and depth at 90° and covered the diagonal at 45°. A fixed obstacle above the can blocked the barrel transformation, preserving the can's health and dimensions.
 
+## Hit registration
+
+Phase 2.3 uses the copied model's physics shape for line traces. During a disguise, the server excludes the invisible owner from traces using the in-vehicle collision group and restores the previous group on removal. The movement hull stays separate. This group also affects other interactions, so check map triggers, moving platforms and third-party player traces during live testing.
+
+On `gm_flatgrass`, the [hit registration test](../tests/hit_registration.lua) compared each disguise with a stationary physics object of the same model and angle. Each case samples three 13 × 13 grids. The six cases cover a can, barrel, couch at 0° and 45°, a table at 90° and a change back to the can. All 3,042 samples agreed on hits and misses, with no owner interceptions or depth differences over half a unit. The reference is the object's physics mesh. Fine visual details can differ, and the test does not simulate network latency.
+
+To repeat, use the disposable server setup below with `tests/hit_registration.lua` instead of `tests/disguises.lua`, hostname `PH-Hit-Test` and map `gm_flatgrass`. Expect seven `[PH23] PASS` lines followed by `[PH23] DONE`. The final check covers movement and collision group restoration after death.
+
 ## Next changes to test
 
-- **2.3** Test hit registration separately. Include objects with empty space between their legs, a rotated couch and a round barrel.
 - **2.4** Extend the existing [clearance check](https://wiki.facepunch.com/gmod/util.TraceHull) tests to other players, moving obstacles, slopes and tight doorways. Check movement and camera behavior with a human client.
 
 ## Repeat the diagnostic

@@ -108,9 +108,18 @@ function GM:TryPropDisguise(pl, ent)
     prop.health = fraction * prop.max_health
     pl:SetHealth(math.ceil(prop.health))
     prop.PHShape = shape
+    -- Movement uses the player's hull, but only the visible disguise should
+    -- intercept traces. Restore the owner's group when the disguise is removed.
+    if not pl.PHPreviousCollisionGroup then
+        pl.PHPreviousCollisionGroup = pl:GetCollisionGroup()
+        pl:SetCollisionGroup(COLLISION_GROUP_IN_VEHICLE)
+    end
+    -- Parenting can make model traces use the player's origin. The pose hook
+    -- already follows the player, including when rotation locking is disabled.
+    if IsValid(prop:GetParent()) then prop:SetParent(nil) end
     prop:SetModel(ent:GetModel())
     prop:SetSkin(ent:GetSkin())
-    prop:SetSolid(SOLID_BSP)
+    prop:SetSolid(SOLID_VPHYSICS)
     place(pl, prop, shape)
     return true
 end
