@@ -1,6 +1,7 @@
 include("sh_init.lua")
 include("sh_hulls.lua")
 include("rotation_lock.lua")
+include("cl_prop_health.lua")
 
 include("prop_hunt/settings.lua").bindClient()
 

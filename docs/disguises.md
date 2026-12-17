@@ -77,6 +77,8 @@ Run `lua tests/hulls.lua` for 4,000 changes across all starting health values fr
 
 Press **Reload** (R by default) to hold the disguise at its last safe angle. You can move, look around and copy another model while locked. Press Reload again to follow the camera. If there isn't enough room to turn, the model keeps its previous angle until the turn is safe. Each press gives a brief center-screen confirmation.
 
+The icon beside the native health display shows an open gray padlock when the disguise can turn and a closed yellow padlock when locked. The server sends the state only to the owner. The icon hides with the health HUD, while spectating and when rotation support is disabled. On narrow screens it moves above health to stay clear of the round bar. Run `lua tests/rotation_hud.lua` to check visibility and placement.
+
 The server sets up rotation when the Prop class creates the disguise. It checks `ph_rotation_support` on each update. Setting it to `0` clears the lock and follows body yaw, including when copying a new model. Setting it back to `1` restores camera tracking. A new life always starts unlocked.
 
 To test, use the disposable server instructions below with [tests/rotation.lua](../tests/rotation.lua) as the only test script and `PH-Rotation-Test` as the hostname. The test changes the archived server setting. Expect 13 passes and `[PH26] DONE`. It drives Reload through bot commands and checks held input, camera turns, disguise changes, live settings and death. Run `lua tests/hulls.lua` for the blocked-turn case.

@@ -33,6 +33,8 @@ function meta:RemoveProp()
 	end
 	self.ph_prop = nil
 	self.lockRotation = false
+	local hadRotation = self.usesNewRotation
 	self.usesNewRotation = false
+	if hadRotation then GAMEMODE:SyncRotationHUD(self) end
 	if IsValid(prop) then prop:Remove() end
 end

@@ -4,12 +4,24 @@ local support = GetConVar("ph_rotation_support") or CreateConVar("ph_rotation_su
     {FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY})
 if CLIENT then return end
 
+-- Only the owner needs to know the lock state. Send it on transitions,
+-- including the initial unlocked state, never on the movement tick.
+util.AddNetworkString("PH_RotationHUD")
+function GM:SyncRotationHUD(pl)
+    if pl:IsBot() then return end
+    net.Start("PH_RotationHUD")
+    net.WriteBool(pl.usesNewRotation)
+    net.WriteBool(pl.lockRotation)
+    net.Send(pl)
+end
+
 -- The class calls this once the owned disguise exists. No delayed work can
 -- re-enable a disabled lock or run against a later life.
 function GM:SetupPropRotation(pl)
     local prop = pl.ph_prop
     pl.lockRotation = false
     pl.usesNewRotation = support:GetBool()
+    self:SyncRotationHUD(pl)
     if not pl.usesNewRotation and not prop.PHShape then
         prop:SetParent(pl)
         prop:SetLocalPos(vector_origin)
@@ -32,6 +44,7 @@ hook.Add("KeyPress", "PH_RotationLock", function(pl, key)
 
     -- Freeze the last safe pose, even if the player is looking into a wall.
     pl.lockRotation = not pl.lockRotation
+    GAMEMODE:SyncRotationHUD(pl)
     if not pl.lockRotation then
         GAMEMODE:UpdatePropPose(pl, prop, GAMEMODE:GetPropYaw(pl, prop))
     end
