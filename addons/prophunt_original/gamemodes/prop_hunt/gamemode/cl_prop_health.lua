@@ -7,9 +7,11 @@ net.Receive("PH_RotationHUD", function()
     pl.PHRotationLocked = locked
 end)
 
-local amber = Color(255, 220, 55)
+-- Stock ClientScheme.res: BgColorHud, FgColorHud and DamagedFg.
+local background = Color(0, 0, 0, 90)
+local amber = Color(255, 220, 0, 220)
+local red = Color(180, 0, 0, 230)
 local muted = Color(189, 196, 199)
-local background = Color(0, 0, 0, 125)
 
 -- Cache the circular arrow and shackle as convex strips. The two silhouettes
 -- keep the state readable independently of the highlight color.
@@ -70,8 +72,10 @@ hook.Add("HUDPaint", "PH_RotationHUD", function()
     if not layout or layout.w ~= w or layout.h ~= h then layout = measure(w,h) end
     draw.RoundedBox(8, layout.x, layout.y, layout.size, layout.size, background)
     draw.NoTexture()
-    surface.SetDrawColor(pl.PHRotationLocked and amber or muted)
-    for _, part in ipairs(pl.PHRotationLocked and layout.closed or layout.open) do
+    local locked = pl.PHRotationLocked
+    local healthColor = pl:Health() < 20 and red or amber
+    surface.SetDrawColor(locked and healthColor or muted)
+    for _, part in ipairs(locked and layout.closed or layout.open) do
         surface.DrawPoly(part)
     end
 end)

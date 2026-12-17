@@ -3,6 +3,7 @@ local dir = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local pl = {team=2, alive=true, usesNewRotation=true, lockRotation=false}
 function pl:Team() return self.team end
 function pl:Alive() return self.alive end
+function pl:Health() return self.hp or 100 end
 function pl:IsObserver() return self.observer end
 function pl:IsBot() return self.bot end
 
@@ -18,14 +19,17 @@ local function noop() end
 local env = setmetatable({
     GM={}, TEAM_PROPS=2, AddCSLuaFile=noop, GetConVar=function() return {} end,
     LocalPlayer=function() return pl end, IsValid=function(p) return p==pl end,
-    Color=function(r,g,b) return {r,g,b} end, net=net, util={AddNetworkString=noop},
+    Color=function(r,g,b,a) return {r,g,b,a} end, net=net, util={AddNetworkString=noop},
     ScrW=function() return w end, ScrH=function() return h end,
     math=setmetatable({Round=function(n) return math.floor(n+0.5) end},{__index=math}),
     hook={
         Add=function(event,_,fn) if event=="HUDPaint" then paints=fn end end,
         Run=function(event,name) assert(event=="HUDShouldDraw" and name=="CHudHealth") return visible end
     },
-    draw={NoTexture=noop, RoundedBox=function(_,x,y,width,height) box={x,y,width,height} end},
+    draw={NoTexture=noop, RoundedBox=function(_,x,y,width,height,bg)
+        assert(table.concat(bg,",")=="0,0,0,90","stock health background")
+        box={x,y,width,height}
+    end},
     surface={SetDrawColor=function(c) tint=c end, DrawPoly=function(points)
         for _,p in ipairs(points) do
             assert(p.x>=box[1] and p.x<=box[1]+box[3] and p.y>=box[2] and p.y<=box[2]+box[4])
@@ -48,6 +52,17 @@ paint()
 assert(tint==off,"wait for server confirmation")
 env.GM:SyncRotationHUD(pl)
 assert(paint() and tint~=off and pl.PHRotationLocked)
+assert(table.concat(tint,",")=="255,220,0,220","stock health foreground")
+assert(table.concat(off,",",1,3)=="189,196,199","gray unlocked icon")
+pl.hp=20
+assert(paint() and table.concat(tint,",")=="255,220,0,220","20 HP is still amber")
+pl.hp=19
+assert(paint() and table.concat(tint,",")=="180,0,0,230","low health foreground")
+pl.lockRotation=false
+env.GM:SyncRotationHUD(pl)
+assert(paint() and tint==off,"unlocked stays gray even at low health")
+pl.hp=100
+assert(paint() and tint==off)
 w,h=1280,720
 assert(paint() and box[1]==180 and box[3]==54)
 w,h=640,480
