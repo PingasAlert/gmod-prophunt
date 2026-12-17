@@ -121,7 +121,7 @@ do
     local original = env.util.TraceHull
     local floor = 0
     env.util.TraceHull=function(t)
-        if t.start.z+t.mins.z < floor then return {StartSolid=true} end
+        if t.start.z+t.mins.z < floor then return {StartSolid=true,AllSolid=true} end
         return original(t)
     end
     pl.PHHullHeight=97

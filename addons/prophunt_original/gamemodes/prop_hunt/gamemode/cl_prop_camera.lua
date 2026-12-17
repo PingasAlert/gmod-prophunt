@@ -12,7 +12,7 @@ local function clearance(start, delta, low, high)
         start = start, endpos = start + delta, mins = low, maxs = high,
         mask = MASK_SOLID, filter = blocksCamera
     })
-    if tr.StartSolid or tr.AllSolid then return 0, tr.StartSolid and not tr.AllSolid end
+    if tr.StartSolid or tr.AllSolid then return 0, tr.StartSolid end
     return tr.Fraction
 end
 
