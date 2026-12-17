@@ -35,8 +35,11 @@ function GM:PropCameraView(pl, angles, fov)
     -- Only absorb changes in floor height. Airborne motion and large drops
     -- keep their real vertical speed, and teleports start with no offset.
     local offset = state.offset or 0
-    if pl:IsOnGround() and math.abs(step) <= pl:GetStepSize() then
+    local grounded = pl:IsOnGround()
+    state.stepTime = math.max(0, (state.stepTime or 0) - dt)
+    if grounded and math.abs(step) <= pl:GetStepSize() then
         offset = offset - step
+        if math.abs(step) > 2 then state.stepTime = 0.18 end
     end
     state.offset = offset * math.exp(-16 * dt)
     local blend = 1 - math.exp(-12 * dt)
@@ -62,10 +65,10 @@ function GM:PropCameraView(pl, angles, fov)
     local back = angles:Forward() * -1
     local arm = back * 80 + up * math.min(0, state.offset)
     local limit = 80 * clearance(pivot, arm, low, high)
-    -- An uphill tread can briefly clear the sweep between two risers.
-    -- Pull in immediately, but don't push back out into the next riser.
-    local onSteps = limit < 80 and math.abs(state.offset) > 1
-    local reach = onSteps and state.distance or Lerp(blend, state.distance, 80)
+    -- Brief gaps between risers are not an exit. Retract immediately,
+    -- but keep the shortest safe distance until the steps stop.
+    if not grounded then state.stepTime = 0 end
+    local reach = state.stepTime > 0 and state.distance or Lerp(blend, state.distance, 80)
     state.distance = math.min(limit, reach)
     return {origin=pivot + arm * (state.distance/80), angles=angles, fov=fov, znear=1}
 end

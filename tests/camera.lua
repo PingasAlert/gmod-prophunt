@@ -100,6 +100,8 @@ pl.pos=vec(0,4,-8)
 wall=-41
 assert(view().x==close.x,"don't extend into the next riser")
 wall=-200
+for i=1,6 do assert(view().x==close.x,"don't zoom out between risers") end
+for i=1,12 do view() end
 assert(view().x<close.x,"resume extension once clear")
 gm.PHCamera=nil
 local start=view()

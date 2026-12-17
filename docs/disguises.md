@@ -91,7 +91,9 @@ Run `lua tests/camera.lua` for wall and ceiling clearance, size changes, movemen
 
 ### Stair movement
 
-The camera smooths vertical changes within the player's step height while grounded. The horizontal position and aim follow the current frame. The camera's collision check shrinks to fit narrow disguises so a nearby riser doesn't pull the view into the player. While stepping near an obstruction, the camera can still retract but waits to extend until the path clears or the step settles.
+The camera can pull in immediately for safety. It waits 0.18 seconds after the last grounded step over two units before easing out again, so gaps between risers don't repeatedly trigger zoom. Jumping releases the hold.
+
+The camera smooths vertical changes within the player's step height while grounded. The horizontal position and aim follow the current frame. The camera's collision check shrinks to fit narrow disguises so a nearby riser doesn't pull the view into the player.
 
 On an isolated server, a bot wearing a soda can walked up and down frozen blocks spaced 20 units apart with an 8-unit rise. With the view pitched down 25 degrees, the largest vertical movement between ticks across normal and orbit runs fell from 34.85 to 2.53 units. Both versions used the same bot positions. Run `lua tests/camera.lua` for stairs at 30, 60 and 120 FPS, obstacle recovery, jumps and drops.
 
