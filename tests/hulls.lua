@@ -10,12 +10,13 @@ function vec.__sub(a,b) return Vector(a.x-b.x, a.y-b.y, a.z-b.z) end
 function vec.__div(a,n) return Vector(a.x/n, a.y/n, a.z/n) end
 
 local function player()
-    local pl = {yaw=0}
+    local pl = {yaw=0,usesNewRotation=true}
     function pl:IsBot() return false end
     function pl:GetCollisionGroup() return self.group or 15 end
     function pl:SetCollisionGroup(value) self.group=value end
     function pl:GetPos() return Vector(10,20,30) end
     function pl:EyeAngles() return {y=self.yaw} end
+    function pl:GetAngles() return {y=self.bodyYaw} end
     function pl:SetHull(low,high) self.low,self.high=low,high end
     function pl:SetHullDuck(low,high) self.duckLow,self.duckHigh=low,high end
     function pl:ResetHull() self.low,self.high,self.duckLow,self.duckHigh=nil,nil,nil,nil end
@@ -117,6 +118,19 @@ assert(gm:TryPropDisguise(server,source), "room above crouched player")
 other.delta=Vector(0,0,0)
 other.observing=true
 assert(gm:TryPropDisguise(server,source), "observer is not an obstacle")
+server.yaw=90
+gm:UpdatePropPose(server,prop,0)
+blocked=true
+gm:UpdatePropPose(server,prop,gm:GetPropYaw(server,prop))
+assert(prop.PHShape.yaw==0,"view turn into wall should be blocked")
+server.lockRotation=true
+blocked=false
+assert(gm:TryPropDisguise(server,source) and prop.PHShape.yaw==0,"copy retains last safe yaw")
+server.lockRotation=false
+assert(gm:TryPropDisguise(server,source) and prop.PHShape.yaw==90,"unlocked copy follows view")
+server.usesNewRotation,server.bodyYaw=false,45
+assert(gm:TryPropDisguise(server,source) and prop.PHShape.yaw==45,"disabled copy follows body")
+server.usesNewRotation,server.yaw=true,0
 print("PASS offset model, blocked turns, matching client/server hulls, resize messages and reset")
 
 -- Exercise the actual damage handler between changes, including a lethal

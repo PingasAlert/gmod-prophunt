@@ -22,7 +22,7 @@
 - [x] Align the server disguise after movement and draw the local disguise at the owner's predicted position. Retest turns, locked rotation and moving hit registration.
 - [x] 2.4 [Reject transformations that would trap the player](docs/disguises.md#transformation-clearance).
 - [x] 2.5 [Review health calculations across model sizes and repeated changes](docs/disguises.md#disguise-health).
-- [ ] 2.6 Improve rotation locking.
+- [x] 2.6 [Improve rotation locking](docs/disguises.md#rotation-lock).
 - [ ] 2.7 Smooth the third-person camera and keep it clear of walls.
 - [ ] 2.8 Add free camera mode.
 - [ ] 2.9 Fix door and moving-platform interactions.

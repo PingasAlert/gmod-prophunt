@@ -113,11 +113,19 @@ function GM:UpdatePropPose(pl, prop, yaw)
     place(pl, prop, shape)
 end
 
+-- Use the same orientation for a new disguise as for the next movement tick.
+-- A blocked turn may have left the accepted hull yaw behind the camera.
+function GM:GetPropYaw(pl, prop)
+    if not pl.usesNewRotation then return pl:GetAngles().y end
+    if not pl.lockRotation then return pl:EyeAngles().y end
+    return prop.PHShape and prop.PHShape.yaw or prop:GetAngles().y
+end
+
 function GM:TryPropDisguise(pl, ent)
     local prop = pl.ph_prop
     local mins, maxs = ent:OBBMins(), ent:OBBMaxs()
     local shape = {size = maxs - mins, center = (mins + maxs) / 2, bottom = mins.z}
-    local yaw = pl.lockRotation and prop:GetAngles().y or pl:EyeAngles().y
+    local yaw = self:GetPropYaw(pl, prop)
     if not orient(pl, prop, shape, yaw) then return false end
 
     -- Reuse the same fraction until damage changes it. Repeatedly dividing

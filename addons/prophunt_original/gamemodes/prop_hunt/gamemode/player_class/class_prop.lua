@@ -26,10 +26,10 @@ function CLASS:OnSpawn(pl)
 	pl.ph_prop:SetAngles(pl:GetAngles())
 	pl.ph_prop:Spawn()
 	pl.ph_prop:SetSolid(SOLID_BBOX)
-	pl.ph_prop:SetParent(pl)
 	pl.ph_prop:SetOwner(pl)
 	
 	pl.ph_prop.max_health = 100
+	GAMEMODE:SetupPropRotation(pl)
 end
 
 

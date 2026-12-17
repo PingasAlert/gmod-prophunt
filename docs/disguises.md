@@ -63,6 +63,8 @@ Before changing a disguise or expanding its footprint on a turn, the server chec
 
 If space is blocked, the previous model, skin, health, angle and hull remain in place. The player can try again once the area clears. The check uses the space available at the instant of the change. A door or platform that moves into the player afterward is a separate interaction.
 
+The dedicated test covers a low ceiling, narrow gap, uphill edge, a second player and a moving object. It retries after blockers clear. Run `lua tests/hulls.lua` for the additional crouched player, observer and touching-face cases.
+
 ## Disguise health
 
 Props start with 100 HP. Each copied model has a capacity of its physics volume divided by 250, limited to 1–200 HP. The disguise keeps the fraction of health remaining until the next hit. Only the HUD rounds up. For example, a player at 75% health sees 1 HP on a can, retains 0.75 HP internally and has 150 HP after switching to a 200 HP model.
@@ -71,7 +73,13 @@ Previously, changing from 1/100 HP to a model with a volume of 429 and back coul
 
 Run `lua tests/hulls.lua` for 4,000 changes across all starting health values from 1 to 100, fractional damage and the lethal hit. The dedicated server test in `tests/multiplayer.lua` checks that damage taken as a barrel persists through ten trips to a can and back.
 
-The dedicated test covers a low ceiling, narrow gap, uphill edge, a second player and a moving object. It retries after blockers clear. Run `lua tests/hulls.lua` for the additional crouched player, observer and touching-face cases.
+## Rotation lock
+
+Press **Reload** (R by default) to hold the disguise at its last safe angle. You can move, look around and copy another model while locked. Press Reload again to follow the camera. If there isn't enough room to turn, the model keeps its previous angle until the turn is safe. Each press gives a brief center-screen confirmation.
+
+The server sets up rotation when the Prop class creates the disguise. It checks `ph_rotation_support` on each update. Setting it to `0` clears the lock and follows body yaw, including when copying a new model. Setting it back to `1` restores camera tracking. A new life always starts unlocked.
+
+To test, use the disposable server instructions below with [tests/rotation.lua](../tests/rotation.lua) as the only test script and `PH-Rotation-Test` as the hostname. The test changes the archived server setting. Expect 13 passes and `[PH26] DONE`. It drives Reload through bot commands and checks held input, camera turns, disguise changes, live settings and death. Run `lua tests/hulls.lua` for the blocked-turn case.
 
 ## Repeat the diagnostic
 
