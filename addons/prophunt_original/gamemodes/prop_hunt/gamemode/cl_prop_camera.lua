@@ -12,7 +12,7 @@ local function clearance(start, delta, low, high)
         start = start, endpos = start + delta, mins = low, maxs = high,
         mask = MASK_SOLID, filter = blocksCamera
     })
-    if tr.StartSolid or tr.AllSolid then return 0 end
+    if tr.StartSolid or tr.AllSolid then return 0, tr.StartSolid and not tr.AllSolid end
     return tr.Fraction
 end
 
@@ -83,7 +83,15 @@ function GM:PropCameraView(pl, angles, fov)
     -- of the rearward sweep on the other side of the ceiling.
     local base = feet + up * 5
     local rise = math.max(0, desired + math.max(0, state.offset) - 5)
-    local safe = 5 + rise * clearance(base, up * rise, low, high)
+    local fraction, embedded = clearance(base, up * rise, low, high)
+    local safe = 5 + rise * fraction
+    -- Predicted feet can briefly overlap a landing. Retry one probe radius
+    -- higher inside a tall disguise, still sweeping for low ceilings.
+    if embedded and rise > high.z and (pl.PHHullHeight or 0) / 2 >= 5 + high.z then
+        local remaining = rise - high.z
+        local clear = clearance(base + up * high.z, up * remaining, low, high)
+        if clear > 0 then safe = 5 + high.z + remaining * clear end
+    end
     state.height = math.min(desired, safe)
     local pivot = feet + up * safe
     local back = angles:Forward() * -1

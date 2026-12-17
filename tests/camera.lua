@@ -115,6 +115,48 @@ assert(view().z==start.z-34,"a large drop is not a stair")
 pl.pos=vec(0,0,0)
 print("PASS soda-can steps at 30/60/120 FPS, orbit, close obstacles, jump and drop")
 
+-- A small mismatch between the predicted feet and the landing can put
+-- the bottom of the upward probe in the floor for one frame.
+do
+    local original = env.util.TraceHull
+    local floor = 0
+    env.util.TraceHull=function(t)
+        if t.start.z+t.mins.z < floor then return {StartSolid=true} end
+        return original(t)
+    end
+    pl.PHHullHeight=97
+    for _,orbit in ipairs({false,true}) do
+        for _,fps in ipairs({30,60,120}) do
+            gm.PHCamera=nil
+            rate=fps
+            pl.PHOrbit=orbit and angle or nil
+            pl.pos=vec(0,0,8)
+            floor=8
+            local before=view()
+            floor=0
+            pl.pos=vec(0,2,-2)
+            local landing=view()
+            local target=orbit and 48.5 or 101
+            assert(landing.z>=target and landing.z<=before.z,"landing dropped to feet")
+            assert(landing.x==-80,"landing collapsed camera distance")
+            pl.pos=vec(0,4,0)
+            for _=1,fps do
+                local nextView=view()
+                assert(nextView.z<=landing.z+0.001,"last-step rebound")
+                landing=nextView
+            end
+            assert(math.abs(landing.z-target)<0.01,"landing did not settle")
+            ceiling=40
+            pl.pos=vec(0,5,-2)
+            assert(view().z<=36.01,"landing probe skipped ceiling")
+            ceiling=200
+        end
+    end
+    pl.PHOrbit,pl.pos=nil,vec(0,0,0)
+    env.util.TraceHull=original
+    print("PASS vending machine last step, normal and orbit at 30/60/120 FPS, low ceiling")
+end
+
 -- Drive the actual client input hooks, then sample the same camera sweeps.
 local hooks, cursor, menu = {}, false, false
 env.hook={Add=function(event,_,fn) hooks[event]=fn end}
