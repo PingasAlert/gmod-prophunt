@@ -6,9 +6,18 @@ function mt.__mul(a,b) return vec(a.x*b,a.y*b,a.z*b) end
 function mt.__unm(a) return a * -1 end
 mt.__index={DistToSqr=function(a,b) return (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 end}
 local pl={pos=vec(0,0,0),GetPos=function(p) return p.pos end}
+function pl:GetHull()
+    local size=self.halfWidth or 16
+    return vec(-size,-size,0),vec(size,size,self.PHHullHeight or 72)
+end
+function pl:GetStepSize() return 18 end
+function pl:IsOnGround() return not self.airborne end
 local angle={Forward=function() return vec(1,0,0) end}
 local wall,ceiling,rate,solid=-200,200,60,false
 local function trace(t)
+    if pl.halfWidth then
+        assert(t.maxs.x < pl.halfWidth and t.mins.y > -pl.halfWidth,"probe must fit a can")
+    end
     assert(not t.filter(pl))
     assert(not t.filter({GetClass=function() return "ph_prop" end,GetOwner=function() return pl end}))
     assert(t.filter({GetClass=function() return "prop_physics" end}))
@@ -55,6 +64,53 @@ local distance=gm.PHCamera.distance
 recovery(120)
 assert(math.abs(gm.PHCamera.distance-distance)<1e-6)
 print("PASS wall, ceiling, size, movement, teleport, solid start and 30/120 FPS recovery")
+
+-- A soda can climbs eight-unit steps, then walks down the same flight.
+pl.halfWidth,pl.PHHullHeight=2,7.5
+wall=-200
+for _,fps in ipairs({30,60,120}) do
+    rate=fps
+    for _,orbiting in ipairs({false,true}) do
+        pl.PHOrbit=orbiting and angle or nil
+        for _,dir in ipairs({1,-1}) do
+            gm.PHCamera=nil
+            pl.pos=vec(0,0,0)
+            local last=view()
+            for frame=1,fps do
+                local z=dir*8*math.ceil(frame*10/fps)
+                pl.pos=vec(0,frame*200/fps,z)
+                local pos=view()
+                assert(pos.y==pl.pos.y and pos.x==-80,"no horizontal lag")
+                local change=(pos.z-last.z)*dir
+                assert(change>=0 and change<160/fps,"smooth stair travel in both directions")
+                last=pos
+            end
+            for i=1,fps/2 do view() end
+            assert(math.abs(view().z-pl.pos.z-(orbiting and 5 or 11.5))<0.01,"settle after stairs")
+        end
+    end
+end
+pl.PHOrbit=nil
+gm.PHCamera=nil
+rate=60
+pl.pos=vec(0,0,0)
+wall=-25
+local close=view()
+pl.pos=vec(0,4,-8)
+wall=-41
+assert(view().x==close.x,"don't extend into the next riser")
+wall=-200
+assert(view().x<close.x,"resume extension once clear")
+gm.PHCamera=nil
+local start=view()
+pl.airborne=true
+pl.pos=vec(0,4,2)
+assert(view().z==start.z+10,"jump starts immediately")
+pl.airborne,pl.halfWidth=false,nil
+pl.pos=vec(0,4,-42)
+assert(view().z==start.z-34,"a large drop is not a stair")
+pl.pos=vec(0,0,0)
+print("PASS soda-can steps at 30/60/120 FPS, orbit, close obstacles, jump and drop")
 
 -- Drive the actual client input hooks, then sample the same camera sweeps.
 local hooks, cursor, menu = {}, false, false

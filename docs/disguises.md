@@ -89,6 +89,12 @@ The camera follows the Prop's predicted feet and current aim. It eases changes i
 
 Run `lua tests/camera.lua` for wall and ceiling clearance, size changes, movement, teleportation and recovery at 30 and 120 FPS. On an isolated `gm_flatgrass` client, the camera stopped about 32 units back with an oil drum 50 units behind the player and recovered to 80 after turning away.
 
+### Stair movement
+
+The camera smooths vertical changes within the player's step height while grounded. The horizontal position and aim follow the current frame. The camera's collision check shrinks to fit narrow disguises so a nearby riser doesn't pull the view into the player. While stepping near an obstruction, the camera can still retract but waits to extend until the path clears or the step settles.
+
+On an isolated server, a bot wearing a soda can walked up and down frozen blocks spaced 20 units apart with an 8-unit rise. With the view pitched down 25 degrees, the largest vertical movement between ticks across normal and orbit runs fell from 34.85 to 2.53 units. Both versions used the same bot positions. Run `lua tests/camera.lua` for stairs at 30, 60 and 120 FPS, obstacle recovery, jumps and drops.
+
 ## Free camera orbit
 
 As a living Prop, **right-click once** to orbit your disguise with the mouse. Click again to return to your aim. The toggle follows your Secondary Attack binding. The on-screen hint shows the exit control while the crosshair is hidden.

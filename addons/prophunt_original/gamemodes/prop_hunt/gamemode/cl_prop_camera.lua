@@ -1,5 +1,4 @@
--- Keep movement and aim on the current frame. Ease only changes in height
--- and the return to full distance after the camera clears an obstacle.
+-- Keep horizontal movement and aim on the current frame.
 local up = Vector(0, 0, 1)
 local extent = Vector(4, 4, 4)
 local mins = -extent
@@ -8,9 +7,9 @@ local function blocksCamera(ent)
     return ent ~= pl and not (ent:GetClass() == "ph_prop" and ent:GetOwner() == pl)
 end
 
-local function clearance(start, delta)
+local function clearance(start, delta, low, high)
     local tr = util.TraceHull({
-        start = start, endpos = start + delta, mins = mins, maxs = extent,
+        start = start, endpos = start + delta, mins = low, maxs = high,
         mask = MASK_SOLID, filter = blocksCamera
     })
     if tr.StartSolid or tr.AllSolid then return 0 end
@@ -27,21 +26,46 @@ function GM:PropCameraView(pl, angles, fov)
     end
     local state = self.PHCamera
     if not state or state.owner ~= pl or feet:DistToSqr(state.feet) > 128*128 then
-        state = {owner=pl, height=height, distance=80}
+        state = {owner=pl, feet=feet, height=height, distance=80}
         self.PHCamera = state
     end
+    local dt = FrameTime()
+    local step = feet.z - state.feet.z
     state.feet = feet
-    local blend = 1 - math.exp(-12 * FrameTime())
+    -- Only absorb changes in floor height. Airborne motion and large drops
+    -- keep their real vertical speed, and teleports start with no offset.
+    local offset = state.offset or 0
+    if pl:IsOnGround() and math.abs(step) <= pl:GetStepSize() then
+        offset = offset - step
+    end
+    state.offset = offset * math.exp(-16 * dt)
+    local blend = 1 - math.exp(-12 * dt)
     local desired = Lerp(blend, state.height, height)
 
+    -- A can fits closer to a riser than the standard camera probe does.
+    local low, high = mins, extent
+    if pl.PHHullHeight then
+        local _, hull = pl:GetHull()
+        local radius = math.max(1, math.min(hull.x,hull.y) - 0.25)
+        if radius < 4 then
+            high = Vector(radius,radius,radius)
+            low = -high
+        end
+    end
     -- Check the vertical path first so a low ceiling cannot put the start
     -- of the rearward sweep on the other side of the ceiling.
     local base = feet + up * 5
-    local rise = math.max(0, desired - 5)
-    state.height = 5 + rise * clearance(base, up * rise)
-    local pivot = feet + up * state.height
+    local rise = math.max(0, desired + math.max(0, state.offset) - 5)
+    local safe = 5 + rise * clearance(base, up * rise, low, high)
+    state.height = math.min(desired, safe)
+    local pivot = feet + up * safe
     local back = angles:Forward() * -1
-    local limit = 80 * clearance(pivot, back * 80)
-    state.distance = math.min(limit, Lerp(blend, state.distance, 80))
-    return {origin=pivot + back * state.distance, angles=angles, fov=fov, znear=1}
+    local arm = back * 80 + up * math.min(0, state.offset)
+    local limit = 80 * clearance(pivot, arm, low, high)
+    -- An uphill tread can briefly clear the sweep between two risers.
+    -- Pull in immediately, but don't push back out into the next riser.
+    local onSteps = limit < 80 and math.abs(state.offset) > 1
+    local reach = onSteps and state.distance or Lerp(blend, state.distance, 80)
+    state.distance = math.min(limit, reach)
+    return {origin=pivot + arm * (state.distance/80), angles=angles, fov=fov, znear=1}
 end
