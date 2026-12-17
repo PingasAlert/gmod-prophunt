@@ -57,9 +57,13 @@ Server alignment error was zero at the recorded precision in 2,066 moving sample
 
 Run `lua tests/hulls.lua` to check the owner-only render override, including cleanup, observer and remote views. The dedicated hit registration test also checks for trailing movement before the next Think update.
 
-## Next changes to test
+## Transformation clearance
 
-- **2.4** Extend the existing [clearance check](https://wiki.facepunch.com/gmod/util.TraceHull) tests to other players, moving obstacles, slopes and tight doorways. Check movement and camera behavior with a human client.
+Before changing a disguise or expanding its footprint on a turn, the server checks the proposed box against the map and solid objects with [a hull trace](https://wiki.facepunch.com/gmod/util.TraceHull). Player collision groups can exclude another player's body from that trace, so the server also checks for overlap with each living participant's current standing or crouched box. Spectators are ignored. Boxes can touch without overlapping.
+
+If space is blocked, the previous model, skin, health, angle and hull remain in place. The player can try again once the area clears. The check uses the space available at the instant of the change. A door or platform that moves into the player afterward is a separate interaction.
+
+The dedicated test covers a low ceiling, narrow gap, uphill edge, a second player and a moving object. It retries after blockers clear. Run `lua tests/hulls.lua` for the additional crouched player, observer and touching-face cases.
 
 ## Repeat the diagnostic
 

@@ -20,7 +20,7 @@
 - [x] 2.3 [Compare disguise hit registration with original physics objects](docs/disguises.md#hit-registration).
 - [x] Reproduce the [movement delay](docs/disguises.md#movement-delay) for the owner and a remote Prop.
 - [x] Align the server disguise after movement and draw the local disguise at the owner's predicted position. Retest turns, locked rotation and moving hit registration.
-- [ ] 2.4 Reject transformations that would trap the player.
+- [x] 2.4 [Reject transformations that would trap the player](docs/disguises.md#transformation-clearance).
 - [ ] 2.5 Review health calculations across model sizes and repeated changes.
 - [ ] 2.6 Improve rotation locking.
 - [ ] 2.7 Smooth the third-person camera and keep it clear of walls.

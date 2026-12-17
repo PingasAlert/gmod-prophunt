@@ -93,10 +93,86 @@ local function inspect(pl)
     report(not changed and disguise:GetModel() == can:GetModel(), "low ceiling stops barrel transformation")
     report(disguise.health == oldHealth and low == smallLow and high == smallHigh,
         "blocked growth preserves health and hull")
+    ceiling:SetPos(origin + Vector(0,0,420))
+    -- Check the same attempted growth against different blockers.
+    local saved = {pos=pl:GetPos(), angles=disguise:GetAngles(), shape=disguise.PHShape,
+        health=pl:Health(), maxHealth=disguise.max_health, model=disguise:GetModel(), skin=disguise:GetSkin()}
+    local function unchanged()
+        local low, high = pl:GetHull()
+        local duckLow, duckHigh = pl:GetHullDuck()
+        return saved.shape == disguise.PHShape and saved.pos == pl:GetPos()
+            and low == smallLow and high == smallHigh and duckLow == low and duckHigh == high
+            and saved.angles == disguise:GetAngles() and saved.skin == disguise:GetSkin()
+            and saved.model == disguise:GetModel() and saved.health == pl:Health()
+            and saved.maxHealth == disguise.max_health and disguise.health == oldHealth
+    end
+    local function blocked(label)
+        local accepted = GAMEMODE:TryPropDisguise(pl, drum)
+        assert(not accepted, label .. " (accepted)")
+        assert(unchanged(), label .. " (changed state)")
+        report(true, label)
+    end
+    local function clear(label)
+        assert(GAMEMODE:TryPropDisguise(pl,drum),label)
+        assert(GAMEMODE:TryPropDisguise(pl,can))
+        saved.shape = disguise.PHShape
+        report(unchanged(),label)
+    end
+    local away = origin + Vector(0,0,500)
+    local side = Vector(24,0,3)
+    local left = object(drum:GetModel(), origin + Vector(-24,0,3))
+    local right = object(drum:GetModel(), origin+side)
+    blocked("narrow opening rejects expansion without changing state")
+    left:SetPos(away-Vector(100,0,0))
+    right:SetPos(away+Vector(100,0,0))
+    clear("expansion succeeds once opening is clear")
+
+    local ramp = object("models/hunter/plates/plate1x1.mdl", origin + Vector(0,0,-4))
+    ramp:SetAngles(Angle(0,0,25))
+    local smallRamp, bigRamp = trace(smallLow, smallHigh), trace(bigLow, bigHigh)
+    assert(not smallRamp.StartSolid and bigRamp.StartSolid and bigRamp.Entity == ramp, "invalid slope fixture")
+    blocked("slope prevents intersecting the uphill edge")
+    ramp:SetPos(away+Vector(0,100,0))
+
+    local other = team.GetPlayers(TEAM_HUNTERS)[1]
+    assert(IsValid(other) and other:IsBot() and other:Alive(), "expected a Hunter bot")
+    local oldPos = other:GetPos()
+    other:SetPos(origin+side)
+    blocked("other player occupies the proposed hull")
+    other:SetPos(oldPos)
+    clear("player moved clear")
+
+    -- Sweep a real physics object through the space needed by the barrel.
+    -- Stop it before it reaches the can, then retry with the opening clear.
+    pl.lockRotation = true
+    left:SetPos(origin + Vector(48,0,3))
+    local physics = left:GetPhysicsObject()
+    physics:EnableGravity(false)
+    physics:EnableMotion(true)
+    physics:Wake()
+    physics:SetVelocity(Vector(-80,0,0))
+    local deadline = CurTime() + 2
+    timer.Create("PHMovingClearance",0.02,0,function()
+        if #player.GetHumans() > 0 then timer.Remove("PHMovingClearance") return end
+        local distance = left:GetPos().x - origin.x
+        if distance > 25 and CurTime() < deadline then return end
+        timer.Remove("PHMovingClearance")
+        assert(distance > 18 and distance <= 25 and physics:GetVelocity().x < 0, "moving fixture missed opening")
+        saved.pos, saved.angles = pl:GetPos(), disguise:GetAngles()
+        assert(saved.pos:Distance(origin) < 2 and trace(bigLow, bigHigh).Entity == left, "invalid moving clearance setup")
+        blocked("moving obstacle prevents expansion")
+        physics:EnableMotion(false)
+        left:SetPos(away-Vector(100,0,0))
+        clear("transformation succeeds after moving obstacle clears")
+        pl.lockRotation = false
+        left:Remove()
+        can:Remove()
+        drum:Remove()
+        print("[PH21] DONE")
+    end)
+    right:Remove()
+    ramp:Remove()
     ceiling:Remove()
-    can:Remove()
-    drum:Remove()
-    print("[PH21] DONE")
 end
 
 hook.Add("InitPostEntity", "PHDisguiseReview", function()

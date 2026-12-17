@@ -23,6 +23,7 @@ local function player()
     return pl
 end
 local server, client = player(), player()
+local roster = {server}
 local channel, receive, buffer
 local sends, traces, blocked = 0, 0, false
 local net = {}
@@ -52,6 +53,7 @@ local function loadRealm(isClient)
         COLLISION_GROUP_IN_VEHICLE=10, SOLID_VPHYSICS=6,
         LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
         math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
+        player={Iterator=function() return ipairs(roster) end},
         util={AddNetworkString=noop,TraceHull=trace}
     }, {__index=_G})
     assert(loadfile(path,"t",env))()
@@ -96,6 +98,25 @@ gm:UpdatePropPose(server,prop,45.01)
 assert(sends==3,"small turns within rounding tolerance should not resend")
 gm:ResetPropHull(server)
 assert(sends==4 and not client.high and not client.PHHullHeight)
+local other=player()
+roster[2]=other
+function other:Alive() return true end
+function other:IsObserver() return self.observing end
+function other:Crouching() return self.ducking end
+function other:GetHull() return Vector(-16,-16,0),Vector(16,16,72) end
+function other:GetHullDuck() return Vector(-16,-16,0),Vector(16,16,36) end
+function other:GetPos() return server:GetPos()+self.delta end
+other.delta=Vector(25,0,0)
+assert(not gm:TryPropDisguise(server,source) and sends==4, "overlapping player")
+other.delta=Vector(26,0,0)
+assert(gm:TryPropDisguise(server,source), "touching faces")
+other.delta=Vector(0,0,-40)
+assert(not gm:TryPropDisguise(server,source), "standing player below")
+other.ducking=true
+assert(gm:TryPropDisguise(server,source), "room above crouched player")
+other.delta=Vector(0,0,0)
+other.observing=true
+assert(gm:TryPropDisguise(server,source), "observer is not an obstacle")
 print("PASS offset model, blocked turns, matching client/server hulls, resize messages and reset")
 
 -- Render the real disguise with a stale network position. Only the active

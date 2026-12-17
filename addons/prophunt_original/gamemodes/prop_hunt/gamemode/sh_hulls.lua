@@ -52,6 +52,24 @@ local function span(n)
     return math.max(1, math.ceil(n * 2 - 0.000001) / 2)
 end
 
+-- Player collision groups can hide the owner from a movement trace. Check
+-- the actual movement boxes too. Touching faces are safe, overlap is not.
+local function overlapsPlayer(pl, pos, high)
+    for _, other in player.Iterator() do
+        if other ~= pl and other:Alive() and not other:IsObserver() then
+            local delta = other:GetPos() - pos
+            local low, top = other:GetHull()
+            if other:Crouching() then low, top = other:GetHullDuck() end
+            if delta.z + low.z < high.z and delta.z + top.z > 0
+                and delta.x + low.x < high.x and delta.x + top.x > -high.x
+                and delta.y + low.y < high.y and delta.y + top.y > -high.y then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function orient(pl, prop, shape, yaw)
     local angle = math.rad(yaw)
     local c, s = math.cos(angle), math.sin(angle)
@@ -67,7 +85,7 @@ local function orient(pl, prop, shape, yaw)
             mins = Vector(-high.x, -high.y, 0), maxs = high,
             mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
         })
-        if trace.StartSolid or trace.AllSolid then return false end
+        if trace.StartSolid or trace.AllSolid or overlapsPlayer(pl, pos, high) then return false end
     end
     if high ~= old then sync(pl, high) end
     shape.high = high
