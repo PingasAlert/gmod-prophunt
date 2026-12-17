@@ -12,6 +12,7 @@ function pl:GetHull()
 end
 function pl:GetStepSize() return 18 end
 function pl:IsOnGround() return not self.airborne end
+function pl:GetVelocity() return vec(0,0,self.airborne and 200 or 0) end
 local angle={Forward=function() return vec(1,0,0) end}
 local wall,ceiling,rate,solid=-200,200,60,false
 local function trace(t)

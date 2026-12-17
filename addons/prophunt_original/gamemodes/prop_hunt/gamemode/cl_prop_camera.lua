@@ -16,6 +16,41 @@ local function clearance(start, delta, low, high)
     return tr.Fraction
 end
 
+-- Use distance on level ground rather than a timer between risers.
+-- At walking speed a single tread can take longer than 0.18 seconds.
+local function followSteps(state, pl, feet, dt)
+    local prev = state.feet
+    state.feet = feet
+    local dz = feet.z - prev.z
+    local travel = math.sqrt((feet.x-prev.x)^2 + (feet.y-prev.y)^2)
+    local stepSize = pl:GetStepSize()
+    if pl:IsOnGround() then
+        state.groundZ = feet.z
+    elseif (dz > 0 and pl:GetVelocity().z > 0) or
+            (state.groundZ and math.abs(state.groundZ - feet.z) > stepSize) then
+        -- Let jumps and falls through. A stair can briefly lose ground
+        -- contact, even on the frame when a predicted step moves us up.
+        state.groundZ = nil
+    end
+
+    local offset = state.offset or 0
+    if not state.groundZ or math.abs(dz) > stepSize then
+        state.stepZ, state.tread = feet.z, 0
+    else
+        offset = offset - dz
+        -- Several small prediction updates can add up to a single step.
+        if math.abs(feet.z - (state.stepZ or prev.z)) >= 2 then
+            state.stepZ, state.tread = feet.z, 32
+        else
+            state.stepZ = state.stepZ or prev.z
+            -- When stationary, allow the camera to settle after a short pause.
+            state.idle = travel < 0.01 and (state.idle or 0) + dt or 0
+            state.tread = state.idle > 0.18 and 0 or math.max(0, (state.tread or 0) - travel)
+        end
+    end
+    state.offset = offset * math.exp(-16 * dt)
+end
+
 function GM:PropCameraView(pl, angles, fov)
     local feet = pl:GetPos()
     local height = (pl.PHHullHeight or 80) + 4
@@ -30,18 +65,7 @@ function GM:PropCameraView(pl, angles, fov)
         self.PHCamera = state
     end
     local dt = FrameTime()
-    local step = feet.z - state.feet.z
-    state.feet = feet
-    -- Only absorb changes in floor height. Airborne motion and large drops
-    -- keep their real vertical speed, and teleports start with no offset.
-    local offset = state.offset or 0
-    local grounded = pl:IsOnGround()
-    state.stepTime = math.max(0, (state.stepTime or 0) - dt)
-    if grounded and math.abs(step) <= pl:GetStepSize() then
-        offset = offset - step
-        if math.abs(step) > 2 then state.stepTime = 0.18 end
-    end
-    state.offset = offset * math.exp(-16 * dt)
+    followSteps(state, pl, feet, dt)
     local blend = 1 - math.exp(-12 * dt)
     local desired = Lerp(blend, state.height, height)
 
@@ -67,8 +91,7 @@ function GM:PropCameraView(pl, angles, fov)
     local limit = 80 * clearance(pivot, arm, low, high)
     -- Brief gaps between risers are not an exit. Retract immediately,
     -- but keep the shortest safe distance until the steps stop.
-    if not grounded then state.stepTime = 0 end
-    local reach = state.stepTime > 0 and state.distance or Lerp(blend, state.distance, 80)
+    local reach = state.tread > 0 and state.distance or Lerp(blend, state.distance, 80)
     state.distance = math.min(limit, reach)
     return {origin=pivot + arm * (state.distance/80), angles=angles, fov=fov, znear=1}
 end

@@ -25,6 +25,8 @@
 - [x] 2.6 [Improve rotation locking](docs/disguises.md#rotation-lock).
 - [x] 2.7 [Smooth the third-person camera and keep it clear of walls](docs/disguises.md#third-person-camera).
 - [x] 2.8 [Toggle free camera orbit with secondary attack](docs/disguises.md#free-camera-orbit).
+  - [ ] Confirm the [small-Prop stair fix](docs/disguises.md#stair-movement) on the reported LAN stairs in normal and orbit views. Walk slowly and run in both directions. Check for repeated zoom and bounce.
+  - [ ] Reproduce and fix the separate large-Prop rebound when descending the last step onto a landing.
 - [ ] 2.9 Fix door and moving-platform interactions.
 - [ ] 2.10 Support Hammer map hazards.
 - [ ] 2.11 Improve eligibility checks and banned model handling.

@@ -91,11 +91,13 @@ Run `lua tests/camera.lua` for wall and ceiling clearance, size changes, movemen
 
 ### Stair movement
 
-The camera can pull in immediately for safety. It waits 0.18 seconds after the last grounded step over two units before easing out again, so gaps between risers don't repeatedly trigger zoom. Jumping releases the hold.
+The camera pulls in immediately when obstructed. It waits for 32 units of level travel or a stationary pause of 0.18 seconds before easing out. That keeps it from zooming out between risers at walking speed. The camera counts height changes across multiple frames and tolerates a brief loss of ground contact within one step. Jumps and larger drops release the hold.
 
 The camera smooths vertical changes within the player's step height while grounded. The horizontal position and aim follow the current frame. The camera's collision check shrinks to fit narrow disguises so a nearby riser doesn't pull the view into the player.
 
-On an isolated server, a bot wearing a soda can walked up and down frozen blocks spaced 20 units apart with an 8-unit rise. With the view pitched down 25 degrees, the largest vertical movement between ticks across normal and orbit runs fell from 34.85 to 2.53 units. Both versions used the same bot positions. Run `lua tests/camera.lua` for stairs at 30, 60 and 120 FPS, obstacle recovery, jumps and drops.
+Run `lua tests/camera_stairs.lua` for 96 simulated soda-can runs, covering both directions, both views, six pitches and four movement patterns. It checks for repeated extension between steps and recovery on the landing. Run `lua tests/camera.lua` for 30, 60 and 120 FPS, obstacle recovery, jumps and drops.
+
+An isolated dedicated server replayed the previous and revised camera code against the same bot positions on frozen blocks with a 20-unit tread and an 8-unit rise. At 65 units per second, the previous camera repeatedly extended and retracted on descent with a soda can, metal can and milk carton. The revised camera recorded no repeated extension in those runs. The test measured camera positions on the server. The original LAN staircase and the separate large-Prop landing rebound still need a client check.
 
 ## Free camera orbit
 
