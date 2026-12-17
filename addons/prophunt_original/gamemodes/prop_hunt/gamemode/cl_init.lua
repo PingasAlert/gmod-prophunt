@@ -2,12 +2,17 @@ include("sh_init.lua")
 include("sh_hulls.lua")
 include("rotation_lock.lua")
 include("cl_prop_health.lua")
+include("cl_prop_camera.lua")
 
 include("prop_hunt/settings.lua").bindClient()
 
 -- Decides where  the player view should be (forces third person for props)
 function GM:CalcView(pl, origin, angles, fov)
-	local view = {} 
+	if pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver() then
+		return self:PropCameraView(pl, angles, fov)
+	end
+	self.PHCamera = nil
+	local view = {}
 	
 	if blind and pl:Alive() and pl:Team() == TEAM_HUNTERS and not pl:IsObserver() then
 		view.origin = Vector(20000, 0, 0)
@@ -22,24 +27,16 @@ function GM:CalcView(pl, origin, angles, fov)
  	view.fov = fov 
  	
  	-- Give the active weapon a go at changing the viewmodel position 
-	if pl:Team() == TEAM_PROPS && pl:Alive() && !pl:IsObserver() then
-		view.origin = origin + Vector(0, 0, (pl.PHHullHeight or 80) - 60) + (angles:Forward() * -80)
-	else
-	 	local wep = pl:GetActiveWeapon() 
-	 	if wep && wep != NULL then 
-	 		local func = wep.GetViewModelPosition 
-	 		if func then 
-	 			view.vm_origin, view.vm_angles = func(wep, origin*1, angles*1) -- Note: *1 to copy the object so the child function can't edit it. 
-	 		end
-	 		 
-	 		local func = wep.CalcView 
-	 		if func then 
-	 			view.origin, view.angles, view.fov = func(wep, pl, origin*1, angles*1, fov) -- Note: *1 to copy the object so the child function can't edit it. 
-	 		end 
-	 	end
+	local wep = pl:GetActiveWeapon()
+	if IsValid(wep) then
+		if wep.GetViewModelPosition then
+			view.vm_origin, view.vm_angles = wep:GetViewModelPosition(origin*1, angles*1)
+		end
+		if wep.CalcView then
+			view.origin, view.angles, view.fov = wep:CalcView(pl, origin*1, angles*1, fov)
+		end
 	end
- 	
- 	return view 
+	return view
 end
 
 

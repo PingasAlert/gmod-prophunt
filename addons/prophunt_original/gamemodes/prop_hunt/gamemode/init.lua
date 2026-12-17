@@ -1,5 +1,6 @@
 -- Send the required lua files to the client
 AddCSLuaFile("cl_init.lua")
+AddCSLuaFile("cl_prop_camera.lua")
 AddCSLuaFile("cl_prop_health.lua")
 AddCSLuaFile("sh_config.lua")
 AddCSLuaFile("prop_hunt/settings.lua")

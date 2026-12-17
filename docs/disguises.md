@@ -83,6 +83,12 @@ The server sets up rotation when the Prop class creates the disguise. It checks 
 
 To test, use the disposable server instructions below with [tests/rotation.lua](../tests/rotation.lua) as the only test script and `PH-Rotation-Test` as the hostname. The test changes the archived server setting. Expect 13 passes and `[PH26] DONE`. It drives Reload through bot commands and checks held input, camera turns, disguise changes, live settings and death. Run `lua tests/hulls.lua` for the blocked-turn case.
 
+## Third-person camera
+
+The camera follows the Prop's predicted feet and current aim. It eases changes in disguise height and checks clearance above the player before sweeping back up to 80 units. Obstructions shorten the view immediately. The camera eases back out after the obstruction clears. The owner's disguise is excluded from both sweeps.
+
+Run `lua tests/camera.lua` for wall and ceiling clearance, size changes, movement, teleportation and recovery at 30 and 120 FPS. On an isolated `gm_flatgrass` client, the camera stopped about 32 units back with an oil drum 50 units behind the player and recovered to 80 after turning away.
+
 ## Repeat the diagnostic
 
 Copy [tests/disguises.lua](../tests/disguises.lua) into `garrysmod/lua/autorun/server/` on an empty disposable dedicated server with the original gamemode add-on and default settings. Launch with these arguments.

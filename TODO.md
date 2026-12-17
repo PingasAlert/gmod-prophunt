@@ -23,7 +23,7 @@
 - [x] 2.4 [Reject transformations that would trap the player](docs/disguises.md#transformation-clearance).
 - [x] 2.5 [Review health calculations across model sizes and repeated changes](docs/disguises.md#disguise-health).
 - [x] 2.6 [Improve rotation locking](docs/disguises.md#rotation-lock).
-- [ ] 2.7 Smooth the third-person camera and keep it clear of walls.
+- [x] 2.7 [Smooth the third-person camera and keep it clear of walls](docs/disguises.md#third-person-camera).
 - [ ] 2.8 Add free camera mode.
 - [ ] 2.9 Fix door and moving-platform interactions.
 - [ ] 2.10 Support Hammer map hazards.
