@@ -52,20 +52,34 @@ hook.Add("InitPostEntity","PHMultiplayerTest",function()
                 check(victim:Health()==75 and p[2]:Health()==100,"damage isolated to one disguise")
                 -- NextBots can idle crouched. Disguise changes require a standing player.
                 victim:RemoveFlags(FL_DUCKING)
-                local function transform(model)
+                local function transform(model,quiet)
                     local obj=ents.Create("prop_physics")
                     obj:SetModel(model)
                     obj:SetPos(victim:GetPos()+Vector(0,0,150))
                     obj:Spawn()
+                    local capacity=math.Clamp(obj:GetPhysicsObject():GetVolume()/250,1,200)
                     gm:PlayerUse(victim,obj)
-                    check(disguise:GetModel():lower()==model:lower(),"copied "..model)
+                    local copied=disguise:GetModel():lower()==model:lower() and disguise.max_health==capacity
+                    if not quiet then check(copied,"copied "..model) end
                     obj:Remove()
+                    return copied
                 end
                 transform("models/props_junk/PopCan01a.mdl")
                 check(victim:Health()==1,"small disguise displays one HP")
                 transform("models/props_c17/oildrum001.mdl")
                 check(math.abs(disguise.health/disguise.max_health-0.75)<0.0001,"disguise changes preserve damage")
                 check(victim:Health()==math.ceil(disguise.health),"display agrees with damage handler")
+                disguise:TakeDamage(1,hunter,hunter)
+                local remaining=disguise.health
+                local stable=true
+                for i=1,10 do
+                    local small=transform("models/props_junk/PopCan01a.mdl",true)
+                    stable=stable and small and victim:Health()==1
+                    local large=transform("models/props_c17/oildrum001.mdl",true)
+                    stable=stable and large and math.abs(disguise.health-remaining)<1e-10
+                        and victim:Health()==math.ceil(remaining)
+                end
+                check(stable,"20 changes keep damage taken after the first change")
                 disguise:TakeDamage(300,hunter,hunter)
                 timer.Simple(0.6,function()
                     check(gm:InRound() and not victim:Alive() and not IsValid(disguise),"first elimination keeps round running")

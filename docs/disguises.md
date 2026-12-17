@@ -63,6 +63,14 @@ Before changing a disguise or expanding its footprint on a turn, the server chec
 
 If space is blocked, the previous model, skin, health, angle and hull remain in place. The player can try again once the area clears. The check uses the space available at the instant of the change. A door or platform that moves into the player afterward is a separate interaction.
 
+## Disguise health
+
+Props start with 100 HP. Each copied model has a capacity of its physics volume divided by 250, limited to 1–200 HP. The disguise keeps the fraction of health remaining until the next hit. Only the HUD rounds up. For example, a player at 75% health sees 1 HP on a can, retains 0.75 HP internally and has 150 HP after switching to a 200 HP model.
+
+Previously, changing from 1/100 HP to a model with a volume of 429 and back could leave 1.0000000000000002 HP. That displayed as 2 HP and let the player survive a one-point hit. The calculation now reuses the fraction and removes floating-point noise within 1e-12 of positive whole HP.
+
+Run `lua tests/hulls.lua` for 4,000 changes across all starting health values from 1 to 100, fractional damage and the lethal hit. The dedicated server test in `tests/multiplayer.lua` checks that damage taken as a barrel persists through ten trips to a can and back.
+
 The dedicated test covers a low ceiling, narrow gap, uphill edge, a second player and a moving object. It retries after blockers clear. Run `lua tests/hulls.lua` for the additional crouched player, observer and touching-face cases.
 
 ## Repeat the diagnostic

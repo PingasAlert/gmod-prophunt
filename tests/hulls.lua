@@ -119,6 +119,66 @@ other.observing=true
 assert(gm:TryPropDisguise(server,source), "observer is not an obstacle")
 print("PASS offset model, blocked turns, matching client/server hulls, resize messages and reset")
 
+-- Exercise the actual damage handler between changes, including a lethal
+-- one-point hit after a trip through a fractional-capacity disguise.
+do
+    local env = setmetatable({
+        ENT={}, AddCSLuaFile=noop, include=noop, IsValid=function(v) return v~=nil end,
+        GAMEMODE={InRound=function() return true end}, TEAM_PROPS=2, TEAM_HUNTERS=1
+    }, {__index=_G})
+    assert(loadfile("addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/init.lua","t",env))()
+    local hunter = {}
+    function hunter:IsPlayer() return true end
+    function hunter:Team() return 1 end
+    function hunter:Alive() return true end
+    function hunter:IsObserver() return false end
+    function hunter:GetActiveWeapon() return nil end
+    function hunter:GetClass() return "player" end
+    function server:IsPlayer() return true end
+    function server:Team() return 2 end
+    function server:Alive() return true end
+    function server:KillSilent() self.killed=true end
+    function prop:GetOwner() return server end
+    local function hit(n)
+        env.ENT.OnTakeDamage(prop, {
+            GetAttacker=function() return hunter end, GetInflictor=function() return hunter end,
+            GetDamage=function() return n end
+        })
+    end
+    local function change(volume)
+        function source:GetPhysicsObject() return {GetVolume=function() return volume end} end
+        assert(gm:TryPropDisguise(server,source))
+    end
+    hit(74)
+    change(429)
+    change(25000)
+    assert(server.hp==1 and prop.health==1,"round trip must not award an extra HP")
+    for hp=1,100 do
+        prop.health,prop.max_health,prop.healthFraction=100,100,nil
+        if hp<100 then hit(100-hp) end
+        for i=1,10 do
+            change(10)
+            assert(prop.max_health==1 and server.hp==1 and prop.health==hp/100)
+            change(429)
+            assert(prop.max_health==1.716 and server.hp==math.ceil(hp*1.716/100))
+            change(75000)
+            assert(prop.max_health==200 and prop.health==2*hp and server.hp==2*hp)
+            change(25000)
+            assert(prop.health==hp and server.hp==hp)
+        end
+    end
+    change(10)
+    hit(0.625)
+    change(75000)
+    assert(prop.health==75 and server.hp==75,"fractional damage on a tiny disguise")
+    hit(73)
+    change(429)
+    change(25000)
+    hit(1)
+    assert(server.killed,"one HP must be lethal after repeated changes")
+    print("PASS disguise health limits, 4,000 changes, fractional damage and lethal rounding")
+end
+
 -- Render the real disguise with a stale network position. Only the active
 -- owner should see the predicted position, and only during DrawModel.
 vec.__index=vec

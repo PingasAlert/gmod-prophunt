@@ -26,6 +26,7 @@ function ENT:OnTakeDamage(dmg)
 		or not attacker:Alive() or attacker:IsObserver() then return end
 
 	self.health = self.health - dmg:GetDamage()
+	self.healthFraction = nil
 	if self.health > 0 then
 		pl:SetHealth(math.ceil(self.health))
 		return

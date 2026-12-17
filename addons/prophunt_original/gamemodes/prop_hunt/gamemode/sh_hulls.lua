@@ -120,10 +120,15 @@ function GM:TryPropDisguise(pl, ent)
     local yaw = pl.lockRotation and prop:GetAngles().y or pl:EyeAngles().y
     if not orient(pl, prop, shape, yaw) then return false end
 
-    -- Keep fractional damage even on a one-HP disguise.
-    local fraction = prop.health / prop.max_health
+    -- Reuse the same fraction until damage changes it. Repeatedly dividing
+    -- the last scaled value can turn 1 HP into 1.0000000000000002.
+    prop.healthFraction = prop.healthFraction or prop.health / prop.max_health
     prop.max_health = math.Clamp(ent:GetPhysicsObject():GetVolume() / 250, 1, 200)
-    prop.health = fraction * prop.max_health
+    local scaled = prop.healthFraction * prop.max_health
+    -- Remove floating-point noise at whole HP before both damage and HUD
+    -- rounding. Never round a living disguise down to zero.
+    local whole = math.floor(scaled + 0.5)
+    prop.health = whole > 0 and math.abs(scaled - whole) < 1e-12 and whole or scaled
     pl:SetHealth(math.ceil(prop.health))
     prop.PHShape = shape
     -- Movement uses the player's hull, but only the visible disguise should
