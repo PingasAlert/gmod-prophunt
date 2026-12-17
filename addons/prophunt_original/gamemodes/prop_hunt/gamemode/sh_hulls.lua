@@ -4,6 +4,7 @@ local function apply(pl, high)
     if not high then
         pl:ResetHull()
         pl.PHHullHeight = nil
+        pl.PHOrbit = nil
         return
     end
     local low = Vector(-high.x, -high.y, 0)

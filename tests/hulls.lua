@@ -97,8 +97,9 @@ gm:UpdatePropPose(server,prop,45)
 assert(client.high==Vector(21.25,21.25,30) and sends==3)
 gm:UpdatePropPose(server,prop,45.01)
 assert(sends==3,"small turns within rounding tolerance should not resend")
+client.PHOrbit={p=10,y=80}
 gm:ResetPropHull(server)
-assert(sends==4 and not client.high and not client.PHHullHeight)
+assert(sends==4 and not client.high and not client.PHHullHeight and not client.PHOrbit)
 local other=player()
 roster[2]=other
 function other:Alive() return true end

@@ -89,6 +89,14 @@ The camera follows the Prop's predicted feet and current aim. It eases changes i
 
 Run `lua tests/camera.lua` for wall and ceiling clearance, size changes, movement, teleportation and recovery at 30 and 120 FPS. On an isolated `gm_flatgrass` client, the camera stopped about 32 units back with an oil drum 50 units behind the player and recovered to 80 after turning away.
 
+## Free camera orbit
+
+As a living Prop, **right-click once** to orbit your disguise with the mouse. Click again to return to your aim. The toggle follows your Secondary Attack binding. The on-screen hint shows the exit control while the crosshair is hidden.
+
+The camera stays centered on the disguise and uses the same obstacle checks as the normal view. Movement and Use (E) still follow your original aim. Exit orbit before trying to copy an object you spotted while looking around. Reload (R) controls rotation lock independently. Changing disguise keeps orbit active. Death, spectating, changing teams or starting a new life clears it.
+
+Run `lua tests/camera.lua` for the input and camera checks and `lua tests/hulls.lua` for the spawn reset. In-game, test with rotation locked and unlocked. Hold the first click while looking around, release it, walk forward, then click again. Verify the camera stays in orbit until the second press and the Prop keeps its heading.
+
 ## Repeat the diagnostic
 
 Copy [tests/disguises.lua](../tests/disguises.lua) into `garrysmod/lua/autorun/server/` on an empty disposable dedicated server with the original gamemode add-on and default settings. Launch with these arguments.

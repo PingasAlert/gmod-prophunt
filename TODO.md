@@ -24,7 +24,7 @@
 - [x] 2.5 [Review health calculations across model sizes and repeated changes](docs/disguises.md#disguise-health).
 - [x] 2.6 [Improve rotation locking](docs/disguises.md#rotation-lock).
 - [x] 2.7 [Smooth the third-person camera and keep it clear of walls](docs/disguises.md#third-person-camera).
-- [ ] 2.8 Add free camera mode.
+- [x] 2.8 [Toggle free camera orbit with secondary attack](docs/disguises.md#free-camera-orbit).
 - [ ] 2.9 Fix door and moving-platform interactions.
 - [ ] 2.10 Support Hammer map hazards.
 - [ ] 2.11 Improve eligibility checks and banned model handling.

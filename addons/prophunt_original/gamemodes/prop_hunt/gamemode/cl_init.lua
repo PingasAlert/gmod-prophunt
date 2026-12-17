@@ -3,6 +3,7 @@ include("sh_hulls.lua")
 include("rotation_lock.lua")
 include("cl_prop_health.lua")
 include("cl_prop_camera.lua")
+include("cl_prop_orbit.lua")
 
 include("prop_hunt/settings.lua").bindClient()
 

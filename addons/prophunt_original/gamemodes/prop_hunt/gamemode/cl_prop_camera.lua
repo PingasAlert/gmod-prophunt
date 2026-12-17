@@ -20,6 +20,11 @@ end
 function GM:PropCameraView(pl, angles, fov)
     local feet = pl:GetPos()
     local height = (pl.PHHullHeight or 80) + 4
+    if pl.PHOrbit then
+        -- Keep the model in the middle of the orbit, including on tall props.
+        angles = pl.PHOrbit
+        height = math.max(5, (pl.PHHullHeight or 72) / 2)
+    end
     local state = self.PHCamera
     if not state or state.owner ~= pl or feet:DistToSqr(state.feet) > 128*128 then
         state = {owner=pl, height=height, distance=80}
