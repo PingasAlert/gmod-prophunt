@@ -71,10 +71,23 @@ local function inspect(pl)
         local case = cases[index]
         if not case then
             local pos = pl:GetPos()
+            -- Sample before Think can hide a one-tick lag by catching up.
+            local gm, samples, worst = GAMEMODE, 0, 0
+            local update = gm.UpdatePropPose
+            function gm:UpdatePropPose(p, prop, yaw)
+                if p == pl and p:GetVelocity():Length2D() > 1 then
+                    local feet = prop:GetPos() + prop.PHShape.offset
+                    samples = samples + 1
+                    worst = math.max(worst, feet:Distance(p:GetPos()))
+                end
+                return update(self, p, prop, yaw)
+            end
             pl:SetVelocity(Vector(100,0,0))
             timer.Simple(0.25,function()
+                gm.UpdatePropPose = update
                 if not IsValid(pl) or #player.GetHumans()>0 then return end
                 assert(pl:GetPos():DistToSqr(pos)>1, "Disguised player failed to move")
+                assert(samples > 0 and worst < 0.05, "Disguise trailed movement by " .. worst)
                 pl:KillSilent()
                 assert(pl:GetCollisionGroup()==group and not IsValid(pl.ph_prop), "Owner reset failed")
                 print("[PH23] PASS movement and owner reset")

@@ -50,6 +50,15 @@ if SERVER then
     end
     hook.Add("Think", "PROPHUNTROTHOOK_Think", PROPHUNTROTHOOK_Think)
 
+    -- Think resolves yaw and clearance before movement. Follow the final
+    -- player position this tick without changing the accepted rotation.
+    hook.Add("PlayerPostThink", "PH_FollowAfterMove", function(pl)
+        local prop = pl.ph_prop
+        if not IsValid(prop) or not pl:Alive() or IsValid(prop:GetParent()) then return end
+        local shape = prop.PHShape
+        prop:SetPos(shape and pl:GetPos() - shape.offset or pl:GetPos())
+    end)
+
     -- Post player spawn setup
     function PROPHUNTROT_PostPlayerSpawn(pl)
         local prop = pl.ph_prop

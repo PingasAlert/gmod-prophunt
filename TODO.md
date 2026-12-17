@@ -18,6 +18,8 @@
 - [x] 2.1 [Review the existing disguise system](docs/disguises.md).
 - [x] 2.2 [Improve player collision bounds for different sizes, model origins and rotations](docs/disguises.md).
 - [x] 2.3 [Compare disguise hit registration with original physics objects](docs/disguises.md#hit-registration).
+- [x] Reproduce the [movement delay](docs/disguises.md#movement-delay) for the owner and a remote Prop.
+- [x] Align the server disguise after movement and draw the local disguise at the owner's predicted position. Retest turns, locked rotation and moving hit registration.
 - [ ] 2.4 Reject transformations that would trap the player.
 - [ ] 2.5 Review health calculations across model sizes and repeated changes.
 - [ ] 2.6 Improve rotation locking.

@@ -30,6 +30,33 @@ On `gm_flatgrass`, the [hit registration test](../tests/hit_registration.lua) co
 
 To repeat, use the disposable server setup below with `tests/hit_registration.lua` instead of `tests/disguises.lua`, hostname `PH-Hit-Test` and map `gm_flatgrass`. Expect seven `[PH23] PASS` lines followed by `[PH23] DONE`. The final check covers movement and collision group restoration after death.
 
+## Movement delay
+
+Tested commit `cf18329` on a disposable `gm_flatgrass` server. A barrel moved back and forth at 250 units per second. The server's [Think hook](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/rotation_lock.lua) placed the model before player movement. At the end of movement it trailed by one 15 ms tick, or 3.75 units at full speed. A second position update during `PlayerPostThink` eliminated that gap in 209 moving samples.
+
+One LAN client sampled the X positions of its own barrel and another bot's barrel during steady movement. The time equivalents below are distances divided by speed, not ping measurements.
+
+| Client view | Original, 2,634 frames | Temporary server update, 2,702 frames |
+| --- | --- | --- |
+| Own barrel | 33.74 units behind (135 ms) | 44.99 units behind (180 ms) |
+| Other barrel | 11.25 units ahead (45 ms) | 0.06 units apart on average |
+
+The [camera](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_init.lua) follows the local player's [predicted movement](https://wiki.facepunch.com/gmod/Prediction). The server now updates the disguise after movement. For the owner, the [disguise renderer](../addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/cl_init.lua) draws at the predicted feet with the model offset rotated by the accepted yaw, then clears the render override. Other players see the server pose. Collision and hit registration remain on the server.
+
+### Verification after both fixes
+
+On a private LAN server, one game client and three bots tested straight movement with a barrel and turns with a couch, both unlocked and locked. Temporary instrumentation measured the model immediately before drawing. Position errors below are in Source units.
+
+| Scenario | Owner draw samples | Maximum owner error | Maximum remote error |
+| --- | ---: | ---: | ---: |
+| Barrel | 108 | 0.0000 | 0.1351 |
+| Couch turning | 106 | 0.0000 | 0.1221 |
+| Couch locked | 1,044 | 0.0000 | 0.1251 |
+
+Server alignment error was zero at the recorded precision in 2,066 moving samples, and the locked angle held. A separate comparison across five directions matched the reference barrel on all 2,220 hit and miss decisions. The reference object itself missed some center traces. This checks consistency with the game's physics mesh.
+
+Run `lua tests/hulls.lua` to check the owner-only render override, including cleanup, observer and remote views. The dedicated hit registration test also checks for trailing movement before the next Think update.
+
 ## Next changes to test
 
 - **2.4** Extend the existing [clearance check](https://wiki.facepunch.com/gmod/util.TraceHull) tests to other players, moving obstacles, slopes and tight doorways. Check movement and camera behavior with a human client.

@@ -97,3 +97,39 @@ assert(sends==3,"small turns within rounding tolerance should not resend")
 gm:ResetPropHull(server)
 assert(sends==4 and not client.high and not client.PHHullHeight)
 print("PASS offset model, blocked turns, matching client/server hulls, resize messages and reset")
+
+-- Render the real disguise with a stale network position. Only the active
+-- owner should see the predicted position, and only during DrawModel.
+vec.__index=vec
+function vec:Rotate(angle)
+    local a=math.rad(angle.y)
+    self.x,self.y=self.x*math.cos(a)-self.y*math.sin(a),self.x*math.sin(a)+self.y*math.cos(a)
+end
+function client:Alive() return true end
+function client:IsObserver() return self.observing end
+local model = {owner=client, model="offset", network=Vector(99,99,99)}
+function model:GetOwner() return self.owner end
+function model:GetModel() return self.model end
+function model:OBBCenter() return Vector(5,8,6) end
+function model:OBBMins() return Vector(-5,-12,-9) end
+function model:GetAngles() return {y=90} end
+function model:SetRenderOrigin(v) self.override=v end
+function model:SetupBones() self.bones=self.override end
+function model:DrawModel() self.drawn=self.override or self.network end
+local drawPath="addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/cl_init.lua"
+assert(loadfile(drawPath,"t",{ENT=model,include=noop,LocalPlayer=function() return client end,
+    IsValid=function(p) return p~=nil end,Angle=function(_,yaw) return {y=yaw} end}))()
+model:Draw()
+assert(math.abs(model.drawn.x-18)<0.001 and math.abs(model.drawn.y-15)<0.001 and model.drawn.z==39)
+assert(model.bones==model.drawn and not model.override, "render origin leaked")
+model.model="models/player/kleiner.mdl"
+model:Draw()
+assert(model.drawn==client:GetPos() and not model.override)
+client.observing=true
+model:Draw()
+assert(model.drawn==model.network, "observer view")
+client.observing=false
+model.owner=server
+model:Draw()
+assert(model.drawn==model.network, "remote disguise")
+print("PASS predicted owner, rotated offset, default disguise, observer and remote rendering")
