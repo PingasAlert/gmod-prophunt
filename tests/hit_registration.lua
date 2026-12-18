@@ -33,7 +33,7 @@ local function compare(pl, source, yaw)
         Vector(0, 0, size.z) / 2
     }
     local hits, misses, extra, intercepted, depth = 0, 0, 0, 0, 0
-    for i, axis in ipairs(axes) do
+    local function sample(i, axis)
         local u, v = axes[i%3+1], axes[(i+1)%3+1]
         local delta = axis * 2
         for x=-6,6 do
@@ -56,7 +56,11 @@ local function compare(pl, source, yaw)
             end
         end
     end
-    local ok = hits > 0 and hits < 507 and misses + extra + intercepted + depth == 0
+    for i, axis in ipairs(axes) do
+        sample(i, axis)
+        sample(i, -axis)
+    end
+    local ok = hits > 0 and hits < 1014 and misses + extra + intercepted + depth == 0
     print(string.format("[PH23] %s %s %d deg: hits=%d missed=%d extra=%d owner=%d depth=%d",
         ok and "PASS" or "REVIEW", source:GetModel(), yaw, hits, misses, extra, intercepted, depth))
 end
@@ -65,6 +69,8 @@ local function inspect(pl)
     pl:RemoveFlags(FL_DUCKING)
     assert(pl:IsOnGround() and not pl:Crouching(), "Expected a standing bot")
     local group = pl:GetCollisionGroup()
+    local flags = pl:GetSolidFlags()
+    local scale, position = pl:GetManipulateBoneScale(0), pl:GetManipulateBonePosition(0)
     local index = 0
     local function nextCase()
         index = index + 1
@@ -90,6 +96,10 @@ local function inspect(pl)
                 assert(samples > 0 and worst < 0.05, "Disguise trailed movement by " .. worst)
                 pl:KillSilent()
                 assert(pl:GetCollisionGroup()==group and not IsValid(pl.ph_prop), "Owner reset failed")
+                assert(pl:GetManipulateBoneScale(0)==scale and pl:GetManipulateBonePosition(0)==position,
+                    "Owner bone transform leaked")
+                assert(bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMBOXTEST)==bit.band(flags, FSOLID_CUSTOMBOXTEST),
+                    "Owner collision flag leaked")
                 print("[PH23] PASS movement and owner reset")
                 print("[PH23] DONE")
             end)

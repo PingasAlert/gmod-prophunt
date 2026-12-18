@@ -122,6 +122,31 @@ function GM:GetPropYaw(pl, prop)
     return prop.PHShape and prop.PHShape.yaw or prop:GetAngles().y
 end
 
+-- The invisible player must stay solid for Source pushers. Keep the movement
+-- hull full size and tuck the antlion gib's single hitbox inside the copy.
+-- A zero bone scale makes Source's hitbox transform singular.
+local function protectOwner(pl, prop, height)
+    if not pl.PHOwnerCollision then
+        pl.PHOwnerCollision = {
+            scale = pl:GetManipulateBoneScale(0),
+            position = pl:GetManipulateBonePosition(0),
+            customBox = bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMBOXTEST) ~= 0
+        }
+        pl:AddSolidFlags(FSOLID_CUSTOMBOXTEST)
+        pl:ManipulateBoneScale(0, Vector(0.001, 0.001, 0.001))
+    end
+
+    -- The center of a table can be empty. Find its top surface once per
+    -- disguise and move just inside it, away from shots coming from below.
+    local feet = pl:GetPos()
+    local top = util.TraceLine({
+        start = feet + Vector(0, 0, height + 1), endpos = feet - Vector(0, 0, 1),
+        mask = MASK_SHOT, ignoreworld = true, filter = function(e) return e == prop end
+    })
+    local z = top.Entity == prop and top.HitPos.z - feet.z - 0.25 or height / 2
+    pl:ManipulateBonePosition(0, Vector(0, 0, math.Clamp(z, 0, height)))
+end
+
 function GM:TryPropDisguise(pl, ent)
     local prop = pl.ph_prop
     local mins, maxs = ent:OBBMins(), ent:OBBMaxs()
@@ -140,12 +165,6 @@ function GM:TryPropDisguise(pl, ent)
     prop.health = whole > 0 and math.abs(scaled - whole) < 1e-12 and whole or scaled
     pl:SetHealth(math.ceil(prop.health))
     prop.PHShape = shape
-    -- Movement uses the player's hull, but only the visible disguise should
-    -- intercept traces. Restore the owner's group when the disguise is removed.
-    if not pl.PHPreviousCollisionGroup then
-        pl.PHPreviousCollisionGroup = pl:GetCollisionGroup()
-        pl:SetCollisionGroup(COLLISION_GROUP_IN_VEHICLE)
-    end
     -- Parenting can make model traces use the player's origin. The pose hook
     -- already follows the player, including when rotation locking is disabled.
     if IsValid(prop:GetParent()) then prop:SetParent(nil) end
@@ -153,5 +172,6 @@ function GM:TryPropDisguise(pl, ent)
     prop:SetSkin(ent:GetSkin())
     prop:SetSolid(SOLID_VPHYSICS)
     place(pl, prop, shape)
+    protectOwner(pl, prop, shape.high.z)
     return true
 end

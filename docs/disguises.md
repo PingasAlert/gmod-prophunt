@@ -24,11 +24,21 @@ The same measurements held on `gm_flatgrass`. Both standing and crouched boxes m
 
 ## Hit registration
 
-Phase 2.3 uses the copied model's physics shape for line traces. During a disguise, the server excludes the invisible owner from traces using the in-vehicle collision group and restores the previous group on removal. The movement hull stays separate. This group also affects other interactions, so check map triggers, moving platforms and third-party player traces during live testing.
+Hunter shots use the copied model's physics shape. Phase 2.9 keeps the owner's normal collision group so moving doors and platforms can act on the player. The server sets [FSOLID_CUSTOMBOXTEST](https://wiki.facepunch.com/gmod/Enums/FSOLID) on the hidden owner and reduces only the single bone of the invisible antlion gib. Scaling the whole player would also shrink the box that doors push against.
 
-On `gm_flatgrass`, the [hit registration test](../tests/hit_registration.lua) compared each disguise with a stationary physics object of the same model and angle. Each case samples three 13 × 13 grids. The six cases cover a can, barrel, couch at 0° and 45°, a table at 90° and a change back to the can. All 3,042 samples agreed on hits and misses, with no owner interceptions or depth differences over half a unit. The reference is the object's physics mesh. Fine visual details can differ, and the test does not simulate network latency.
+At disguise time a downward trace through the middle of the copy locates a surface. The server places the tiny owner hitbox just under it so shots through the feet from below reach the disguise first. A model with an open center falls back to half height. An exact shot through a gap can still intersect this small hitbox. Removal restores the original bone scale, position and collision flag.
 
-To repeat, use the disposable server setup below with `tests/hit_registration.lua` instead of `tests/disguises.lua`, hostname `PH-Hit-Test` and map `gm_flatgrass`. Expect seven `[PH23] PASS` lines followed by `[PH23] DONE`. The final check covers movement and collision group restoration after death.
+On `gm_flatgrass`, the [hit registration test](../tests/hit_registration.lua) compared each disguise with a stationary physics object of the same model and angle. Each case samples three 13 × 13 grids in both directions. The six cases cover a can, barrel, couch at 0° and 45°, a table at 90° and a change back to the can. All 6,084 samples agreed on hits and misses, with no owner interceptions or depth differences over half a unit. The reference is the object's physics mesh. Fine visual details can differ, and the test does not simulate network latency.
+
+To repeat, use the disposable server setup below with `tests/hit_registration.lua` instead of `tests/disguises.lua`, hostname `PH-Hit-Test` and map `gm_flatgrass`. Expect seven `[PH23] PASS` lines followed by `[PH23] DONE`. The final check covers movement and owner cleanup after death.
+
+## Doors and moving platforms
+
+Only an accepted door use starts the one-second delay. Using buttons or copying props leaves the timer alone. The delay still covers all three door classes and resets on spawn.
+
+The old in-vehicle collision group let moving doors pass through disguised players. A lift moved 96 units while the test Prop fell through or stayed behind. Keeping the original group lets Source carry the player and resolve obstructions. The disguise follows the player through the existing pose updates.
+
+To repeat the [mover tests](../tests/movers.lua), use the disposable server setup below with `tests/movers.lua`, hostname `PH-Mover-Test` and map `gm_flatgrass`. The fixture spawns two bots, a sliding door, a swinging door and platforms. Source prints non-brush model notices for the temporary brush entities. Expect 21 `[PH29] PASS` lines followed by `[PH29] DONE`. The checks cover a can, barrel and vending machine, both directions of platform travel, a wall behind the player, rotation and disguise alignment. Check map-specific locks, scripted door behavior and rider camera smoothness separately with a LAN client.
 
 ## Movement delay
 

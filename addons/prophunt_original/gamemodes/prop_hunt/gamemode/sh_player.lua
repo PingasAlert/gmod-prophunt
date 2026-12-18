@@ -25,11 +25,19 @@ end
 function meta:RemoveProp()
 	if CLIENT || !self:IsValid() then return end
 	local prop = self.ph_prop
+	-- A live refresh can leave a Phase 2.8 disguise active until respawn.
 	if self.PHPreviousCollisionGroup then
 		if self:GetCollisionGroup() == COLLISION_GROUP_IN_VEHICLE then
 			self:SetCollisionGroup(self.PHPreviousCollisionGroup)
 		end
 		self.PHPreviousCollisionGroup = nil
+	end
+	local collision = self.PHOwnerCollision
+	if collision then
+		if not collision.customBox then self:RemoveSolidFlags(FSOLID_CUSTOMBOXTEST) end
+		self:ManipulateBoneScale(0, collision.scale)
+		self:ManipulateBonePosition(0, collision.position)
+		self.PHOwnerCollision = nil
 	end
 	self.ph_prop = nil
 	self.lockRotation = false

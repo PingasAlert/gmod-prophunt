@@ -112,12 +112,13 @@ function GM:PlayerUse(pl, ent)
 		end
 	end
 	
-	-- Prevent the door exploit
-	if table.HasValue(EXPLOITABLE_DOORS, ent:GetClass()) && pl.last_door_time && pl.last_door_time + 1 > CurTime() then
-		return false
+	-- Keep the anti-spam delay specific to doors. Copying a disguise or
+	-- pressing a lift button must not block the next door interaction.
+	if table.HasValue(EXPLOITABLE_DOORS, ent:GetClass()) then
+		local now = CurTime()
+		if pl.last_door_time && pl.last_door_time + 1 > now then return false end
+		pl.last_door_time = now
 	end
-	
-	pl.last_door_time = CurTime()
 	return true
 end
 

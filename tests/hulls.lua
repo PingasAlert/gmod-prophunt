@@ -12,8 +12,12 @@ function vec.__div(a,n) return Vector(a.x/n, a.y/n, a.z/n) end
 local function player()
     local pl = {yaw=0,usesNewRotation=true}
     function pl:IsBot() return false end
-    function pl:GetCollisionGroup() return self.group or 15 end
-    function pl:SetCollisionGroup(value) self.group=value end
+    function pl:GetSolidFlags() return self.flags or 16 end
+    function pl:AddSolidFlags(flags) self.flags=self:GetSolidFlags() | flags end
+    function pl:GetManipulateBoneScale() return self.boneScale or Vector(1,1,1) end
+    function pl:GetManipulateBonePosition() return self.bonePosition or Vector(0,0,0) end
+    function pl:ManipulateBoneScale(_,v) self.boneScale=v end
+    function pl:ManipulateBonePosition(_,v) self.bonePosition=v end
     function pl:GetPos() return Vector(10,20,30) end
     function pl:EyeAngles() return {y=self.yaw} end
     function pl:GetAngles() return {y=self.bodyYaw} end
@@ -51,11 +55,14 @@ end
 local function loadRealm(isClient)
     local env = setmetatable({
         GM={}, CLIENT=isClient, net=net, Vector=Vector, Angle=function(_,y) return {y=y} end,
-        COLLISION_GROUP_IN_VEHICLE=10, SOLID_VPHYSICS=6,
+        FSOLID_CUSTOMBOXTEST=2, SOLID_VPHYSICS=6, bit={band=function(a,b) return a & b end},
         LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
         math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
         player={Iterator=function() return ipairs(roster) end},
-        util={AddNetworkString=noop,TraceHull=trace}
+        util={AddNetworkString=noop,TraceHull=trace,TraceLine=function(t)
+            assert(t.filter(server.ph_prop) and not t.filter(server))
+            return {Entity=server.ph_prop,HitPos=server:GetPos()+Vector(0,0,22)}
+        end}
     }, {__index=_G})
     assert(loadfile(path,"t",env))()
     return env.GM
@@ -78,10 +85,11 @@ local source={
 
 blocked=true
 assert(not gm:TryPropDisguise(server,source))
-assert(not prop.model and prop.health==75 and sends==0)
+assert(not prop.model and prop.health==75 and sends==0 and not server.PHOwnerCollision)
 blocked=false
 assert(gm:TryPropDisguise(server,source))
-assert(server.group==10 and prop.solid==6 and server.PHPreviousCollisionGroup==15)
+assert(server.flags==18 and prop.solid==6 and server.bonePosition.z==21.75)
+assert(not server.PHOwnerCollision.customBox and server.PHOwnerCollision.scale==Vector(1,1,1))
 assert(prop.pos==Vector(5,12,39) and server.hp==75)
 assert(client.low==Vector(-10,-20,0) and client.high==Vector(10,20,30))
 gm:UpdatePropPose(server,prop,0)

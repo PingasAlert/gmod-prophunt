@@ -27,7 +27,10 @@
 - [x] 2.8 [Toggle free camera orbit with secondary attack](docs/disguises.md#free-camera-orbit).
   - [ ] Confirm the [small-Prop stair fix](docs/disguises.md#stair-movement) on the reported LAN stairs in normal and orbit views. Walk slowly and run in both directions. Check for repeated zoom and bounce.
   - [x] Fix the [large-Prop landing rebound](docs/disguises.md#stair-movement) and retest the vending machine in both camera views.
-- [ ] 2.9 Fix door and moving-platform interactions.
+- [x] 2.9 [Fix door and moving-platform interactions](docs/disguises.md#doors-and-moving-platforms).
+  - [x] Verify door cooldowns, sliding and swinging doors, blocked pushes, returning lifts and horizontal platforms on a dedicated server.
+  - [x] Recheck hit registration from both directions and restore owner collision state on death.
+  - [ ] Check rider camera smoothness, door controls and map-specific locks on LAN with a human client.
 - [ ] 2.10 Support Hammer map hazards.
 - [ ] 2.11 Improve eligibility checks and banned model handling.
 - [ ] 2.12 Integrate the custom Prop Selector.
