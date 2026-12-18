@@ -40,6 +40,16 @@ The old in-vehicle collision group let moving doors pass through disguised playe
 
 To repeat the [mover tests](../tests/movers.lua), use the disposable server setup below with `tests/movers.lua`, hostname `PH-Mover-Test` and map `gm_flatgrass`. The fixture spawns two bots, a sliding door, a swinging door and platforms. Source prints non-brush model notices for the temporary brush entities. Expect 21 `[PH29] PASS` lines followed by `[PH29] DONE`. The checks cover a can, barrel and vending machine, both directions of platform travel, a wall behind the player, rotation and disguise alignment. Check map-specific locks, scripted door behavior and rider camera smoothness separately with a LAN client.
 
+## Hammer map hazards
+
+The [server hazard handler](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_hazards.lua) checks the attacking entity during a round. It supports `trigger_hurt`, `point_hurt`, `env_laser`, `env_beam`, `env_explosion`, `env_fire`, `func_rotating`, sliding and rotating doors, linear movers, trains and platforms. Damage credited to a player, a separate flame entity or the world still follows the existing rules. A map that routes damage through one of those sources may behave differently.
+
+Hunters take engine damage. Props lose fractional disguise health whether the hazard hits the player or the visible copy. On each server tick, the handler pairs hits from the same source on the two entities and uses the first hit's damage. Independent traps and repeated pulses still count. Changing model preserves the remaining percentage. Eliminations count once, clear the disguise and participate in round scoring without awarding a Hunter kill or health bonus.
+
+Run [tests/hazards.lua](../tests/hazards.lua) using the disposable server setup below, hostname `PH-Hazard-Test` and map `gm_flatgrass`. Expect 19 `[HZ] PASS` lines and `[HZ] DONE`. Two bots swap teams over two rounds. Real `trigger_hurt` volumes and a `point_hurt` input exercise engine damage. The laser and rotating brush checks inject damage with those entities as the source. They do not test beam geometry or the timing of a specific map's outputs.
+
+For a LAN check, enter a trap as a disguised Prop, leave it and change models. Confirm the health percentage stays the same. Check the death notice and scoreboard for both teams, including a trap that eliminates the last player on a team.
+
 ## Movement delay
 
 Tested commit `cf18329` on a disposable `gm_flatgrass` server. A barrel moved back and forth at 250 units per second. The server's [Think hook](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/rotation_lock.lua) placed the model before player movement. At the end of movement it trailed by one 15 ms tick, or 3.75 units at full speed. A second position update during `PlayerPostThink` eliminated that gap in 209 moving samples.

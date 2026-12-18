@@ -23,6 +23,7 @@ include("sh_init.lua")
 include("sh_hulls.lua")
 include("sv_config.lua")
 include("sv_spawns.lua")
+include("sv_hazards.lua")
 include("rotation_lock.lua")
 
 

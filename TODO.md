@@ -31,7 +31,9 @@
   - [x] Verify door cooldowns, sliding and swinging doors, blocked pushes, returning lifts and horizontal platforms on a dedicated server.
   - [x] Recheck hit registration from both directions and restore owner collision state on death.
   - [ ] Check rider camera smoothness, door controls and map-specific locks on LAN with a human client.
-- [ ] 2.10 Support Hammer map hazards.
+- [x] 2.10 [Support Hammer map hazards](docs/disguises.md#hammer-map-hazards).
+  - [x] Verify trigger and point damage, disguise health, kill credit and round results on a dedicated server.
+  - [ ] Check map-specific traps and death notices with a LAN client.
 - [ ] 2.11 Improve eligibility checks and banned model handling.
 - [ ] 2.12 Integrate the custom Prop Selector.
 - [ ] 2.13 Add replacement of the object the player is looking at.

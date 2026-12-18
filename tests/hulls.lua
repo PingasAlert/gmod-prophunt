@@ -150,6 +150,7 @@ do
         GAMEMODE={InRound=function() return true end}, TEAM_PROPS=2, TEAM_HUNTERS=1
     }, {__index=_G})
     assert(loadfile("addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/init.lua","t",env))()
+    prop.ApplyPropDamage=env.ENT.ApplyPropDamage
     local hunter = {}
     function hunter:IsPlayer() return true end
     function hunter:Team() return 1 end

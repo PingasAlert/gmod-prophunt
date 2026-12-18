@@ -25,6 +25,13 @@ function ENT:OnTakeDamage(dmg)
 	if not IsValid(attacker) or not attacker:IsPlayer() or attacker:Team() ~= TEAM_HUNTERS
 		or not attacker:Alive() or attacker:IsObserver() then return end
 
+	self:ApplyPropDamage(dmg, attacker)
+end
+
+-- Both Hunter hits and map hazards use the same fractional health pool.
+-- Only an actual Hunter hit carries a player reward.
+function ENT:ApplyPropDamage(dmg, attacker)
+	local pl = self:GetOwner()
 	self.health = self.health - dmg:GetDamage()
 	self.healthFraction = nil
 	if self.health > 0 then
@@ -34,13 +41,20 @@ function ENT:OnTakeDamage(dmg)
 
 	-- PostPlayerDeath removes the disguise even for silent deaths. Capture
 	-- the notice first so nothing below relies on a removed entity.
-	local inflictor = dmg:GetInflictor()
-	if inflictor == attacker then inflictor = attacker:GetActiveWeapon() end
-	local cause = IsValid(inflictor) and inflictor:GetClass() or attacker:GetClass()
+	local cause = dmg:GetAttacker():GetClass()
+	if attacker then
+		local inflictor = dmg:GetInflictor()
+		if inflictor == attacker then inflictor = attacker:GetActiveWeapon() end
+		if IsValid(inflictor) then cause = inflictor:GetClass() end
+	end
 	pl:KillSilent()
 	if pl:Alive() then return end
 
 	pl:AddDeaths(1)
+	if not attacker then
+		GAMEMODE:AnnounceHazardDeath(pl, cause)
+		return
+	end
 	attacker:AddFrags(1)
 	attacker:SetHealth(math.Clamp(attacker:Health() + HUNTER_KILL_BONUS, 1, 100))
 

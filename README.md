@@ -61,6 +61,8 @@ While observing, use **Jump** to switch between chase, first person and free roa
 
 A Hunter who eliminates a disguised Prop gets one kill and the configured `HUNTER_KILL_BONUS`, capped at 100 HP. The Prop gets one death. The server removes the disguise and resets its collision bounds before spectating.
 
+[Hammer hazards](docs/disguises.md#hammer-map-hazards) can damage both teams during rounds. A trap elimination counts as a death and can decide the round. No player earns a kill or bonus health for it.
+
 ## Round spawns
 
 Each round restores map objects and removes unowned map pickups before players spawn. Player equipment and objects added by other add-ons are excluded from the pickup filter.
