@@ -147,17 +147,55 @@ local function protectOwner(pl, prop, height)
     pl:ManipulateBonePosition(0, Vector(0, 0, math.Clamp(z, 0, height)))
 end
 
+-- Normalize only for comparison. Use the original model path when copying.
+local function modelKey(path)
+    if type(path) ~= "string" then return "" end
+    local key = path:lower():match("^%s*(.-)%s*$")
+    return (key:gsub("\\", "/"):gsub("/+", "/"):gsub("^%./", ""))
+end
+
+local function positive(n)
+    return type(n) == "number" and n > 0 and n < math.huge
+end
+
+-- Read the current list on each attempt so map scripts can amend it.
+local function sourceVolume(ent)
+    if not IsValid(ent) or ent:IsMarkedForDeletion()
+        or not table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) then return end
+    local model = ent:GetModel()
+    local key = modelKey(model)
+    if not key:match("^models/.+%.mdl$") or key == "models/error.mdl"
+        or key:find("/../", 1, true) or key:find("/./", 1, true) then return end
+    for _, banned in pairs(BANNED_PROP_MODELS) do
+        if key == modelKey(banned) then return nil, "That prop has been banned by the server." end
+    end
+    if ent:GetNoDraw() or not ent:IsSolid() or ent:GetModelScale() ~= 1
+        or not util.IsValidModel(model) then return end
+    local physics = ent:GetPhysicsObject()
+    if not IsValid(physics) then return end
+    local volume = physics:GetVolume()
+    if positive(volume) then return volume end
+end
+
 function GM:TryPropDisguise(pl, ent)
+    if not IsValid(pl) or not pl:IsPlayer() or not pl:Alive() or pl:IsObserver()
+        or pl:Team() ~= TEAM_PROPS then return false end
     local prop = pl.ph_prop
+    if not IsValid(prop) or prop:GetOwner() ~= pl then return false end
+    local volume, reason = sourceVolume(ent)
+    if not volume then return false, reason or "You can't copy that object." end
     local mins, maxs = ent:OBBMins(), ent:OBBMaxs()
     local shape = {size = maxs - mins, center = (mins + maxs) / 2, bottom = mins.z}
+    if not positive(shape.size.x) or not positive(shape.size.y) or not positive(shape.size.z) then
+        return false, "That object has invalid bounds."
+    end
     local yaw = self:GetPropYaw(pl, prop)
-    if not orient(pl, prop, shape, yaw) then return false end
+    if not orient(pl, prop, shape, yaw) then return false, "There isn't room for that prop here." end
 
     -- Reuse the same fraction until damage changes it. Repeatedly dividing
     -- the last scaled value can turn 1 HP into 1.0000000000000002.
     prop.healthFraction = prop.healthFraction or prop.health / prop.max_health
-    prop.max_health = math.Clamp(ent:GetPhysicsObject():GetVolume() / 250, 1, 200)
+    prop.max_health = math.Clamp(volume / 250, 1, 200)
     local scaled = prop.healthFraction * prop.max_health
     -- Remove floating-point noise at whole HP before both damage and HUD
     -- rounding. Never round a living disguise down to zero.

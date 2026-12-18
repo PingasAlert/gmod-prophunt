@@ -3,10 +3,18 @@
 ## What happens when a Prop changes shape
 
 1. [The Prop class](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/player_class/class_prop.lua) hides the player model and creates one owned `ph_prop` with 100 HP.
-2. [PlayerUse](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/init.lua) checks the player's state, the target's class, model and physics, and the banned model list. It copies the model and skin onto the existing disguise. It scales health by volume and preserves the fraction remaining.
+2. [PlayerUse](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/init.lua) checks that the player is standing on the ground and using a physics prop. The server's `TryPropDisguise` checks the owner and source before copying the model and skin. It scales health by volume and preserves the fraction remaining.
 3. [The hull code](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_hulls.lua) checks clearance before changing the model or health. It centers the model over the player's feet and sets matching standing and crouched boxes. The server sends both horizontal half-extents and the height to the owner. [The client](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_init.lua) also uses the height for the third-person view.
 4. With rotation support enabled, [the rotation hook](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/rotation_lock.lua) follows view yaw until locked. With support disabled the box follows body yaw. If the new footprint would overlap a solid obstacle, the disguise keeps the previous angle.
 5. [The disguise entity](../addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/init.lua) handles damage and keeps fractional health. Death, disconnect and respawn call [RemoveProp](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_player.lua) to clear the entity and rotation state.
+
+## Prop eligibility
+
+The original classes are `prop_physics` and `prop_physics_multiplayer`. A living Prop must own its disguise. The source must be visible, solid, at normal scale, and have a valid model, physics object, positive volume and usable bounds. Scaled objects are excluded because copying the model alone would give the disguise different dimensions. A rejected change leaves the current model, health and movement box intact. Holding E shows at most one rejection message per second.
+
+Edit `BANNED_PROP_MODELS` in [sh_config.lua](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua) using full model paths. Both direct copies and E use the current list. Matching ignores capitalization, surrounding spaces, slash direction, repeated separators and a leading `./`. The server preserves the source path when applying a permitted model.
+
+Run `lua tests/hulls.lua` for invalid source data and state preservation. For the [dedicated eligibility checks](../tests/eligibility.lua), use the disposable server setup below with `tests/eligibility.lua`, hostname `PH-Eligibility-Test` and map `gm_flatgrass`. Expect 11 `[PH211] PASS` lines and `[PH211] DONE`. The test temporarily bans the soda can in memory.
 
 ## Measurements on gm_construct
 

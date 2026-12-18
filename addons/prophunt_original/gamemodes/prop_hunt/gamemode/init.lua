@@ -102,14 +102,19 @@ end
 	
 -- Called when a player tries to use an object
 function GM:PlayerUse(pl, ent)
+	if !IsValid(ent) || ent:IsMarkedForDeletion() then return false end
 	if !pl:Alive() || pl:IsObserver() || pl:Team() == TEAM_SPECTATOR then return false end
 	if pl:Team() == TEAM_PROPS && !IsValid(pl.ph_prop) then return false end
 	
-	if pl:Team() == TEAM_PROPS && pl:IsOnGround() && !pl:Crouching() && table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) && ent:GetModel() then
-		if table.HasValue(BANNED_PROP_MODELS, ent:GetModel()) then
-			pl:ChatPrint("That prop has been banned by the server.")
-		elseif ent:GetPhysicsObject():IsValid() && pl.ph_prop:GetModel() != ent:GetModel() then
-			if not self:TryPropDisguise(pl, ent) then return false end
+	if pl:Team() == TEAM_PROPS && pl:IsOnGround() && !pl:Crouching()
+		&& table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) && pl.ph_prop:GetModel() != ent:GetModel() then
+		local copied, reason = self:TryPropDisguise(pl, ent)
+		if not copied then
+			if reason && CurTime() >= (pl.PHNextCopyHint or 0) then
+				pl:ChatPrint(reason)
+				pl.PHNextCopyHint = CurTime() + 1
+			end
+			return false
 		end
 	end
 	
@@ -147,6 +152,7 @@ function PlayerSpawn(pl)
 	pl.DeathTime = nil
 	pl.NextSpawnTime = nil
 	pl.last_door_time = nil
+	pl.PHNextCopyHint = nil
 	pl:SetNWFloat("RespawnTime", 0)
 
 	local oldhands = pl:GetHands()

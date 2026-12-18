@@ -11,6 +11,10 @@ function vec.__div(a,n) return Vector(a.x/n, a.y/n, a.z/n) end
 
 local function player()
     local pl = {yaw=0,usesNewRotation=true}
+    function pl:IsPlayer() return true end
+    function pl:Alive() return true end
+    function pl:IsObserver() return false end
+    function pl:Team() return 2 end
     function pl:IsBot() return false end
     function pl:GetSolidFlags() return self.flags or 16 end
     function pl:AddSolidFlags(flags) self.flags=self:GetSolidFlags() | flags end
@@ -55,11 +59,15 @@ end
 local function loadRealm(isClient)
     local env = setmetatable({
         GM={}, CLIENT=isClient, net=net, Vector=Vector, Angle=function(_,y) return {y=y} end,
+        TEAM_PROPS=2, BANNED_PROP_MODELS={"models/banned.mdl"},
+        USABLE_PROP_ENTITIES={"prop_physics","prop_physics_multiplayer"},
+        table={HasValue=function(t,v) for _,x in ipairs(t) do if x==v then return true end end return false end},
         FSOLID_CUSTOMBOXTEST=2, SOLID_VPHYSICS=6, bit={band=function(a,b) return a & b end},
         LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
         math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
         player={Iterator=function() return ipairs(roster) end},
-        util={AddNetworkString=noop,TraceHull=trace,TraceLine=function(t)
+        util={AddNetworkString=noop,IsValidModel=function(m) return m~="models/missing.mdl" end,
+            TraceHull=trace,TraceLine=function(t)
             assert(t.filter(server.ph_prop) and not t.filter(server))
             return {Entity=server.ph_prop,HitPos=server:GetPos()+Vector(0,0,22)}
         end}
@@ -76,13 +84,30 @@ function prop:SetPos(pos) self.pos=pos end
 function prop:SetAngles(ang) self.ang=ang end
 function prop:GetAngles() return self.ang end
 server.ph_prop=prop
+function prop:GetOwner() return server end
 local source={
+    IsMarkedForDeletion=function() return false end,
+    GetClass=function() return "prop_physics" end, GetNoDraw=function() return false end,
+    IsSolid=function() return true end, GetModelScale=function() return 1 end,
     OBBMins=function() return Vector(-5,-12,-9) end,
     OBBMaxs=function() return Vector(15,28,21) end,
-    GetModel=function() return "offset" end, GetSkin=function() return 0 end,
+    GetModel=function() return "models/offset.mdl" end, GetSkin=function() return 0 end,
     GetPhysicsObject=function() return {GetVolume=function() return 25000 end} end
 }
 
+for _, override in ipairs({
+    {GetModel=noop}, {GetModel=function() return "" end},
+    {GetModel=function() return "models/error.mdl" end},
+    {GetModel=function() return "models/missing.mdl" end},
+    {GetModel=function() return "MODELS\\BANNED.MDL" end},
+    {GetClass=function() return "prop_dynamic" end},
+    {GetPhysicsObject=noop},
+    {GetPhysicsObject=function() return {GetVolume=function() return 0/0 end} end},
+    {OBBMaxs=source.OBBMins}
+}) do
+    assert(not gm:TryPropDisguise(server,setmetatable(override,{__index=source})))
+    assert(not prop.model and sends==0 and traces==0 and prop.health==75)
+end
 blocked=true
 assert(not gm:TryPropDisguise(server,source))
 assert(not prop.model and prop.health==75 and sends==0 and not server.PHOwnerCollision)
@@ -158,11 +183,7 @@ do
     function hunter:IsObserver() return false end
     function hunter:GetActiveWeapon() return nil end
     function hunter:GetClass() return "player" end
-    function server:IsPlayer() return true end
-    function server:Team() return 2 end
-    function server:Alive() return true end
     function server:KillSilent() self.killed=true end
-    function prop:GetOwner() return server end
     local function hit(n)
         env.ENT.OnTakeDamage(prop, {
             GetAttacker=function() return hunter end, GetInflictor=function() return hunter end,
