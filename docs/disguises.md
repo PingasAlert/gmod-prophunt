@@ -97,7 +97,9 @@ The camera smooths vertical changes within the player's step height while ground
 
 Run `lua tests/camera_stairs.lua` for 96 simulated soda-can runs, covering both directions, both views, six pitches and four movement patterns. It checks for repeated extension between steps and recovery on the landing. Run `lua tests/camera.lua` for 30, 60 and 120 FPS, obstacle recovery, jumps and drops.
 
-An isolated dedicated server replayed the previous and revised camera code against the same bot positions on frozen blocks with a 20-unit tread and an 8-unit rise. At 65 units per second, the previous camera repeatedly extended and retracted on descent with a soda can, metal can and milk carton. The revised camera recorded no repeated extension in those runs. The test measured camera positions on the server. The original LAN staircase and the separate large-Prop landing rebound still need a client check.
+An isolated dedicated server replayed the previous and revised camera code against the same bot positions on frozen blocks with a 20-unit tread and an 8-unit rise. At 65 units per second, the previous camera repeatedly extended and retracted on descent with a soda can, metal can and milk carton. The revised camera recorded no repeated extension in those runs. The test measured camera positions on the server. The small-Prop cases still need a client check on the original LAN staircase.
+
+For tall disguises, a vertical camera sweep that starts inside a landing gets a second try one probe radius higher, still inside the disguise. The second sweep checks for ceilings. If it also starts blocked, the camera stays retracted. On a vending machine, clean landings were smooth with both versions. Simulating a two-unit floor overlap for one frame reproduced the rebound with the old code. The revised camera recorded no upward rebound at 65 or 245 units per second in either normal or orbit view.
 
 ## Free camera orbit
 
