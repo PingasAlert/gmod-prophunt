@@ -25,10 +25,11 @@ local function inspect(gm)
     local gun = h:GetWeapon("weapon_smg1")
     local direct, edge = p.ph_prop, q.ph_prop
     local names = {[p]="direct owner", [direct]="direct model", [q]="edge owner", [edge]="edge model"}
-    local fireAt, hits
+    local fireAt, hits, decoy
     local function stop()
         hook.Remove("StartCommand", "PH34G")
         hook.Remove("PostEntityTakeDamage", "PH34G")
+        if IsValid(decoy) then decoy:Remove() end
     end
     hook.Add("StartCommand", "PH34G", function(pl, cmd)
         if #player.GetHumans() > 0 then stop() return end
@@ -50,26 +51,49 @@ local function inspect(gm)
         local inflictor = dmg:GetInflictor()
         if not IsValid(inflictor) or inflictor:GetClass() ~= "grenade_ar2" or dmg:GetAttacker() ~= h then return end
         print(("[PH34G] %s damage=%g took=%s"):format(names[ent], dmg:GetDamage(), tostring(took)))
+        if ent == decoy and not took then return end
         hits[ent] = (hits[ent] or 0) + dmg:GetDamage()
     end)
 
-    local function shoot(lethal)
+    local function shoot(stage)
         hits, fireAt = {}, CurTime() + 1.25
-        local hp, kills, deaths = h:Health(), h:Frags(), q:Deaths()
-        local a, b = direct.health, edge.health
+        local hp, kills = h:Health(), h:Frags()
+        local deaths = stage == "mixed" and p:Deaths() or q:Deaths()
+        local a, b = direct.health, IsValid(edge) and edge.health
         timer.Simple(2.25, function()
             if #player.GetHumans() > 0 then stop() return end
             check(not fireAt and h:GetAmmoCount("SMG1_Grenade") == 0, "SMG fired a grenade")
+            if stage == "mixed" then
+                check((hits[decoy] or 0) > 0, "same grenade dealt blast damage to the ordinary barrel")
+                check((hits[direct] or 0) > 0 and not p:Alive() and not IsValid(p.ph_prop)
+                    and p:Deaths() == deaths + 1 and h:Frags() == kills + 1, "mixed blast kills the last Prop once")
+                check(h:Alive() and h:Health() == hp + 17 - 5, "one kill reward minus one decoy penalty")
+                stop()
+                print("[PH34G] DONE")
+                return
+            end
             check((hits[p] or 0) > 0 and (hits[direct] or 0) > 0 and p:Alive()
                 and math.abs(a - direct.health - hits[direct]) < 0.001 and p:Health() == math.ceil(direct.health),
                 "direct hit uses only model damage when both targets are struck")
             check((hits[edge] or 0) > 0 and (hits[edge] or 0) < (hits[direct] or 0),
                 "blast reaches the distant model with falloff")
-            if lethal then
+            if stage == "edge" then
                 check(not q:Alive() and not IsValid(q.ph_prop) and q:Deaths() == deaths + 1
                     and h:Frags() == kills + 1 and h:Health() == hp + 17, "one edge kill and one reward")
-                stop()
-                print("[PH34G] DONE")
+                if not p:Alive() or q:Alive() then stop() return end
+                -- Keep the barrel beside the impact, clear of the grenade's path along Y=0.
+                decoy = ents.Create("prop_physics")
+                decoy:SetModel("models/props_c17/oildrum001.mdl")
+                decoy:SetPos(floor.HitPos + Vector(-95,-120,32))
+                decoy:Spawn()
+                decoy:Activate()
+                decoy:GetPhysicsObject():EnableMotion(false)
+                names[decoy] = "ordinary barrel"
+                direct.health = 1
+                p:SetHealth(1)
+                h:SetAmmo(1, "SMG1_Grenade")
+                h:SetHealth(30)
+                shoot("mixed")
                 return
             end
             check(q:Alive() and hits[edge] and math.abs(b - edge.health - hits[edge]) < 0.001
@@ -81,7 +105,7 @@ local function inspect(gm)
             q:SetHealth(1)
             h:SetAmmo(1, "SMG1_Grenade")
             h:SetHealth(30)
-            shoot(true)
+            shoot("edge")
         end)
     end
     timer.Simple(0.4, function()
@@ -97,7 +121,7 @@ local function inspect(gm)
             gm:UpdatePropPose(pl, pl.ph_prop, 0)
             pl.lockRotation = true
         end
-        shoot(false)
+        shoot("control")
     end)
 end
 

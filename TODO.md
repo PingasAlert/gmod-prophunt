@@ -67,7 +67,7 @@ The two-player LAN check is tracked under 1.8.
   - [x] Keep current loadouts until the next round, including on respawn. Preserve existing settings during upgrades.
   - [x] Verify health limits, grenade counts, healing and team swaps across four rounds on a dedicated server.
   - [x] Check the menu at 1280×720 in Garry's Mod. Apply 125 HP and two grenades, then verify the Hunter spawns with both.
-- [ ] 3.7 Test Hunter and Prop interactions.
+- [x] 3.7 [Test Hunter and Prop interactions](README.md#hunter-and-prop-interactions).
 
 ## Phase 4 — Interface and menus
 

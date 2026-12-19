@@ -89,11 +89,11 @@ At round start the server [rebuilds the spawn list](addons/prophunt_original/gam
 
 Players get first choice of their team's markers, then shared starts such as `info_player_start` and `info_player_deathmatch`. A standing player must fit, and spots already assigned this round are reserved. When markers run out, the server checks nearby ground up to 96 units away before trying the other team's starts. It never asks the engine to kill an occupant to make room.
 
-The server checks up to 48 units below each candidate for walkable ground, support under the player's center and room to stand. Just before the blindfold comes off, it checks each Hunter again. If a Hunter is trapped or suspended, the server tries their original spot, then searches for another clear start. This recovery runs once per release.
+The server checks up to 48 units below each candidate for walkable ground, support under the player's center and room to stand. Just before the blindfold comes off, it checks each Hunter again, including whether another living player overlaps their standing space. If a Hunter is blocked or suspended, the server tries their original spot, then searches for another clear start. This recovery runs once per release and leaves the other player in place.
 
 If no position passes the initial checks, the server logs the map and player ID and leaves placement to the engine. If recovery fails, the Hunter is unlocked in place. Check the map's start entities if the console reports `[Prop Hunt] No clear spawn` or `[Prop Hunt] No clear Hunter start at release`.
 
-Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes. For an in-game test, place `tests/spawns_server.lua` in `garrysmod/lua/autorun/server/` on an empty disposable LAN server named `PH-Spawns-Test`. Start `prop_hunt` on `gm_flatgrass` and look for six `[PHSpawn] PASS` lines followed by `[PHSpawn] DONE`.
+Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes. For an in-game test, place `tests/spawns_server.lua` in `garrysmod/lua/autorun/server/` on an empty disposable LAN server named `PH-Spawns-Test`. Start `prop_hunt` on `gm_flatgrass` and look for seven `[PHSpawn] PASS` lines followed by `[PHSpawn] DONE`.
 
 ## Hunter loadout
 
@@ -160,6 +160,16 @@ The round controller uses named, one-shot timers for lobby checks, round starts,
 Hunters regain their view and movement when hiding ends, when they die or when the round ends early. Pending callbacks from a previous spawn cannot lock or release a Hunter in a later round.
 
 Run `lua tests/rounds.lua` from the repository root with Lua 5.4 to simulate map and player resets, round transitions, Hunter cleanup, clock changes and competing round results.
+
+## Hunter and Prop interactions
+
+Run [the four-bot interaction test](tests/hunter_interactions_server.lua) using the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Interactions-Test` and map `gm_flatgrass`. Expect 22 passes and `[PH37] DONE` across three rounds.
+
+1. One Hunter shoots two matching barrels. Only the ordinary barrel costs the Hunter health. Damage to the disguised Prop survives a reset, and the second Hunter earns the kill and healing by finishing the elimination. The eliminated Prop can follow the surviving teammate.
+2. The teams swap. Both Props leave for Spectator during hiding. The last departure ends the round once and clears both blindfolds.
+3. The remaining pair rebalances with the queued Hunter loadout. The previous round's timer cannot release the Hunter early.
+
+Run the [spawn](#round-spawns), [replacement](docs/disguises.md#replace-an-object) and [grenade](docs/disguises.md#hit-registration) tests separately for blocked positions and blasts that hit both a disguise and an ordinary prop.
 
 ## Multiplayer test
 

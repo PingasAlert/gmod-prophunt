@@ -32,7 +32,9 @@ Aim with the player's view, even in orbit mode. Use the selector button, **Walk 
 
 Use an upright, stationary, opaque physics prop that meets the selector's size and name limits. Named, owned, held, parented or constrained objects are excluded. The disguise copies the target's model, skin, material, color and yaw. The server preserves fractional health, enables rotation lock when available and charges one selector change. Failed attempts leave the player and target in place.
 
-Use the selector test setup with [tests/replacement.lua](../tests/replacement.lua) alone. Expect 14 passing checks, including direct replacement, a blocked path, a banned model, a named object, two different barrel angles and both input shortcuts.
+The full width and height of the new disguise must clear living players along the entire path, even when you can see the target. Touching edges are allowed. If a player blocks the path, you keep your health and selector use and can retry once the path clears.
+
+Use the selector test setup with [tests/replacement.lua](../tests/replacement.lua) alone. Expect 16 passing checks, including direct replacement, a low obstacle, a Hunter blocking the path, a banned model, a named object, two different barrel angles and both input shortcuts.
 
 ### Reset to Kleiner
 
@@ -83,7 +85,7 @@ Run each weapon test separately with the same disposable server setup on `gm_fla
 | Test | Hostname | Expected result |
 | --- | --- | --- |
 | [SMG, revolver, shotgun and crowbar](../tests/hunter_shots_server.lua) | `PH-Shots-Test` | Six passes and `[PH34S] DONE`, including an intentional miss, solid cover and a moving target. |
-| [SMG grenades](../tests/hunter_grenade_server.lua) | `PH-Grenade-Test` | Nine passes and `[PH34G] DONE`. Each explosion damages both a direct target and a distant target once. The lethal hit gives one kill and one configured health reward. |
+| [SMG grenades](../tests/hunter_grenade_server.lua) | `PH-Grenade-Test` | 13 passes and `[PH34G] DONE`. The first two blasts check direct damage, falloff and a distant kill. The third kills the last Prop and damages an ordinary barrel. With a 17 HP reward and a 5 HP penalty, the Hunter goes from 30 to 42 HP. |
 
 ## Doors and moving platforms
 
