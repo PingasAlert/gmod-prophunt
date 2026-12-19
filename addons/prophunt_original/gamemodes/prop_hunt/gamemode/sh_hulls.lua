@@ -53,18 +53,45 @@ local function span(n)
     return math.max(1, math.ceil(n * 2 - 0.000001) / 2)
 end
 
+-- Clip the path of the replacement's feet to the open box around a player.
+-- All three axes must overlap for the same interval. Grazing a face or
+-- touching a corner at a single instant leaves no such interval.
+local axes = {"x", "y", "z"}
+local function crossesBox(start, travel, low, high)
+    local enter, leave = 0, 1
+    for _, axis in ipairs(axes) do
+        local origin, step = start[axis], travel[axis]
+        if step == 0 then
+            if origin <= low[axis] or origin >= high[axis] then return false end
+        else
+            local a, b = (low[axis] - origin) / step, (high[axis] - origin) / step
+            if a > b then a, b = b, a end
+            enter, leave = math.max(enter, a), math.min(leave, b)
+            if enter >= leave then return false end
+        end
+    end
+    return true
+end
+
 -- Player collision groups can hide the owner from a movement trace. Check
 -- the actual movement boxes too. Touching faces are safe, overlap is not.
-local function overlapsPlayer(pl, pos, high)
+local function overlapsPlayer(pl, pos, high, sweep)
+    local travel = sweep and pos - sweep.start
     for _, other in player.Iterator() do
         if other ~= pl and other:Alive() and not other:IsObserver() then
-            local delta = other:GetPos() - pos
+            local at = other:GetPos()
             local low, top = other:GetHull()
             if other:Crouching() then low, top = other:GetHullDuck() end
-            if delta.z + low.z < high.z and delta.z + top.z > 0
-                and delta.x + low.x < high.x and delta.x + top.x > -high.x
-                and delta.y + low.y < high.y and delta.y + top.y > -high.y then
-                return true
+            if sweep then
+                -- Expand the player's box by the full, rotated disguise hull.
+                if crossesBox(sweep.start - at, travel, low - high, top - sweep.mins) then return true end
+            else
+                local delta = at - pos
+                if delta.z + low.z < high.z and delta.z + top.z > 0
+                    and delta.x + low.x < high.x and delta.x + top.x > -high.x
+                    and delta.y + low.y < high.y and delta.y + top.y > -high.y then
+                    return true
+                end
             end
         end
     end
@@ -93,10 +120,11 @@ local function replacementPosition(pl, prop, target, offset, high)
     local ground = util.TraceHull(sweep)
     if ground.StartSolid or not ground.Hit or ground.HitNormal.z < 0.7 then return end
     local dest = ground.HitPos + Vector(0,0,0.1)
-    if overlapsPlayer(pl, dest, high) or not util.IsInWorld(dest) then return end
+    if not util.IsInWorld(dest) then return end
     -- Eye traces can see over low barriers. Sweep the entire new hull too.
     sweep.start = pl:GetPos() + Vector(0,0,0.1)
     sweep.endpos = dest
+    if overlapsPlayer(pl, dest, high, sweep) then return end
     local path = util.TraceHull(sweep)
     if not path.Hit and not path.StartSolid and not path.AllSolid then return dest end
 end

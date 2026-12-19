@@ -71,7 +71,26 @@ local function inspect(gm, pl, hunter)
             local function replace(index, yaw)
                 pl:SetEyeAngles(aim())
                 local before = target:GetPos()
-                local ok, msg = gm:ReplaceLookedAtProp(pl)
+                local ok, msg
+                if index == 1 then
+                    -- The Hunter's near edge is 6 units off the sightline.
+                    -- Only the travelling barrel overlaps, neither endpoint does.
+                    local original = hunter:GetPos()
+                    local crossing = floorAt(43) + Vector(0,22,0.1)
+                    hunter:SetPos(crossing)
+                    hunter:SetLocalVelocity(vector_origin)
+                    local eye = pl:EyePos()
+                    local sight = util.TraceLine({start=eye, endpos=eye + pl:EyeAngles():Forward()*160,
+                        filter={pl,prop}, mask=MASK_SOLID})
+                    check(hunter:Alive() and not hunter:IsObserver() and hunter:GetPos():Distance(crossing)<1
+                        and sight.Entity==target, "Hunter in the barrel's path leaves the target visible")
+                    ok, msg = gm:ReplaceLookedAtProp(pl)
+                    check(not ok and untouched() and target:IsSolid(), "Hunter blocks travel without spending a use")
+                    hunter:SetPos(original)
+                end
+                -- Retry the same target once clear. If the blocked attempt
+                -- incorrectly succeeded, continue checking that result safely.
+                if not ok then ok, msg = gm:ReplaceLookedAtProp(pl) end
                 check(ok and (not IsValid(target) or target:IsMarkedForDeletion()), "target removed " .. tostring(msg))
                 check(ok and prop:GetModel():lower()==model and prop:GetPos():Distance(before)<1
                     and (pl:GetPos()-prop.PHShape.offset):Distance(prop:GetPos())<0.1, "occupied target position")

@@ -74,10 +74,10 @@ local function loadRealm(isClient)
         end}
     }, {__index=_G})
     assert(loadfile(path,"t",env))()
-    return env.GM
+    return env.GM, env.util
 end
 loadRealm(true)
-local gm=loadRealm(false)
+local gm,util=loadRealm(false)
 local prop={health=75,max_health=100,GetParent=noop,SetSkin=noop}
 function prop:SetSolid(value) self.solid=value end
 function prop:SetModel(model) self.model=model end
@@ -308,3 +308,51 @@ assert(model.drawn==model.network and model.flags==shadow, "remote disguise")
 model:Draw(1)
 assert(model.blend==0.8 and blend==0.8, "another player's disguise faded")
 print("PASS predicted owner, rotated offset, flashlight, default disguise, observer and remote rendering")
+
+-- A movement trace can see the floor but miss the Hunter entirely. Move
+-- a 20 x 40 disguise past a 32 x 32 Hunter, with offsets relative to us.
+do
+    local target = {GetMaterial=noop, GetColor=noop, GetRenderMode=noop}
+    function target:GetAngles() return {y=0} end
+    function target:GetPos() return self.pos end
+    function target:SetNotSolid(v) self.hidden=v end
+    function server:SetPos(v) self.moved=v end
+    server.SetLocalVelocity=noop
+    prop.SetMaterial,prop.SetColor,prop.SetRenderMode=noop,noop,noop
+    prop.health,prop.max_health,prop.healthFraction=75,100,nil
+    util.IsInWorld=function() return true end
+    function util.TraceHull(t)
+        assert(t.filter[3]==target)
+        if t.start.z>t.endpos.z then
+            return {Hit=true,HitNormal=Vector(0,0,1),HitPos=target.pos}
+        end
+        return {}
+    end
+    local function replace(travel, at, clear, label)
+        other.delta=at
+        target.pos=server:GetPos()+travel
+        server.moved,target.hidden=nil,nil
+        local ok=gm:ApplyDisguiseShape(server,source:GetModel(),0,Vector(-10,-20,0),Vector(10,20,30),25000,target)
+        assert(ok==clear,label)
+        if clear then
+            assert(target.hidden and server.moved==target.pos+Vector(0,0,0.1),label)
+        else
+            assert(not target.hidden and not server.moved,label)
+        end
+    end
+    other.observing,other.ducking=false,false
+    local straight, diagonal = Vector(100,0,0), Vector(100,100,0)
+    replace(straight,Vector(50,35,0),false,"Hunter clips the path only")
+    replace(straight,Vector(50,36,0),true,"parallel face contact")
+    replace(straight,Vector(126,0,0),true,"touching at destination")
+    replace(straight,Vector(125,0,0),false,"overlapping at destination")
+    replace(Vector(-100,0,0),Vector(-50,0,0),false,"reverse direction")
+    replace(diagonal,Vector(24,86,0),true,"diagonal corner contact")
+    replace(diagonal,Vector(24,85,0),false,"diagonal corner overlap")
+    replace(straight,Vector(50,0,-40),false,"standing Hunter below path")
+    other.ducking=true
+    replace(straight,Vector(50,0,-40),true,"crouching Hunter below path")
+    other.observing=true
+    replace(straight,Vector(50,0,0),true,"observer in path")
+    print("PASS replacement path, face and corner contact, standing, crouching and observer bounds")
+end
