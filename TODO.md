@@ -36,9 +36,10 @@
   - [ ] Check map-specific traps and death notices with a LAN client.
 - [x] 2.11 [Validate prop eligibility and enforce normalized model bans](docs/disguises.md#prop-eligibility).
 - [x] 2.12 [Integrate the custom Prop Selector](docs/disguises.md#prop-selector).
-  - [ ] Verify previews, search, snapping and input focus in a connected Garry's Mod client.
+  - [x] Check a rendered 1920×1080 selector, search, model details, selection, reset and replacement in local Garry's Mod.
+  - [ ] Check snapping, keyboard focus and menu responsiveness with LAN latency.
 - [x] 2.13 [Replace the object the player is looking at](docs/disguises.md#replace-an-object).
-- [ ] 2.14 Allow a return to the default player model.
+- [x] 2.14 [Return to Kleiner without restoring lost health](docs/disguises.md#reset-to-kleiner).
 
 ## HUD
 

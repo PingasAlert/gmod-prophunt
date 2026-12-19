@@ -84,6 +84,7 @@ end
 -- after the player's line of sight has been verified by the selector.
 local function replacementPosition(pl, prop, target, offset, high)
     local bottom = target:GetPos() + offset
+    if bottom:DistToSqr(pl:GetPos()) > 160*160 then return end
     local sweep = {
         start = bottom + Vector(0,0,2), endpos = bottom - Vector(0,0,3),
         mins = Vector(-high.x,-high.y,0), maxs = high, filter = {pl, prop, target},
@@ -225,6 +226,51 @@ function GM:TryPropDisguise(pl, ent)
     return self:ApplyDisguiseShape(pl, ent:GetModel(), ent:GetSkin(), ent:OBBMins(), ent:OBBMaxs(), volume)
 end
 
+local function resizeHealth(pl, prop, capacity)
+    -- Preserve fractional damage across changes, including a return to Kleiner.
+    prop.healthFraction = prop.healthFraction or prop.health / prop.max_health
+    prop.max_health = capacity
+    local scaled = prop.healthFraction * capacity
+    -- Avoid rounding 1.0000000000000002 to two HP without losing tiny fractions.
+    local whole = math.floor(scaled + 0.5)
+    prop.health = whole > 0 and math.abs(scaled - whole) < 1e-12 and whole or scaled
+    pl:SetHealth(math.ceil(prop.health))
+end
+
+local function appearance(prop, target)
+    if not target and not prop.PHReplaced then return end
+    prop:SetMaterial(target and target:GetMaterial() or "")
+    prop:SetColor(target and target:GetColor() or color_white)
+    prop:SetRenderMode(target and target:GetRenderMode() or RENDERMODE_NORMAL)
+    prop.PHReplaced = target ~= nil
+end
+
+function GM:ResetDefaultProp(pl)
+    local ready, reason = self:CanUseSelector(pl)
+    if not ready then return false, reason end
+    local prop = pl.ph_prop
+    if not prop.PHShape then return false, "You are already Kleiner." end
+    if not roomAt(pl, prop, pl:GetPos(), Vector(16,16,72)) then
+        return false, "You need room to stand as Kleiner."
+    end
+
+    local yaw = self:GetPropYaw(pl, prop)
+    pl:RestorePropCollision()
+    self:ResetPropHull(pl)
+    prop.PHShape = nil
+    prop:SetModel("models/player/kleiner.mdl")
+    prop:SetSkin(0)
+    appearance(prop)
+    prop:SetSolid(SOLID_BBOX)
+    resizeHealth(pl, prop, 100)
+    if pl.usesNewRotation then
+        self:UpdatePropPose(pl, prop, yaw)
+    else
+        self:SetupPropRotation(pl)
+    end
+    return self:FinishSelectorChange(pl)
+end
+
 -- Server-only commit path. Inputs come from an eligible world object or
 -- the server's measured catalog, never a client-supplied model or size.
 function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume, target)
@@ -238,28 +284,14 @@ function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume, target)
         return false, target and "You need a clear path and room to stand there." or "There isn't room for that prop here."
     end
 
-    -- Reuse the same fraction until damage changes it. Repeatedly dividing
-    -- the last scaled value can turn 1 HP into 1.0000000000000002.
-    prop.healthFraction = prop.healthFraction or prop.health / prop.max_health
-    prop.max_health = math.Clamp(volume / 250, 1, 200)
-    local scaled = prop.healthFraction * prop.max_health
-    -- Remove floating-point noise at whole HP before both damage and HUD
-    -- rounding. Never round a living disguise down to zero.
-    local whole = math.floor(scaled + 0.5)
-    prop.health = whole > 0 and math.abs(scaled - whole) < 1e-12 and whole or scaled
-    pl:SetHealth(math.ceil(prop.health))
+    resizeHealth(pl, prop, math.Clamp(volume / 250, 1, 200))
     prop.PHShape = shape
     -- Parenting can make model traces use the player's origin. The pose hook
     -- already follows the player, including when rotation locking is disabled.
     if IsValid(prop:GetParent()) then prop:SetParent(nil) end
     prop:SetModel(model)
     prop:SetSkin(skin)
-    if prop.PHReplaced or target then
-        prop:SetMaterial(target and target:GetMaterial() or "")
-        prop:SetColor(target and target:GetColor() or color_white)
-        prop:SetRenderMode(target and target:GetRenderMode() or RENDERMODE_NORMAL)
-        prop.PHReplaced = target ~= nil
-    end
+    appearance(prop, target)
     prop:SetSolid(SOLID_VPHYSICS)
     place(pl, prop, shape)
     protectOwner(pl, prop, shape.high.z)

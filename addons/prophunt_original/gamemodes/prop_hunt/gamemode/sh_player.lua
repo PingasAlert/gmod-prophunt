@@ -21,10 +21,9 @@ function meta:Blind(bool)
 end
 
 
--- Clear the reference even if map cleanup has already removed the entity.
-function meta:RemoveProp()
+-- Leaving a copied model also happens when returning to Kleiner mid-life.
+function meta:RestorePropCollision()
 	if CLIENT || !self:IsValid() then return end
-	local prop = self.ph_prop
 	-- A live refresh can leave a Phase 2.8 disguise active until respawn.
 	if self.PHPreviousCollisionGroup then
 		if self:GetCollisionGroup() == COLLISION_GROUP_IN_VEHICLE then
@@ -39,6 +38,13 @@ function meta:RemoveProp()
 		self:ManipulateBonePosition(0, collision.position)
 		self.PHOwnerCollision = nil
 	end
+end
+
+-- Clear the reference even if map cleanup has already removed the entity.
+function meta:RemoveProp()
+	if CLIENT || !self:IsValid() then return end
+	local prop = self.ph_prop
+	self:RestorePropCollision()
 	self.ph_prop = nil
 	self.lockRotation = false
 	local hadRotation = self.usesNewRotation

@@ -1,7 +1,5 @@
 -- Adapted from the project's custom Prop Selector. Model IDs and the number
 -- of changes left come from the server. A card never sends a model path.
-local replaceEnabled = true
-local resetEnabled = false
 local bind = CreateClientConVar("ph_propselector_p_bind", "1", true, false)
 local selector, details
 local nextRequest = 0
@@ -296,31 +294,25 @@ local function open(usesLeft, models)
         toggle:SetPos(w-toggle:GetWide()-12, 13)
     end
 
-    if replaceEnabled or resetEnabled then
-        local row = vgui.Create("Panel", selector)
-        row:Dock(TOP)
-        row:DockMargin(14, 0, 14, 8)
-        row:SetTall(36)
-        local function action(label, tooltip, message)
-            local button = vgui.Create("DButton", row)
-            button:SetText(label)
-            button:SetTooltip(tooltip)
-            button:SetEnabled(usesLeft > 0)
-            button.DoClick = function() send(message) end
-            return button
-        end
-        local replace, reset
-        if replaceEnabled then
-            replace = action("Replace Looked-At Prop", "Take the place of the prop in your sights.", "PH_SelectorReplace")
-        end
-        if resetEnabled then
-            reset = action("Reset to Default (Kleiner)", "Return to the default player model.", "PH_SelectorReset")
-        end
-        function row:PerformLayout(w, h)
-            local width = replace and reset and math.floor((w-8)/2) or w
-            if replace then replace:SetSize(width,h) end
-            if reset then reset:SetPos(w-width,0) reset:SetSize(width,h) end
-        end
+    local row = vgui.Create("Panel", selector)
+    row:Dock(TOP)
+    row:DockMargin(14, 0, 14, 8)
+    row:SetTall(36)
+    local function action(label, tooltip, message)
+        local button = vgui.Create("DButton", row)
+        button:SetText(label)
+        button:SetTooltip(tooltip)
+        button:SetEnabled(usesLeft > 0)
+        button.DoClick = function() send(message) end
+        return button
+    end
+    local replace = action("Replace Looked-At Prop", "Take the place of the prop in your sights. Costs one change.", "PH_SelectorReplace")
+    local reset = action("Reset to Default (Kleiner)", "Return to Kleiner at your current health percentage. Costs one change.", "PH_SelectorReset")
+    function row:PerformLayout(w, h)
+        local width = math.floor((w-8)/2)
+        replace:SetSize(width,h)
+        reset:SetPos(w-width,0)
+        reset:SetSize(width,h)
     end
     catalogue(selector, models, usesLeft)
 end

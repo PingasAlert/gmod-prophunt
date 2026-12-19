@@ -323,6 +323,12 @@ local function fitsSelector(size)
         and size.x * size.y * size.z >= 350
 end
 
+-- The replacement shortcut is another selector action. Apply the same
+-- name and size limits even when the target isn't in the displayed list.
+function GM:SelectedObjectFits(ent)
+    return permittedName(ent:GetModel():lower()) and fitsSelector(ent:OBBMaxs() - ent:OBBMins())
+end
+
 local function health(volume)
     return math.ceil(math.Clamp(volume / 250, 1, 200))
 end

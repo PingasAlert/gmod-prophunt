@@ -30,9 +30,17 @@ Run `lua tests/selector_client.lua` for mocked input and panel checks. Run [test
 
 Aim with the player's view, even in orbit mode. Use the selector button, **Walk + Use**, **Walk + Attack** or the legacy console command `phe_replaceprop`. The server traces up to 160 units. Normal E copies leave the object in place. Replacement removes the target from the current round after checking its eligibility, floor support, room to stand and a clear path for the new hull. Map cleanup restores map-placed objects. No map files are edited.
 
-Use an upright, stationary, opaque physics prop. Named, owned, held, parented or constrained objects are excluded. The disguise copies the target's model, skin, material, color and yaw. The server preserves fractional health, enables rotation lock when available and charges one selector change. Failed attempts leave the player and target in place.
+Use an upright, stationary, opaque physics prop that meets the selector's size and name limits. Named, owned, held, parented or constrained objects are excluded. The disguise copies the target's model, skin, material, color and yaw. The server preserves fractional health, enables rotation lock when available and charges one selector change. Failed attempts leave the player and target in place.
 
-Use the selector test setup with [tests/replacement.lua](../tests/replacement.lua) alone. Expect 13 passing checks, including direct replacement, a blocked path, a banned model, two different barrel angles and both input shortcuts. Run `lua tests/selector_client.lua replace` to check the button.
+Use the selector test setup with [tests/replacement.lua](../tests/replacement.lua) alone. Expect 14 passing checks, including direct replacement, a blocked path, a banned model, a named object, two different barrel angles and both input shortcuts.
+
+### Reset to Kleiner
+
+**Reset to Default (Kleiner)** restores the starting disguise, standing and ducking hulls, and normal owner collision settings. It exits orbit and keeps an active rotation lock. The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
+
+Run `lua tests/selector_client.lua replace reset` to exercise both buttons with mocked VGUI. Run [tests/reset_default.lua](../tests/reset_default.lua) alone in the disposable selector setup. It temporarily changes the rotation support setting. The test checks clearance, ownership, fractional health, hull restoration, repeated use, lock behavior, recopying, death and the next round.
+
+The selector, replacement and reset fixtures share a hostname. Install only one at a time. In a single-player session at 1920×1080, the menu displayed live previews and details, then sent a barrel choice, a Kleiner reset and a replacement. The counter went from five to two. The multiplayer fixtures used bots.
 
 ## Measurements on gm_construct
 

@@ -57,6 +57,8 @@ As a living Prop, press **P** or type **!propselector**. Search by name, materia
 
 Aim at a nearby stationary object and use **Replace Looked-At Prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
 
+Choose **Reset to Default (Kleiner)** to return to the original Prop player model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
+
 ## Deaths and spectating
 
 Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.

@@ -82,7 +82,8 @@ function GM:ChooseSelectorProp(pl, id)
 
     local ok, message
     if entry.source ~= nil then
-        if not IsValid(entry.source) or entry.source:GetModel():lower() ~= model then
+        if not IsValid(entry.source) or (entry.source:GetModel() or ""):lower() ~= model
+            or not self:SelectedObjectFits(entry.source) then
             return false, "That map prop is no longer available."
         end
         ok, message = self:TryPropDisguise(pl, entry.source)
@@ -145,6 +146,9 @@ function GM:ReplaceLookedAtProp(pl)
     local target = trace.Entity
     local volume, why = self:DisguiseSourceVolume(target)
     if not volume then return false, why or "Look directly at a nearby physics prop." end
+    if not self:SelectedObjectFits(target) then
+        return false, "That object is outside the selector's limits."
+    end
     if IsValid(target:GetOwner()) or IsValid(target:GetParent()) or target:GetName() ~= ""
         or #target:GetChildren() > 0 or target:IsPlayerHolding() or constraint.HasConstraints(target)
         or (target.CPPIGetOwner and IsValid(target:CPPIGetOwner())) then
@@ -168,6 +172,8 @@ function GM:ReplaceLookedAtProp(pl)
 end
 
 util.AddNetworkString("PH_SelectorReplace")
+util.AddNetworkString("PH_SelectorReset")
+net.Receive("PH_SelectorReset", function(_, pl) request(pl, GAMEMODE.ResetDefaultProp) end)
 local function replace(pl)
     if IsValid(pl) then request(pl, GAMEMODE.ReplaceLookedAtProp) end
 end
