@@ -71,19 +71,24 @@ The two-player LAN check is tracked under 1.8.
 
 ## Phase 4 — Interface and menus
 
-- [ ] Modernize the HUD.
+Use Garry's Mod's default Derma controls and skin for new interface work. Keep the original bottom info bar and native health and ammo displays.
+
+- [x] 4.1 [Modernize HUD notices](README.md#in-game-hud).
   - [x] Center the team name, round number and timer vertically in the bottom info bar. Keep both ends equally padded and the three groups evenly spaced.
   - [x] Extend the native health HUD with a [rotation lock indicator](docs/disguises.md#rotation-lock) for living Props.
-- [ ] Redesign the scoreboard.
-- [ ] Improve team selection.
-- [ ] Modernize the main menu.
-- [ ] Integrate the custom Taunt Menu.
-- [ ] Add automatic taunt settings.
-- [ ] Add taunt favorites and search.
-- [ ] Improve the spectator interface.
-- [ ] Improve round-start and victory screens.
-- [ ] Add configurable keybinds.
-- [ ] Support different resolutions and aspect ratios.
+  - [x] Use default Derma for the release countdown and orbit hint. Keep TAB and native ammo clear of the original bar.
+- [ ] 4.2 Redesign the scoreboard.
+  - [ ] Give player names more room at 640×480 and keep the column headings readable.
+  - [ ] Use “1 Player” for a team with one player.
+- [ ] 4.3 Improve team selection.
+- [ ] 4.4 Modernize the main menu.
+- [ ] 4.5 Integrate the custom Taunt Menu.
+- [ ] 4.6 Add automatic taunt settings.
+- [ ] 4.7 Add taunt favorites and search.
+- [ ] 4.8 Improve the spectator interface.
+- [ ] 4.9 Improve round-start and victory screens.
+- [ ] 4.10 Add configurable keybinds.
+- [ ] 4.11 Support different resolutions and aspect ratios.
 
 ## Phase 5 — Customization and administration
 

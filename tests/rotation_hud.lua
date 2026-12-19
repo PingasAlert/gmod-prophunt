@@ -66,6 +66,10 @@ assert(paint() and tint==off)
 w,h=1280,720
 assert(paint() and box[1]==180 and box[3]==54)
 w,h=640,480
+env.g_FrettaHUD={BottomWidth=242}
+env.IsValid=function(p) return p==pl or p==env.g_FrettaHUD end
+assert(paint() and box[1]==120 and box[2]==432,"stay beside health when the bar fits")
+env.g_FrettaHUD.BottomWidth=340
 assert(paint() and box[2]+box[4]<432,"avoid center bar")
 visible=false
 assert(not paint())

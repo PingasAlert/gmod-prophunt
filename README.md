@@ -153,6 +153,14 @@ Lights switch off on death, team change, respawn and round end. Spectators, play
 
 Run `lua tests/rounds.lua` for the round and permission checks and `lua tests/hulls.lua` for local and remote rendering. For the [flashlight test](tests/hunter_flashlight_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Flashlight-Test` and map `gm_flatgrass`. Expect 22 passes and `[PH35] DONE` over two rounds. To check the beam visually, face a wall as a vending machine and toggle the flashlight in normal and orbit views. Switch to Hunter and check that a lit Prop remains opaque.
 
+## In-game HUD
+
+The bottom bar keeps Fretta's original team colors, yellow labels, white numbers and translucent background. On narrow screens it moves up only when needed to clear health or SMG ammo. TAB leaves room for the bar. The rotation lock stays beside the native health display when space permits.
+
+The Hunter release countdown and the orbit shortcut use Garry's Mod's default Derma skin. Both hide while TAB is open. The orbit hint follows the player's secondary attack binding. These two panels use [DPanel](https://wiki.facepunch.com/gmod/DPanel), DLabel and DImage. They are created on initialization and replaced on Lua refresh, following [Facepunch's Derma guide](https://wiki.facepunch.com/gmod/Derma_Basic_Guide).
+
+Run `lua tests/round_hud.lua` and `lua tests/rotation_hud.lua` from the repository root. In Garry's Mod, test orbit while hiding, open and close TAB, then equip the SMG as a Hunter with a grenade in reserve. Check that both team names, the round and the timer stay readable at 640×480 and 1920×1080.
+
 ## Round timing
 
 The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.

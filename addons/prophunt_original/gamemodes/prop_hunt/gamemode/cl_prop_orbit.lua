@@ -45,18 +45,3 @@ hook.Add("HUDShouldDraw", "PH_OrbitCrosshair", function(name)
     local pl = LocalPlayer()
     if canOrbit(pl) and pl.PHOrbit then return false end
 end)
-
-local background = Color(0, 0, 0, 90)
-local foreground = Color(255, 220, 0, 220)
-hook.Add("HUDPaint", "PH_OrbitHint", function()
-    local pl = LocalPlayer()
-    if not canOrbit(pl) or not pl.PHOrbit or GAMEMODE.ScoreboardVisible then return end
-    local key = input.LookupBinding("+attack2") or "secondary attack"
-    local action = string.lower(key) == "mouse2" and "Right-click" or string.upper(key)
-    local hint = action .. " to exit orbit"
-    surface.SetFont("HudSelectionText")
-    local width, height = surface.GetTextSize(hint)
-    local x, y = math.floor(ScrW()/2), ScrH() - 106
-    draw.RoundedBox(6, x-math.ceil(width/2)-10, y-math.ceil(height/2)-6, width+20, height+12, background)
-    draw.SimpleText(hint, "HudSelectionText", x, y, foreground, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-end)

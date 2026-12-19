@@ -1,5 +1,6 @@
 -- Send the required lua files to the client
 AddCSLuaFile("cl_init.lua")
+AddCSLuaFile("cl_round_hud.lua")
 AddCSLuaFile("cl_prop_camera.lua")
 AddCSLuaFile("cl_prop_orbit.lua")
 AddCSLuaFile("cl_selector.lua")
