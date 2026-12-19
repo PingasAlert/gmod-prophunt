@@ -24,6 +24,9 @@ def live_order(change):
         return 0
     if name.endswith("/prop_hunt/settings.lua"):
         return 1
+    # Rebind the field list after both menu handlers have been replaced.
+    if name.endswith("/autorun/phdev_boot.lua"):
+        return 4
     return 3 if name.startswith("addons/ph_dev_menu/") else 2
 
 

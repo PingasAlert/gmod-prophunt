@@ -5,8 +5,9 @@ local function enabled()
     return lan and lan:GetBool() and D.original() and GAMEMODE.PHConfig ~= nil
 end
 
--- State messages contain two positional arrays. Old clients cannot decode the extra field.
-for _, name in ipairs({"Open2", "Apply", "Clock", "Result2", "Close"}) do
+-- State messages contain two positional arrays. Use new channels whenever
+-- their layout changes so old clients cannot misread the second array.
+for _, name in ipairs({"Open3", "Apply", "Clock", "Result3", "Close"}) do
     util.AddNetworkString("PHDev." .. name)
 end
 
@@ -47,12 +48,17 @@ function D.clock(number, add)
     return true, add and "Added 30 seconds." or "Removed 30 seconds."
 end
 
+local function ready(ply)
+    local s = state()
+    if #D.fields ~= D.stateFieldCount or not D.valid(s.values) or not D.valid(s.initial) then
+        ply:ChatPrint(tag .. "Settings are updating. Reopen the menu in a moment.")
+        return false
+    end
+    return true
+end
+
 local function sendState(ply, message, note)
     local s = state()
-    if #D.fields ~= 6 or s.values.reward == nil then
-        ply:ChatPrint(tag .. "Settings are updating. Reopen the menu in a moment.")
-        return
-    end
     net.Start("PHDev." .. message)
     net.WriteUInt(s.version, 32)
     D.write(s.values)
@@ -65,7 +71,7 @@ local function open(ply)
     if not IsValid(ply) then
         print(tag .. "Use phdev_grant to list connected players.")
     elseif D.allowed(ply) then
-        sendState(ply, "Open2")
+        if ready(ply) then sendState(ply, "Open3") end
     elseif enabled() then
         ply:ChatPrint(tag .. "Ask the host to run phdev_grant " .. ply:UserID() .. " in the server console.")
     else
@@ -117,11 +123,11 @@ local function accept(ply, action)
 end
 
 net.Receive("PHDev.Apply", function(bits, ply)
-    if #D.fields ~= 6 or bits ~= 32 + 16 * #D.fields or not accept(ply, "settings") then return end
+    if bits ~= 32 + 16 * #D.fields or not accept(ply, "settings") or not ready(ply) then return end
     local version = net.ReadUInt(32)
     local ok, note = D.apply(D.read(), version)
     if ok then print(tag .. "User " .. ply:UserID() .. " applied settings " .. state().version) end
-    sendState(ply, "Result2", note)
+    sendState(ply, "Result3", note)
 end)
 
 net.Receive("PHDev.Clock", function(bits, ply)

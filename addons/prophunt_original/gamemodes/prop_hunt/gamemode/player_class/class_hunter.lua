@@ -20,14 +20,18 @@ function CLASS:Loadout(pl)
     pl:Give("weapon_crowbar")
     pl:Give("weapon_shotgun")
     pl:Give("weapon_smg1")
-    -- A pickup at the spawn point can be left behind or collected by a teammate.
-    pl:GiveAmmo(1, "SMG1_Grenade", true)
+    -- Set the exact secondary reserve after giving the weapon, including zero.
+    pl:SetAmmo(HUNTER_SMG_GRENADES or 1, "SMG1_Grenade")
     pl:Give("weapon_357")
 end
 
 
 -- Called when player spawns with this class
 function CLASS:OnSpawn(pl)
+	local health = HUNTER_START_HEALTH or 100
+	pl:SetMaxHealth(health)
+	pl:SetHealth(health)
+
 	pl.PHHunterSpawnGeneration = ( pl.PHHunterSpawnGeneration or 0 ) + 1
 	local spawnGeneration = pl.PHHunterSpawnGeneration
 	local round = GetGlobalInt("RoundNumber", 0)

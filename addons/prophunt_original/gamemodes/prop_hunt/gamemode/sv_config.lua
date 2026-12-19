@@ -22,11 +22,16 @@ local function readProfile()
     return values
 end
 
--- Publish one complete snapshot. A late joiner must see this round's hiding
--- period even when the next round already has different settings queued.
+-- Late joiners get only this round's settings. Older clients reject extra
+-- keys, so keep their six-field snapshot valid during a live upgrade.
 local function publish(mode)
     rules.activate(mode, config.active)
-    SetGlobalString("PHConfig.Active", util.TableToJSON(config.active))
+    local legacy = table.Copy(config.active)
+    if legacy.hunterHealth and legacy.hunterGrenades then
+        SetGlobalString("PHConfig.Active3", util.TableToJSON(config.active))
+        legacy.hunterHealth, legacy.hunterGrenades = nil, nil
+    end
+    SetGlobalString("PHConfig.Active", util.TableToJSON(legacy))
 end
 
 function config.startRound(mode)
@@ -41,6 +46,7 @@ function config.apply(values, version)
     config.values = table.Copy(values)
     config.version = config.version + 1
     local active = config.active
+    -- Round times and Hunter loadouts stay fixed through mid-round respawns.
     active.penalty, active.taunt, active.pause = values.penalty, values.taunt, values.pause
     active.reward = values.reward
     publish(GAMEMODE)
@@ -50,7 +56,8 @@ end
 if not config.active then
     config.base = {
         penalty = HUNTER_FIRE_PENALTY, taunt = TAUNT_DELAY, duration = gm.RoundLength,
-        hide = HUNTER_BLINDLOCK_TIME, pause = gm.RoundPostLength, reward = HUNTER_KILL_BONUS
+        hide = HUNTER_BLINDLOCK_TIME, pause = gm.RoundPostLength, reward = HUNTER_KILL_BONUS,
+        hunterHealth = HUNTER_START_HEALTH, hunterGrenades = HUNTER_SMG_GRENADES
     }
     local valid, reason = rules.validate(config.base)
     if not valid then
@@ -64,14 +71,18 @@ if not config.active then
     config.startRound(gm)
     log(loaded and file.Exists(path, "DATA") and "Loaded " .. path or "Using map defaults.")
 else
-    -- Upgrade a running map without applying pending round times early.
-    if config.active.reward == nil then
-        local reward = HUNTER_KILL_BONUS or rules.defaults().reward
+    -- Upgrade each snapshot independently. A draft from before the upgrade
+    -- must not overwrite new fields or apply queued settings prematurely.
+    local upgraded = false
+    for key, default in pairs(rules.defaults()) do
         for _, values in ipairs({config.base, config.initial, config.values, config.active}) do
-            values.reward = reward
+            if values[key] == nil then
+                values[key] = default
+                upgraded = true
+            end
         end
-        config.version = config.version + 1
     end
+    if upgraded then config.version = config.version + 1 end
     publish(gm)
 end
 
@@ -91,7 +102,7 @@ concommand.Add("ph_config_reload", function(ply)
     if not values then log(err .. " No changes made.") return end
     config.initial = values
     config.apply(values, config.version)
-    log("Reloaded. Round and hiding times apply next round.")
+    log("Reloaded. Round time, hiding time and Hunter loadouts apply next round.")
 end)
 
 concommand.Add("ph_config_save", function(ply)

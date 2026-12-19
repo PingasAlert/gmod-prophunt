@@ -16,6 +16,9 @@ end
 
 local rules = include("prop_hunt/settings.lua")
 D.fields, D.valid = rules.fields, rules.validate
+-- Keep this count with the boot file so a layout upgrade reloads the
+-- shared field list and closes any draft made with the old message format.
+D.stateFieldCount = 8
 
 function D.write(values)
     for _, f in ipairs(D.fields) do net.WriteUInt(values[f.key], 16) end

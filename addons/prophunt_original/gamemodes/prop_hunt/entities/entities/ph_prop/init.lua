@@ -68,8 +68,9 @@ function ENT:ApplyPropDamage(dmg, attacker)
 	attacker:AddFrags(1)
 	-- A kill can restore missing health, never take away bonus health.
 	local hp = attacker:Health()
-	if HUNTER_KILL_BONUS > 0 and hp > 0 and hp < 100 and attacker:Alive() then
-		attacker:SetHealth(math.min(100, hp + HUNTER_KILL_BONUS))
+	local cap = HUNTER_START_HEALTH or 100
+	if HUNTER_KILL_BONUS > 0 and hp > 0 and hp < cap and attacker:Alive() then
+		attacker:SetHealth(math.min(cap, hp + HUNTER_KILL_BONUS))
 	end
 
 	net.Start("PlayerKilledByPlayer")

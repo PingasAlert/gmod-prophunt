@@ -17,7 +17,7 @@ py -3 tools/sync_lan.py "D:\GMod-PropHunt" --apply
 
 The script reads the working copies of tracked files in both add-ons, including uncommitted edits. It backs up files it replaces under the server's `backups` folder and verifies each copy. Server-only files stay in place. Sync runs on demand and leaves the server running.
 
-For a running LAN server, add `--live` to the `--apply` command. This spaces out Lua writes so Garry's Mod has time to reload the settings before the menu. Check the server console with `ph_config_show` and reopen `!phdev` to verify **Hunter kill bonus**. If a connected client still has the older menu, reconnect it. A new add-on may need a server restart.
+For a running LAN server, add `--live` to the `--apply` command. This spaces out Lua writes so Garry's Mod has time to reload the settings before the menu. Check the server console with `ph_config_show` and reopen `!phdev` to verify **Hunter health** and **SMG grenades**. If a connected client still has the older menu, reconnect it. A new add-on may need a server restart.
 
 The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream commit. Its root corresponds to `addons/prophunt_original` in this project. This command exports the 103 original files with their original line endings, even on Windows. The developer menu stays separate.
 
@@ -105,11 +105,21 @@ Hunters start each round with a crowbar and three firearms. The dedicated server
 | SMG | 45 | 255 |
 | .357 revolver | 6 | 12 |
 
-Each Hunter receives one SMG grenade directly at spawn. Fretta selects the player's preferred weapon once if they own it. Otherwise the game chooses the starting weapon. Switching to Props clears the weapons and ammunition.
+By default, each Hunter receives one SMG grenade directly at spawn. Fretta selects the player's preferred weapon once if they own it. Otherwise the game chooses the starting weapon. Switching to Props clears the weapons and ammunition.
 
 Hunters stay blind and locked from spawn until hiding ends. They cannot move, fire or inflict weapon damage during this time. A mid-round respawn uses the time remaining in that round.
 
 Run `lua tests/hunter_loadout.lua` to check the grants and weapon preference. For the [dedicated Hunter test](tests/hunter_server.lua), follow the [multiplayer setup](#multiplayer-test) below with that file alone, hostname `PH-Hunter-Review` and map `gm_flatgrass`. Expect 21 passes across two rounds and `[PH31] DONE`. The two bots swap roles and try primary fire, secondary fire and movement before and after release.
+
+## Hunter balance
+
+Open **`!phdev` → Hunter loadout** to set **Hunter health** (1–200 HP, default 100) and **SMG grenades** (0–3, default 1). Choose **Apply** to queue the loadout for the next round. Zero grenades leaves the SMG's primary fire available.
+
+Every Hunter starts with the same health and grenade count for the whole round, including respawns. Changing the loadout cannot refill a living Hunter's health or ammo. The health setting also caps healing from eliminations. Players switching to Props start as Kleiner with 100 HP and no grenades.
+
+To keep your settings across maps, run `ph_config_save` in the server console. See [server configuration](#server-configuration) for profile keys and reload behavior.
+
+For the [balance test](tests/hunter_balance_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Balance-Test` and map `gm_flatgrass`. Expect 35 passes and `[PH36] DONE` across four rounds. The bots test both limits, respawns, team swaps, healing and changes queued during play.
 
 ## Wrong-prop penalties
 
@@ -125,7 +135,7 @@ Run `lua tests/hunter_penalty.lua` to check the damage rules. For the [dedicated
 
 Hunters regain up to **100 HP per elimination** by default. In **`!phdev`**, set **Hunter kill bonus** to an integer from **0 to 100 HP** and press **Apply**. The next elimination uses that value, even mid-round. In-game help shows the active rule. Set the bonus to **0** to disable healing and keep kill credit.
 
-Healing stops at 100 HP. For example, a 17 HP bonus takes a Hunter from 20 to 37 HP or from 95 to 100 HP. A Hunter already at 125 HP keeps all 125. Nonlethal hits and map hazards give no reward.
+Healing stops at the round's **Hunter health** setting. With the default 100 HP limit, a 17 HP bonus takes a Hunter from 20 to 37 HP or from 95 to 100 HP. A Hunter already at 125 HP keeps all 125. Nonlethal hits and map hazards give no reward.
 
 Run `lua tests/hunter_reward.lua` for damage and scoring checks. For the [dedicated reward test](tests/hunter_reward_server.lua), follow the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Reward-Test` and map `gm_flatgrass`. Six bots play two rounds. Expect 19 passes and `[PH33] DONE`.
 
@@ -178,7 +188,9 @@ The server uses the original defaults unless a map script or a server profile ov
   "duration": 300,
   "hide": 30,
   "pause": 8,
-  "reward": 100
+  "reward": 100,
+  "hunterHealth": 100,
+  "hunterGrenades": 1
 }
 ```
 
@@ -190,6 +202,8 @@ The server uses the original defaults unless a map script or a server profile ov
 | `hide` | 3–120 | seconds |
 | `pause` | 3–30 | seconds |
 | `reward` | 0–100 | HP per Hunter elimination of a disguised Prop |
+| `hunterHealth` | 1–200 | Hunter starting and maximum HP |
+| `hunterGrenades` | 0–3 | SMG grenades per Hunter spawn |
 
 Leave at least five seconds for hunting. Invalid profiles fall back to the map defaults at startup. Invalid reloads leave current and queued values intact.
 
@@ -199,7 +213,7 @@ Use these commands in the **dedicated server console**. The LAN and public launc
 | --- | --- |
 | `ph_config_show` | Print active values and the values queued for the next round. |
 | `ph_config_save` | Persist all applied settings, including queued changes, for future maps and restarts. Keep the last different profile in `settings_previous.json`. |
-| `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing changes follow the same rules as Apply. Reopen any existing menu to see updated values. |
+| `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing and loadout changes follow the same rules as Apply. Reopen any existing menu to see updated values. |
 
 The profile stays outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
 
@@ -214,6 +228,7 @@ Install both add-ons from this checkout together and start the LAN server. Join 
 | −30 s or +30 s | Immediately changes the current round clock. At least five seconds must remain for hunting. |
 | Wrong prop penalty | On **Apply** |
 | Hunter kill bonus | On **Apply**. Set to 0 to disable healing. |
+| Hunter health and SMG grenades | Next round after **Apply**. The menu shows the queued values. |
 | Total round time and hiding time | Next round after **Apply**. The hiding period counts toward the total. |
 | Between rounds | Next break after **Apply** |
 | Movement bounds | Local preview of your own prop's movement hull. Toggle it off in the same menu. |

@@ -28,11 +28,14 @@ local penalty = HUNTER_FIRE_PENALTY > 0
 local reward = HUNTER_KILL_BONUS > 0
     and ("Eliminating a Prop restores up to " .. HUNTER_KILL_BONUS .. " HP.")
     or "Eliminating a Prop gives no health."
+local grenades = HUNTER_SMG_GRENADES or 1
+local loadout = ("You start with %d HP and %d SMG grenade%s."):format(
+    HUNTER_START_HEALTH or 100, grenades, grenades == 1 and "" or "s")
 self.Help = [[Prop Hunt is a twist on the classic backyard game Hide and Seek.
 
 As a Prop you have ]]..HUNTER_BLINDLOCK_TIME..[[ seconds to replicate an existing prop on the map and then find a good hiding spot. Press [E] to replicate the prop you are looking at. Your health is scaled based on the size of the prop you replicate.
 
-As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ seconds of the round while the Props hide. When your blindfold is taken off, find and eliminate the Props. ]]..penalty..[[ ]]..reward..[[
+As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ seconds of the round while the Props hide. ]]..loadout..[[ When your blindfold is taken off, find and eliminate the Props. ]]..penalty..[[ ]]..reward..[[
 
 Use your flashlight key (default [F]) to toggle the light. Props can use it while hiding. Hunters can use it once the blindfold comes off.
 

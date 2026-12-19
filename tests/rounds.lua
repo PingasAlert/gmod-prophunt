@@ -110,6 +110,8 @@ local function actor(id)
     function pl:Team() return id end
     function pl:IsBot() return true end
     function pl:Alive() return self.alive end
+    function pl:SetHealth(hp) self.hp=hp end
+    function pl:SetMaxHealth(hp) self.maxHP=hp end
     function pl:IsObserver() return self.observer == true end
     function pl:CanUseFlashlight() return self.allowLight ~= false end
     function pl:FlashlightIsOn() return self.light == true end
@@ -202,6 +204,7 @@ roster = {hunter,prop}
 -- A beam left over from another role must not reveal the next hiding spot.
 hunter.light, prop.light = true, true
 start(1)
+assert(hunter.hp==100 and hunter.maxHP==100, "Hunter health before settings refresh")
 assert(not hunter:FlashlightIsOn() and not prop:FlashlightIsOn(), "spawn resets both lights")
 assert(not gm:PlayerSwitchFlashlight(hunter,true) and gm:PlayerSwitchFlashlight(prop,true), "hiding")
 for _, pl in ipairs({unassigned, spectator, connecting}) do
@@ -228,24 +231,31 @@ assert(not gm:InRound() and scores[P]==1 and not timers.RoundEndTimer and not ti
 assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and not scores[H])
 assert(near(timer.TimeLeft("Fretta.NextRound"),3))
 
+env.HUNTER_START_HEALTH=1
 start(2)
+assert(hunter.hp==1 and hunter.maxHP==1, "minimum Hunter health")
 oldTimeout()
 assert(gm:InRound() and scores[P]==1, "old timeout ignored")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
 hunterClass:OnSpawn(hunter)
 assert(not hunter.locked and not hunter.PHHunterHiding, "a between-round spawn cannot inherit the last hiding period")
+env.HUNTER_START_HEALTH=200
 start(3)
+assert(hunter.hp==200 and hunter.maxHP==200, "maximum Hunter health")
 advance(4) -- Past round 2's original release, before round 3's release.
 assert(hunter.blind and hunter.locked, "old release cannot affect the next round")
 die(true)
 advance(0.25)
 assert(scores[P]==2)
 
+env.HUNTER_START_HEALTH=75
 start(4)
 advance(6.5)
 -- Spawn again with only 1.5 seconds left. The original delay skipped this case.
+hunter.hp=24
 hooks.PlayerSpawn.PH_PlayerSpawn(hunter)
 hunterClass:OnSpawn(hunter)
+assert(hunter.hp==75 and hunter.maxHP==75, "respawn uses this round's Hunter health")
 assert(hunter.blind and hunter.locked and hunter.PHHunterHiding, "short remaining hide")
 advance(1.5)
 assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release on original deadline")

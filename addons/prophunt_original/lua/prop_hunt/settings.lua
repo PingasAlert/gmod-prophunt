@@ -6,7 +6,9 @@ rules.fields = {
     { key = "duration", label = "Total round time", unit = "s", min = 30, max = 900, default = 300 },
     { key = "hide", label = "Hiding time", unit = "s", min = 3, max = 120, default = 30 },
     { key = "pause", label = "Between rounds", unit = "s", min = 3, max = 30, default = 8 },
-    { key = "reward", label = "Hunter kill bonus", unit = "HP", min = 0, max = 100, default = 100 }
+    { key = "reward", label = "Hunter kill bonus", unit = "HP", min = 0, max = 100, default = 100 },
+    { key = "hunterHealth", label = "Hunter health", unit = "HP", min = 1, max = 200, default = 100 },
+    { key = "hunterGrenades", label = "SMG grenades", unit = "", min = 0, max = 3, default = 1 }
 }
 
 local defaults = {}
@@ -34,6 +36,8 @@ end
 function rules.activate(gm, v)
     HUNTER_FIRE_PENALTY, TAUNT_DELAY = v.penalty, v.taunt
     HUNTER_KILL_BONUS = v.reward or defaults.reward
+    HUNTER_START_HEALTH = v.hunterHealth or defaults.hunterHealth
+    HUNTER_SMG_GRENADES = v.hunterGrenades or defaults.hunterGrenades
     ROUND_TIME, HUNTER_BLINDLOCK_TIME, ROUND_POST_TIME = v.duration, v.hide, v.pause
     gm.RoundLength, gm.RoundPostLength = v.duration, v.pause
     gm:RefreshPropHuntHelp()
@@ -43,12 +47,17 @@ end
 function rules.bindClient()
     local last
     local function sync()
-        local raw = GetGlobalString("PHConfig.Active", "")
+        local raw = GetGlobalString("PHConfig.Active3", "")
+        local legacy = raw == ""
+        if legacy then raw = GetGlobalString("PHConfig.Active", "") end
         if raw == "" or raw == last or not GAMEMODE then return end
         last = raw
         local active = util.JSONToTable(raw)
-        -- A client can refresh before the server publishes its first six-field snapshot.
-        if type(active) == "table" and active.reward == nil then active.reward = defaults.reward end
+        -- A refreshing client can still be connected to a five- or six-field server.
+        if legacy and type(active) == "table" then
+            if active.reward == nil then active.reward = defaults.reward end
+            active.hunterHealth, active.hunterGrenades = defaults.hunterHealth, defaults.hunterGrenades
+        end
         if rules.validate(active) then rules.activate(GAMEMODE, active) end
     end
     hook.Add("Think", "PHConfig.Active", sync)

@@ -21,9 +21,14 @@ end
 loadGLua("fretta/gamemode/init.lua")
 loadGLua("fretta/gamemode/player_extension.lua")
 loadGLua("prop_hunt/gamemode/player_class/class_hunter.lua")
+loadGLua("prop_hunt/gamemode/player_class/class_prop.lua")
+
+-- Fretta only resets these on a class change when both fields are present.
+assert(classes.Prop.StartHealth==100 and classes.Prop.MaxHealth==100, "Props must not inherit Hunter health")
 
 local weapons={"weapon_crowbar","weapon_shotgun","weapon_smg1","weapon_357"}
-local function check(preference,expected,unavailable)
+local function check(preference,expected,unavailable,grenades)
+    env.HUNTER_SMG_GRENADES=grenades
     local grants, owned, ammo, selections = {}, {}, {}, {}
     local pl=setmetatable({class="Prop"},{__index=meta})
     function pl:Team() return 1 end
@@ -32,9 +37,12 @@ local function check(preference,expected,unavailable)
     function pl:GetInfo(key) assert(key=="cl_defaultweapon") return preference end
     function pl:Give(name)
         grants[name]=(grants[name] or 0)+1
+        -- Even a nonempty secondary reserve must end up at the configured amount.
+        if name=="weapon_smg1" then ammo.SMG1_Grenade=2 end
         if name~=unavailable and name~="item_ar2_grenade" then owned[name]=true end
     end
     function pl:GiveAmmo(count,name) ammo[name]=(ammo[name] or 0)+count end
+    function pl:SetAmmo(count,name) ammo[name]=count end
     function pl:HasWeapon(name) return owned[name] or false end
     function pl:SelectWeapon(name)
         assert(owned[name],"cannot select missing weapon")
@@ -43,7 +51,7 @@ local function check(preference,expected,unavailable)
     gm:PlayerLoadout(pl)
     assert(pl.class=="Hunter","class must switch before granting weapons")
     for _,name in ipairs(weapons) do assert(grants[name]==1,name) end
-    assert(ammo.SMG1_Grenade==1 and not grants.item_ar2_grenade,"grant one grenade without a loose pickup")
+    assert(ammo.SMG1_Grenade==(grenades or 1) and not grants.item_ar2_grenade,"exact SMG grenade count")
     assert(ammo.Buckshot==64 and ammo.SMG1==255 and ammo["357"]==12,"reserve ammo requests")
     if expected then
         assert(#selections==1 and selections[1]==expected,
@@ -58,4 +66,5 @@ check("weapon_rpg")
 check("item_ar2_grenade")
 check("weapon_shotgun",nil,"weapon_shotgun")
 for _,name in ipairs(weapons) do check(name,name) end
-print("PASS Hunter equipment, ammo requests, preferred weapons and engine fallback")
+for n=0,3 do check("weapon_smg1","weapon_smg1",nil,n) end
+print("PASS Hunter equipment, SMG grenade settings, preferred weapons and Prop health defaults")

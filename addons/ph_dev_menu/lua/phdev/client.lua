@@ -48,23 +48,26 @@ hook.Add("PostDrawTranslucentRenderables", "PHDev.OwnHull", function(depth, sky)
     render.DrawWireframeBox(ply:GetPos(), angle_zero, mins, maxs, mint, false)
 end)
 
+local rowHeight = 45
 local function makeSlider(parent, y, f, model)
-    local row = create("DPanel", parent, 0, y, parent:GetWide(), 53)
+    local row = create("DPanel", parent, 0, y, parent:GetWide(), rowHeight)
+    local center = math.floor(rowHeight / 2)
     local w = row:GetWide()
+    local suffix = f.unit and f.unit ~= "" and " " .. f.unit or ""
     row.Paint = function(_, width)
         local changed = model.draft[f.key] ~= model.saved[f.key]
-        label(f.label, "Body", 2, 26, changed and mint or ink)
-        label(model.draft[f.key] .. " " .. f.unit, "Body", width - 66, 26, ink, TEXT_ALIGN_CENTER)
+        label(f.label, "Body", 2, center, changed and mint or ink)
+        label(model.draft[f.key] .. suffix, "Body", width - 66, center, ink, TEXT_ALIGN_CENTER)
         surface.SetDrawColor(line)
-        surface.DrawRect(0, 52, width, 1)
+        surface.DrawRect(0, rowHeight - 1, width, 1)
     end
     local function set(value)
         model.draft[f.key] = math.Clamp(math.Round(value), f.min, f.max)
         model.note = ""
     end
-    button(row, w - 132, 11, 30, 30, "-", function() set(model.draft[f.key] - 1) end)
-    button(row, w - 30, 11, 30, 30, "+", function() set(model.draft[f.key] + 1) end)
-    local bar = create("DPanel", row, 179, 6, w - 326, 40)
+    button(row, w - 132, center - 15, 30, 30, "-", function() set(model.draft[f.key] - 1) end)
+    button(row, w - 30, center - 15, 30, 30, "+", function() set(model.draft[f.key] + 1) end)
+    local bar = create("DPanel", row, 179, center - 20, w - 326, 40)
     bar:SetMouseInputEnabled(true)
     bar:SetCursor("hand")
     local function slide(self)
@@ -101,7 +104,21 @@ local function show(model)
     if IsValid(D.frame) then D.frame:Remove() end
     local frame = vgui.Create("DFrame")
     D.frame = frame
-    local fullHeight = 618
+    -- Display order is independent of the wire format. Keep the legacy taunt
+    -- cooldown in profiles and packets only.
+    local sections = {
+        { title = "LIVE", note = "Takes effect on Apply", keys = {"penalty", "reward"} },
+        { title = "HUNTER LOADOUT", note = "Starting next round", keys = {"hunterHealth", "hunterGrenades"} },
+        { title = "ROUND TIMING", note = "Starting with the next round or break", keys = {"duration", "hide", "pause"} }
+    }
+    local headerHeight, y = 34, 0
+    for _, section in ipairs(sections) do
+        section.y = y
+        y = y + headerHeight + #section.keys * rowHeight
+    end
+    local hullTop = y + 12
+    local bodyHeight = hullTop + 46 + 12
+    local fullHeight = bodyHeight + 205
     local w, h = math.min(704, ScrW() - 24), math.min(fullHeight, ScrH() - 24)
     frame:SetSize(w, h)
     frame:SetTitle("")
@@ -142,23 +159,22 @@ local function show(model)
     end
 
     local scroll = create("DScrollPanel", frame, 20, 130, w - 40, h - 205)
-    local body = create("DPanel", scroll:GetCanvas(), 0, 0, w - (h < fullHeight and 61 or 40), 408)
+    local body = create("DPanel", scroll:GetCanvas(), 0, 0, w - (h < fullHeight and 61 or 40), bodyHeight)
     body.Paint = function()
-        label("LIVE", "Key", 2, 17, mint)
-        label("Takes effect on Apply", "Small", 59, 17, muted)
-        label("ROUND TIMING", "Key", 2, 159, mint)
-        label("Starting with the next round or break", "Small", 135, 159, muted)
+        for _, section in ipairs(sections) do
+            label(section.title, "Key", 2, section.y + 17, mint)
+            label(section.note, "Small", 151, section.y + 17, muted)
+        end
     end
-    -- Keep the legacy taunt field in saved profiles and network messages only.
     local fields = {}
     for _, f in ipairs(D.fields) do fields[f.key] = f end
-    makeSlider(body, 31, fields.penalty, model)
-    makeSlider(body, 84, fields.reward, model)
-    makeSlider(body, 174, fields.duration, model)
-    makeSlider(body, 227, fields.hide, model)
-    makeSlider(body, 280, fields.pause, model)
+    for _, section in ipairs(sections) do
+        for i, key in ipairs(section.keys) do
+            makeSlider(body, section.y + headerHeight + (i - 1) * rowHeight, fields[key], model)
+        end
+    end
 
-    local hull = create("DButton", body, 0, 347, body:GetWide(), 46)
+    local hull = create("DButton", body, 0, hullTop, body:GetWide(), 46)
     hull:SetText("")
     hull.DoClick = function() D.showHull = not D.showHull end
     hull.Paint = function(self, width)
@@ -205,22 +221,25 @@ local function show(model)
     end
 end
 
-local function readState()
+local function readState(bits)
+    -- Version, two complete settings arrays and at least the note terminator.
+    if #D.fields ~= D.stateFieldCount or bits < 32 + 32 * #D.fields + 8 then return end
     local version = net.ReadUInt(32)
     local saved = D.read()
     local initial = D.read()
+    if not D.valid(saved) or not D.valid(initial) then return end
     return { version = version, saved = saved, draft = table.Copy(saved), initial = initial, note = net.ReadString() }
 end
 
-net.Receive("PHDev.Open2", function()
-    if #D.fields ~= 6 then return end
-    D.model = readState()
-    show(D.model)
+net.Receive("PHDev.Open3", function(bits)
+    local m = readState(bits)
+    if not m then return end
+    D.model = m
+    show(m)
 end)
-net.Receive("PHDev.Result2", function()
-    if #D.fields ~= 6 then return end
-    local m = readState()
-    if not IsValid(D.frame) then return end
+net.Receive("PHDev.Result3", function(bits)
+    local m = readState(bits)
+    if not m or not IsValid(D.frame) then return end
     D.model.pending = nil
     for k, v in pairs(m) do D.model[k] = v end
 end)
