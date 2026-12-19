@@ -1,0 +1,70 @@
+-- Lua 5.4. Use the actual disguise damage handlers and map hazard hook.
+local path="addons/prophunt_original/gamemodes/prop_hunt/"
+local function noop() end
+local gm, hazard, notices, traps = {}, nil, 0, 0
+function gm:InRound() return true end
+function gm:SendDeathNotice(_,cause) assert(cause=="trigger_hurt") traps=traps+1 end
+local env=setmetatable({
+    ENT={}, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=1, TEAM_PROPS=2,
+    AddCSLuaFile=noop, include=noop, MsgAll=noop, IsValid=function(v) return v~=nil end,
+    hook={Add=function(event,_,fn) if event=="EntityTakeDamage" then hazard=fn end end},
+    engine={TickCount=function() return 1 end},
+    net={Start=function(channel) assert(channel=="PlayerKilledByPlayer") end,
+        WriteEntity=noop, WriteString=noop, Broadcast=function() notices=notices+1 end},
+    math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
+},{__index=_G})
+assert(loadfile(path.."entities/entities/ph_prop/init.lua","t",env))()
+assert(loadfile(path.."gamemode/sv_hazards.lua","t",env))()
+
+local player={}
+function player:GetClass() return "player" end
+function player:IsPlayer() return true end
+function player:Team() return self.team end
+function player:Alive() return not self.dead end
+function player:IsObserver() return false end
+function player:HasGodMode() return false end
+function player:Name() return "Bot" end
+player.Nick=player.Name
+player.GetActiveWeapon=noop
+function player:Health() return self.hp end
+function player:SetHealth(hp) self.hp=hp end
+function player:AddDeaths(n) self.deaths=self.deaths+n end
+function player:AddFrags(n) self.frags=self.frags+n end
+function player:KillSilent() self.dead=true self.ph_prop=nil end
+
+local function damage(attacker,n)
+    return {GetAttacker=function() return attacker end, GetInflictor=function() return attacker end,
+        GetDamage=function() return n end}
+end
+local function check(hp,bonus,expected,trap)
+    local hunter=setmetatable({team=1,hp=hp,frags=0},{__index=player})
+    local victim=setmetatable({team=2,hp=10,deaths=0},{__index=player})
+    local prop=setmetatable({health=10,GetOwner=function() return victim end},{__index=env.ENT})
+    victim.ph_prop=prop
+    local before=notices
+    env.HUNTER_KILL_BONUS=1
+    prop:OnTakeDamage(damage(hunter,4))
+    assert(victim.hp==6 and hunter.hp==hp and hunter.frags==0 and victim.deaths==0 and notices==before)
+
+    env.HUNTER_KILL_BONUS=bonus -- Live change before the final hit.
+    if trap then
+        local source={GetClass=function() return "trigger_hurt" end}
+        assert(hazard(victim,damage(source,6)))
+    else
+        prop:OnTakeDamage(damage(hunter,6))
+    end
+    prop:OnTakeDamage(damage(hunter,6)) -- Late hit after the disguise was removed.
+    assert(victim.dead and victim.deaths==1,"record exactly one death")
+    local credit=trap and 0 or 1
+    assert(hunter.frags==credit and notices==before+credit,"one notice and frag for a Hunter kill only")
+    assert(hunter.hp==expected,("HP %d, bonus %d, expected %d, got %d"):format(hp,bonus,expected,hunter.hp))
+end
+check(40,0,40)
+check(40,15,55)
+check(95,15,100)
+check(1,100,100)
+check(125,100,125)
+check(125,0,125)
+check(40,100,40,true)
+assert(traps==1,"one map hazard notice")
+print("PASS live Hunter kill rewards, cap, overhealth, death credit and hazard exclusion")

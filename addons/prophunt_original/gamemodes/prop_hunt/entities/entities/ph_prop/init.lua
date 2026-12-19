@@ -56,7 +56,11 @@ function ENT:ApplyPropDamage(dmg, attacker)
 		return
 	end
 	attacker:AddFrags(1)
-	attacker:SetHealth(math.Clamp(attacker:Health() + HUNTER_KILL_BONUS, 1, 100))
+	-- A kill can restore missing health, never take away bonus health.
+	local hp = attacker:Health()
+	if HUNTER_KILL_BONUS > 0 and hp > 0 and hp < 100 and attacker:Alive() then
+		attacker:SetHealth(math.min(100, hp + HUNTER_KILL_BONUS))
+	end
 
 	net.Start("PlayerKilledByPlayer")
 		net.WriteEntity(pl)

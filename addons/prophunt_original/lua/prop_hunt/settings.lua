@@ -5,7 +5,8 @@ rules.fields = {
     { key = "taunt", label = "Taunt cooldown", unit = "s", min = 1, max = 30, default = 2 },
     { key = "duration", label = "Total round time", unit = "s", min = 30, max = 900, default = 300 },
     { key = "hide", label = "Hiding time", unit = "s", min = 3, max = 120, default = 30 },
-    { key = "pause", label = "Between rounds", unit = "s", min = 3, max = 30, default = 8 }
+    { key = "pause", label = "Between rounds", unit = "s", min = 3, max = 30, default = 8 },
+    { key = "reward", label = "Hunter kill bonus", unit = "HP", min = 0, max = 100, default = 100 }
 }
 
 local defaults = {}
@@ -32,6 +33,7 @@ end
 
 function rules.activate(gm, v)
     HUNTER_FIRE_PENALTY, TAUNT_DELAY = v.penalty, v.taunt
+    HUNTER_KILL_BONUS = v.reward or defaults.reward
     ROUND_TIME, HUNTER_BLINDLOCK_TIME, ROUND_POST_TIME = v.duration, v.hide, v.pause
     gm.RoundLength, gm.RoundPostLength = v.duration, v.pause
     gm:RefreshPropHuntHelp()
@@ -45,6 +47,8 @@ function rules.bindClient()
         if raw == "" or raw == last or not GAMEMODE then return end
         last = raw
         local active = util.JSONToTable(raw)
+        -- A client can refresh before the server publishes its first six-field snapshot.
+        if type(active) == "table" and active.reward == nil then active.reward = defaults.reward end
         if rules.validate(active) then rules.activate(GAMEMODE, active) end
     end
     hook.Add("Think", "PHConfig.Active", sync)

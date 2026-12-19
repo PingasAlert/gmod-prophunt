@@ -17,6 +17,8 @@ py -3 tools/sync_lan.py "D:\GMod-PropHunt" --apply
 
 The script reads the working copies of tracked files in both add-ons, including uncommitted edits. It backs up files it replaces under the server's `backups` folder and verifies each copy. Server-only files stay in place. Sync runs on demand and leaves the server running.
 
+For a running LAN server, add `--live` to the `--apply` command. This spaces out Lua writes so Garry's Mod has time to reload the settings before the menu. Check the server console with `ph_config_show` and reopen `!phdev` to verify **Hunter kill bonus**. If a connected client still has the older menu, reconnect it. A new add-on may need a server restart.
+
 The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream commit. Its root corresponds to `addons/prophunt_original` in this project. This command exports the 103 original files with their original line endings, even on Windows. The developer menu stays separate.
 
 ```powershell
@@ -73,7 +75,7 @@ Joining Hunters or Props during a round puts you in observer mode until the next
 
 While observing, use **Jump** to switch between chase, first person and free roam. **Primary fire** and **secondary fire** cycle through targets in either direction. Players on a team can follow living teammates. Spectators can follow either team. If a target dies or leaves, the camera picks another eligible player or returns to free roam.
 
-A Hunter who eliminates a disguised Prop gets one kill and the configured `HUNTER_KILL_BONUS`, capped at 100 HP. The Prop gets one death. The server removes the disguise and resets its collision bounds before spectating.
+A Hunter who eliminates a disguised Prop gets one kill and the [Hunter kill bonus](#elimination-rewards). The Prop gets one death. The server removes the disguise and resets its collision bounds before spectating.
 
 [Hammer hazards](docs/disguises.md#hammer-map-hazards) can damage both teams during rounds. A trap elimination counts as a death and can decide the round. No player earns a kill or bonus health for it.
 
@@ -117,6 +119,14 @@ A Hunter loses **5 HP by default** for damaging an ordinary physics prop. Change
 
 Run `lua tests/hunter_penalty.lua` to check the damage rules. For the [dedicated penalty test](tests/hunter_penalty_server.lua), use the [multiplayer setup](#multiplayer-test) below with that file alone, hostname `PH-Penalty-Test` and map `gm_flatgrass`. Expect 19 passes and `[PH32] DONE`. The test changes the live penalty on the disposable server without saving a profile.
 
+## Elimination rewards
+
+Hunters regain up to **100 HP per elimination** by default. In **`!phdev`**, set **Hunter kill bonus** to an integer from **0 to 100 HP** and press **Apply**. The next elimination uses that value, even mid-round. In-game help shows the active rule. Set the bonus to **0** to disable healing and keep kill credit.
+
+Healing stops at 100 HP. For example, a 17 HP bonus takes a Hunter from 20 to 37 HP or from 95 to 100 HP. A Hunter already at 125 HP keeps all 125. Nonlethal hits and map hazards give no reward.
+
+Run `lua tests/hunter_reward.lua` for damage and scoring checks. For the [dedicated reward test](tests/hunter_reward_server.lua), follow the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Reward-Test` and map `gm_flatgrass`. Six bots play two rounds. Expect 19 passes and `[PH33] DONE`.
+
 ## Round timing
 
 The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.
@@ -141,7 +151,7 @@ The built-in F3 random taunt is disabled for both teams. The original sounds rem
 
 ## Server configuration
 
-The gamemode owns the [five shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.
+The gamemode owns the [shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.
 
 The server uses the original defaults unless a map script or a server profile overrides them. To set persistent defaults, put a JSON object in `garrysmod/data/prop_hunt/settings.json` on the server. All keys are optional. Omitted keys use the map's defaults.
 
@@ -151,7 +161,8 @@ The server uses the original defaults unless a map script or a server profile ov
   "taunt": 2,
   "duration": 300,
   "hide": 30,
-  "pause": 8
+  "pause": 8,
+  "reward": 100
 }
 ```
 
@@ -162,6 +173,7 @@ The server uses the original defaults unless a map script or a server profile ov
 | `duration` | 30–900 | seconds, including hiding |
 | `hide` | 3–120 | seconds |
 | `pause` | 3–30 | seconds |
+| `reward` | 0–100 | HP per Hunter elimination of a disguised Prop |
 
 Leave at least five seconds for hunting. Invalid profiles fall back to the map defaults at startup. Invalid reloads leave current and queued values intact.
 
@@ -170,7 +182,7 @@ Use these commands in the **dedicated server console**. The LAN and public launc
 | Command | Effect |
 | --- | --- |
 | `ph_config_show` | Print active values and the values queued for the next round. |
-| `ph_config_save` | Persist all five applied settings, including queued changes, for future maps and restarts. Keep the last different profile in `settings_previous.json`. |
+| `ph_config_save` | Persist all applied settings, including queued changes, for future maps and restarts. Keep the last different profile in `settings_previous.json`. |
 | `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing changes follow the same rules as Apply. Reopen any existing menu to see updated values. |
 
 The profile stays outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
@@ -185,6 +197,7 @@ Install both add-ons from this checkout together and start the LAN server. Join 
 | --- | --- |
 | −30 s or +30 s | Immediately changes the current round clock. At least five seconds must remain for hunting. |
 | Wrong prop penalty | On **Apply** |
+| Hunter kill bonus | On **Apply**. Set to 0 to disable healing. |
 | Total round time and hiding time | Next round after **Apply**. The hiding period counts toward the total. |
 | Between rounds | Next break after **Apply** |
 | Movement bounds | Local preview of your own prop's movement hull. Toggle it off in the same menu. |

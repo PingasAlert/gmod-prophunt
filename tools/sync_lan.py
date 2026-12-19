@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 import shutil
 import subprocess
+import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,17 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).digest() if path.exists() else None
 
 
-def sync(server, apply):
+def live_order(change):
+    name = change[0]
+    # Load the map-state migration before the new settings, then update the menu last.
+    if name.endswith("/sv_config.lua"):
+        return 0
+    if name.endswith("/prop_hunt/settings.lua"):
+        return 1
+    return 3 if name.startswith("addons/ph_dev_menu/") else 2
+
+
+def sync(server, apply, live=False):
     game = server.resolve() / "garrysmod"
     if not (game / "addons").is_dir():
         raise SystemExit(f"Missing server folder: {game / 'addons'}")
@@ -49,8 +60,15 @@ def sync(server, apply):
             shutil.copy2(game / name, saved)
             if digest(saved) != before:
                 raise SystemExit(f"Backup mismatch: {name}")
+    if live:
+        changes.sort(key=live_order)
+    previous_lua = False
     for name, before, after in changes:
         src, dst = ROOT / name, game / name
+        # Garry's Mod can skip Lua refresh events in a burst of file writes.
+        if live and previous_lua and src.suffix == ".lua":
+            time.sleep(0.35)
+        previous_lua = src.suffix == ".lua"
         if digest(dst) != before or digest(src) != after:
             raise SystemExit(f"File changed during sync: {name}")
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -64,5 +82,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("server", type=Path, help="Server directory containing garrysmod")
     parser.add_argument("--apply", action="store_true", help="Back up and copy changes")
+    parser.add_argument("--live", action="store_true", help="Space out Lua updates on a running LAN server")
     args = parser.parse_args()
-    sync(args.server, args.apply)
+    sync(args.server, args.apply, args.live)

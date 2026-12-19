@@ -58,7 +58,7 @@ The two-player LAN check is tracked under 1.8.
   - [x] Block movement, firing and Hunter damage throughout hiding. Test release and team swaps.
 - [x] 3.2 [Apply wrong-prop penalties only to confirmed physics prop damage](README.md#wrong-prop-penalties).
   - [x] Check doors, zero damage, canceled hits, shotgun pellets, multiple targets, live settings and lethal penalties.
-- [ ] 3.3 Configure elimination rewards.
+- [x] 3.3 [Configure Hunter elimination rewards](README.md#elimination-rewards).
 - [ ] 3.4 Improve Hunter-to-Prop damage registration.
 - [ ] 3.5 Review flashlight functionality.
 - [ ] 3.6 Implement configurable gameplay balancing.

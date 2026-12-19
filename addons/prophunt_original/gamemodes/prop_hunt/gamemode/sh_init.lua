@@ -25,11 +25,14 @@ function GM:RefreshPropHuntHelp()
 local penalty = HUNTER_FIRE_PENALTY > 0
     and ("You lose " .. HUNTER_FIRE_PENALTY .. " HP for each ordinary prop you damage. A shotgun blast counts once per prop.")
     or "The wrong-prop penalty is disabled."
+local reward = HUNTER_KILL_BONUS > 0
+    and ("Eliminating a Prop restores up to " .. HUNTER_KILL_BONUS .. " HP.")
+    or "Eliminating a Prop gives no health."
 self.Help = [[Prop Hunt is a twist on the classic backyard game Hide and Seek.
 
 As a Prop you have ]]..HUNTER_BLINDLOCK_TIME..[[ seconds to replicate an existing prop on the map and then find a good hiding spot. Press [E] to replicate the prop you are looking at. Your health is scaled based on the size of the prop you replicate.
 
-As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ seconds of the round while the Props hide. When your blindfold is taken off, find and eliminate the Props. ]]..penalty..[[ Eliminating a Prop restores up to ]]..HUNTER_KILL_BONUS..[[ HP.
+As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ seconds of the round while the Props hide. When your blindfold is taken off, find and eliminate the Props. ]]..penalty..[[ ]]..reward..[[
 
 Props can press [R] to lock their rotation. Right-click to orbit your Prop without turning it. Right-click again to return to your aim.]]
 end

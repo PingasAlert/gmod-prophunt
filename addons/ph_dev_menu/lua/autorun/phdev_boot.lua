@@ -8,6 +8,12 @@ end
 PHDevMenu = PHDevMenu or {}
 local D = PHDevMenu
 
+-- Discard the open draft if the settings layout changes during a Lua refresh.
+if CLIENT and IsValid(D.frame) then
+    D.frame:Remove()
+    D.model = nil
+end
+
 local rules = include("prop_hunt/settings.lua")
 D.fields, D.valid = rules.fields, rules.validate
 

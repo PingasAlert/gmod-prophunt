@@ -18,13 +18,10 @@ GAME_TIME = 30
 local settings = include("prop_hunt/settings.lua").defaults()
 HUNTER_BLINDLOCK_TIME = settings.hide
 HUNTER_FIRE_PENALTY = settings.penalty
+HUNTER_KILL_BONUS = settings.reward
 TAUNT_DELAY = settings.taunt
 ROUND_TIME = settings.duration
 ROUND_POST_TIME = settings.pause
-
-
--- How much health to give back to the Hunter after killing a prop (Default: 100)
-HUNTER_KILL_BONUS = 100
 
 
 -- If you loose one of these will be played

@@ -3,7 +3,8 @@ local rules = include("prop_hunt/settings.lua")
 local path = "prop_hunt/settings.json"
 local function log(message) print("[PH Config] " .. message) end
 local gm = GM or GAMEMODE
-local config = gm.PHConfig or {}
+-- On a full Lua refresh GM is a new table. GAMEMODE still holds this map's settings.
+local config = gm.PHConfig or (GAMEMODE and GAMEMODE.PHConfig) or {}
 gm.PHConfig = config
 
 local function readProfile()
@@ -41,6 +42,7 @@ function config.apply(values, version)
     config.version = config.version + 1
     local active = config.active
     active.penalty, active.taunt, active.pause = values.penalty, values.taunt, values.pause
+    active.reward = values.reward
     publish(GAMEMODE)
     return true, "Saved for this map."
 end
@@ -48,7 +50,7 @@ end
 if not config.active then
     config.base = {
         penalty = HUNTER_FIRE_PENALTY, taunt = TAUNT_DELAY, duration = gm.RoundLength,
-        hide = HUNTER_BLINDLOCK_TIME, pause = gm.RoundPostLength
+        hide = HUNTER_BLINDLOCK_TIME, pause = gm.RoundPostLength, reward = HUNTER_KILL_BONUS
     }
     local valid, reason = rules.validate(config.base)
     if not valid then
@@ -62,6 +64,14 @@ if not config.active then
     config.startRound(gm)
     log(loaded and file.Exists(path, "DATA") and "Loaded " .. path or "Using map defaults.")
 else
+    -- Upgrade a running map without applying pending round times early.
+    if config.active.reward == nil then
+        local reward = HUNTER_KILL_BONUS or rules.defaults().reward
+        for _, values in ipairs({config.base, config.initial, config.values, config.active}) do
+            values.reward = reward
+        end
+        config.version = config.version + 1
+    end
     publish(gm)
 end
 

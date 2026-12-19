@@ -100,6 +100,7 @@ c.draw = { RoundedBox = noop, SimpleText = function(text, font)
     if font == "PHDev.Clock" then clockText = text end
     if font == "PHDev.Key" and text:match("^ROUND %d") then roundText = text end
     if painting.kind == "DButton" then buttons[text] = painting end
+    if text == "+" then painting.parent.addButton = painting end
 end }
 local widget = {
     SetMouseInputEnabled = noop, SetCursor = noop, MouseCapture = noop, SetTitle = noop,
@@ -130,12 +131,24 @@ s.include("autorun/phdev_boot.lua")
 c.include("autorun/phdev_boot.lua")
 local D, ui = s.PHDevMenu, c.PHDevMenu
 local config = s.GAMEMODE.PHConfig
+assert(s.HUNTER_KILL_BONUS == 100 and config.values.reward == 100)
+assert(#D.fields == 6 and D.fields[6].key == "reward", "append reward after the legacy settings")
 assert(D.allowed(owner) and not D.allowed(guest))
 lan = false
 assert(not D.allowed(owner))
 s.commands.phdev(owner)
 assert(#messages == 0)
 lan = true
+-- During a live upgrade either menu can still have the five-field layout.
+local serverReward = table.remove(D.fields)
+s.commands.phdev(owner)
+assert(#messages == 0, "do not send a five-field state on the new channel")
+table.insert(D.fields, serverReward)
+local clientReward = table.remove(ui.fields)
+s.commands.phdev(owner)
+c.deliver()
+assert(not ui.frame, "a stale client must not decode the expanded state")
+table.insert(ui.fields, clientReward)
 s.commands.phdev_grant(guest, "phdev_grant", {"5"})
 assert(not D.allowed(guest), "a client cannot grant privileges")
 s.commands.phdev_grant(nil, "phdev_grant", {"5"})
@@ -146,9 +159,10 @@ c.deliver()
 assert(not D.allowed(guest) and ui.frame.removed)
 nodes = {}
 s.commands.phdev(owner)
+assert(messages[1].name == "PHDev.Open2", "old clients must not read a six-field snapshot")
 c.deliver()
 paint()
-assert(ui.model.draft.hide == 30 and not buttons.Apply:IsEnabled())
+assert(ui.model.draft.hide == 30 and ui.model.draft.reward == 100 and not buttons.Apply:IsEnabled())
 -- Match Fretta's DHudCountdown with fractional time remaining and during pre-start.
 local oldFloat, oldBool = c.GetGlobalFloat, c.GetGlobalBool
 now = 10.25
@@ -164,57 +178,85 @@ c.GetGlobalFloat, c.GetGlobalBool = oldFloat, oldBool
 now = 38.1
 paint()
 assert(clockText == "04:21" and roundText:find("HUNTING") and buttons["-30 s"]:IsEnabled())
-buttons["+"]:DoClick()
-assert(ui.model.draft.pause == 9)
-buttons.Revert:DoClick()
-assert(ui.model.draft.pause == 8)
 local sliders = {}
 for _,p in ipairs(nodes) do if p.OnCursorMoved then sliders[#sliders+1] = p end end
-assert(#sliders == 4, "hide the inactive stock taunt cooldown")
+assert(#sliders == 5, "show the reward, hide the inactive stock taunt cooldown")
+-- Wire order and visual order differ. Exercise controls in top-to-bottom order.
+table.sort(sliders, function(a,b) return a.parent.y < b.parent.y end)
+for i = 2, #sliders do
+    local prev, row = sliders[i-1].parent, sliders[i].parent
+    assert(prev.y + prev.h <= row.y, "overlapping setting rows")
+end
+local function slide(i, fraction)
+    local bar = sliders[i]
+    bar.pointer = 8 + (bar:GetWide() - 16) * fraction
+    bar:OnMousePressed(1)
+    bar:OnMouseReleased()
+    paint()
+end
+sliders[5].parent.addButton:DoClick()
+assert(ui.model.draft.pause == 9)
+slide(2, 0.37)
+assert(ui.model.draft.reward == 37 and buttons.Apply:IsEnabled())
+buttons.Revert:DoClick()
+assert(ui.model.draft.pause == 8 and ui.model.draft.reward == 100)
 ui.model.saved.taunt = 9
 buttons.Defaults:DoClick()
 assert(ui.model.draft.taunt == 9, "defaults preserve the hidden cooldown")
 ui.model.saved.taunt = ui.model.initial.taunt
 buttons.Revert:DoClick()
-sliders[2].pointer = 0
-sliders[2]:OnMousePressed(1)
-sliders[2]:OnMouseReleased()
-paint()
+slide(1, 0.2)
+assert(ui.model.draft.penalty == 10)
+slide(2, 0)
+assert(ui.model.draft.reward == 0)
+slide(3, 0)
 assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
-sliders[3].pointer = 0
-sliders[3]:OnMousePressed(1)
-sliders[3]:OnMouseReleased()
-paint()
+slide(4, 0)
 assert(buttons.Apply:IsEnabled())
 buttons.Apply:DoClick()
-assert(messages[1].bits == 112)
+assert(messages[1].name == "PHDev.Apply" and messages[1].bits == 128)
+assert(table.concat(messages[1].items, ",") == "0,10,2,30,3,8,0", "Apply wire order")
 s.deliver(guest)
 assert(#messages == 0 and config.version == 0)
+-- An authorized client's legacy five-value and oversized packets are both ignored.
+for _, items in ipairs({{0,10,2,30,3,8}, {0,10,2,30,3,8,0,1}}) do
+    messages[1] = {name = "PHDev.Apply", bits = 32 + 16 * (#items - 1), items = items}
+    s.deliver(owner)
+    assert(#messages == 0 and config.version == 0 and config.active.reward == 100)
+    now = now + 1
+end
 now = now + 3
 paint()
 buttons.Apply:DoClick()
 s.deliver(owner)
+assert(messages[1].name == "PHDev.Result2")
 c.deliver()
 assert(ui.model.version == 1 and config.values.duration == 30)
+assert(ui.model.saved.reward == 0 and ui.model.initial.reward == 100)
+assert(s.HUNTER_KILL_BONUS == 0 and config.active.reward == 0 and s.HUNTER_FIRE_PENALTY == 10)
 assert(s.GAMEMODE.RoundLength == 300 and s.HUNTER_BLINDLOCK_TIME == 30)
-assert(records[replicated["PHConfig.Active"]].hide == 30)
+assert(records[replicated["PHConfig.Active"]].hide == 30 and records[replicated["PHConfig.Active"]].reward == 0)
 local late = realm(false)
 late.include("prop_hunt/settings.lua").bindClient()
 late.hooks["PHConfig.Active"]()
-assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300)
+assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300 and late.HUNTER_KILL_BONUS == 0)
 assert(not D.apply(config.initial, 0))
+assert(config.active.reward == 0 and config.version == 1, "stale edits cannot re-enable rewards")
 config.startRound(s.GAMEMODE)
 assert(s.GAMEMODE.RoundLength == 30 and records[replicated["PHConfig.Active"]].hide == 3)
 late.hooks["PHConfig.Active"]()
-assert(late.HUNTER_BLINDLOCK_TIME == 3 and late.GAMEMODE.RoundLength == 30)
+assert(late.HUNTER_BLINDLOCK_TIME == 3 and late.GAMEMODE.RoundLength == 30 and late.HUNTER_KILL_BONUS == 0)
 late.ROUND_TIME = 300
+late.HUNTER_KILL_BONUS = 100
 late.hooks["PHConfig.Restore"]()
-assert(late.ROUND_TIME == 30)
+assert(late.ROUND_TIME == 30 and late.HUNTER_KILL_BONUS == 0)
 s.HUNTER_BLINDLOCK_TIME = 30
 s.hooks["PHConfig.Restore"]()
 assert(s.HUNTER_BLINDLOCK_TIME == 3)
 buttons.Defaults:DoClick()
-assert(ui.model.draft.hide == 30 and ui.model.draft.duration == 300)
+assert(ui.model.draft.hide == 30 and ui.model.draft.duration == 300 and ui.model.draft.reward == 100)
+buttons.Revert:DoClick()
+assert(ui.model.draft.reward == 0)
 buttons["+30 s"]:DoClick()
 assert(messages[1].bits == 17)
 s.deliver(guest)
@@ -225,14 +267,17 @@ s.commands.ph_config_save(owner)
 assert(not next(s.files), "Only the server console may save")
 s.commands.ph_config_save(nil)
 local saved = s.files[profile]
+assert(records[saved].reward == 0)
 local fresh = realm(true, s.files)
 local settings = fresh.GAMEMODE.PHConfig
 assert(settings.version == 0 and fresh.ROUND_TIME == 30 and fresh.HUNTER_BLINDLOCK_TIME == 3)
+assert(settings.initial.reward == 0 and fresh.HUNTER_KILL_BONUS == 0)
 for _, bad in ipairs({"broken", "{bad}", encode({oops = 1}), encode({penalty = -1}),
-    encode({duration = 30, hide = 26}), encode({taunt = 1.5}), encode({hide = "10"})}) do
+    encode({duration = 30, hide = 26}), encode({taunt = 1.5}), encode({hide = "10"}),
+    encode({reward = -1}), encode({reward = 101}), encode({reward = 1.5}), encode({reward = "5"})}) do
     s.files[profile] = bad
     fresh.commands.ph_config_reload(nil)
-    assert(settings.version == 0 and fresh.ROUND_TIME == 30)
+    assert(settings.version == 0 and fresh.ROUND_TIME == 30 and fresh.HUNTER_KILL_BONUS == 0)
 end
 assert(realm(true, s.files).ROUND_TIME == 300)
 s.files[profile] = encode({penalty = 8, duration = 120})
@@ -240,6 +285,7 @@ fresh.commands.ph_config_reload(owner)
 assert(settings.version == 0)
 fresh.commands.ph_config_reload(nil)
 assert(fresh.HUNTER_FIRE_PENALTY == 8 and fresh.ROUND_TIME == 30 and settings.values.hide == 30)
+assert(fresh.HUNTER_KILL_BONUS == 100, "partial profiles inherit the map's default bonus")
 fresh.hooks["PHConfig.Restore"]()
 assert(fresh.HUNTER_BLINDLOCK_TIME == 3)
 settings.startRound(fresh.GAMEMODE)
@@ -247,4 +293,37 @@ assert(fresh.ROUND_TIME == 120 and fresh.HUNTER_BLINDLOCK_TIME == 30)
 s.files[profile] = saved
 fresh.commands.ph_config_save(nil)
 assert(s.files["prop_hunt/settings_previous.json"] == saved)
+
+-- A five-field profile and an old server snapshot must still load after a client refresh.
+local legacyJSON = encode({penalty = 7, taunt = 4, duration = 250, hide = 15, pause = 7})
+local legacy = realm(true, {[profile] = legacyJSON})
+local current = legacy.GAMEMODE.PHConfig
+assert(legacy.HUNTER_KILL_BONUS == 100 and legacy.HUNTER_FIRE_PENALTY == 7 and legacy.ROUND_TIME == 250)
+replicated["PHConfig.Active"] = legacyJSON
+late.hooks["PHConfig.Active"]()
+assert(late.HUNTER_KILL_BONUS == 100 and late.HUNTER_FIRE_PENALTY == 7 and late.ROUND_TIME == 250)
+
+-- Simulate a running map with queued times and the old in-memory storage format.
+local tables = {"base", "initial", "values", "active"}
+for _, key in ipairs(tables) do current[key].reward = nil end
+current.values.duration, current.values.hide, current.version = 180, 10, 7
+legacy.HUNTER_KILL_BONUS = nil
+-- A gamemode refresh creates a new GM while GAMEMODE still points at the old table.
+legacy.GM = {RefreshPropHuntHelp = noop}
+assert(loadfile(mode .. "sv_config.lua", "t", legacy))()
+assert(legacy.GM.PHConfig == current)
+legacy.GAMEMODE, legacy.GM = legacy.GM, nil
+assert(current.version == 8 and legacy.HUNTER_KILL_BONUS == 100)
+for _, key in ipairs(tables) do assert(current[key].reward == 100) end
+assert(current.values.duration == 180 and current.values.hide == 10)
+assert(legacy.ROUND_TIME == 250 and legacy.HUNTER_BLINDLOCK_TIME == 15)
+local changed = copy(current.values)
+changed.reward = 37
+assert(not current.apply(changed, 7), "reject pre-upgrade drafts")
+assert(current.apply(changed, 8))
+assert(legacy.HUNTER_KILL_BONUS == 37 and legacy.ROUND_TIME == 250)
+assert(loadfile(mode .. "sv_config.lua", "t", legacy))()
+assert(current.version == 9 and legacy.HUNTER_KILL_BONUS == 37, "upgrade only once")
+current.startRound(legacy.GAMEMODE)
+assert(legacy.ROUND_TIME == 180 and legacy.HUNTER_BLINDLOCK_TIME == 10 and legacy.HUNTER_KILL_BONUS == 37)
 print("PASS permissions, menu, configuration, persistence, reload and round transitions")

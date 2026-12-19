@@ -101,7 +101,7 @@ local function show(model)
     if IsValid(D.frame) then D.frame:Remove() end
     local frame = vgui.Create("DFrame")
     D.frame = frame
-    local fullHeight = 565
+    local fullHeight = 618
     local w, h = math.min(704, ScrW() - 24), math.min(fullHeight, ScrH() - 24)
     frame:SetSize(w, h)
     frame:SetTitle("")
@@ -142,20 +142,23 @@ local function show(model)
     end
 
     local scroll = create("DScrollPanel", frame, 20, 130, w - 40, h - 205)
-    local body = create("DPanel", scroll:GetCanvas(), 0, 0, w - (h < fullHeight and 61 or 40), 355)
+    local body = create("DPanel", scroll:GetCanvas(), 0, 0, w - (h < fullHeight and 61 or 40), 408)
     body.Paint = function()
         label("LIVE", "Key", 2, 17, mint)
         label("Takes effect on Apply", "Small", 59, 17, muted)
-        label("ROUND TIMING", "Key", 2, 106, mint)
-        label("Starting with the next round or break", "Small", 135, 106, muted)
+        label("ROUND TIMING", "Key", 2, 159, mint)
+        label("Starting with the next round or break", "Small", 135, 159, muted)
     end
     -- Keep the legacy taunt field in saved profiles and network messages only.
-    local ys = {penalty = 31, duration = 121, hide = 174, pause = 227}
-    for _, f in ipairs(D.fields) do
-        if ys[f.key] then makeSlider(body, ys[f.key], f, model) end
-    end
+    local fields = {}
+    for _, f in ipairs(D.fields) do fields[f.key] = f end
+    makeSlider(body, 31, fields.penalty, model)
+    makeSlider(body, 84, fields.reward, model)
+    makeSlider(body, 174, fields.duration, model)
+    makeSlider(body, 227, fields.hide, model)
+    makeSlider(body, 280, fields.pause, model)
 
-    local hull = create("DButton", body, 0, 294, body:GetWide(), 46)
+    local hull = create("DButton", body, 0, 347, body:GetWide(), 46)
     hull:SetText("")
     hull.DoClick = function() D.showHull = not D.showHull end
     hull.Paint = function(self, width)
@@ -209,11 +212,13 @@ local function readState()
     return { version = version, saved = saved, draft = table.Copy(saved), initial = initial, note = net.ReadString() }
 end
 
-net.Receive("PHDev.Open", function()
+net.Receive("PHDev.Open2", function()
+    if #D.fields ~= 6 then return end
     D.model = readState()
     show(D.model)
 end)
-net.Receive("PHDev.Result", function()
+net.Receive("PHDev.Result2", function()
+    if #D.fields ~= 6 then return end
     local m = readState()
     if not IsValid(D.frame) then return end
     D.model.pending = nil
