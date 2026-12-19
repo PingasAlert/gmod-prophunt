@@ -56,7 +56,8 @@ The two-player LAN check is tracked under 1.8.
 - [x] 3.1 [Review Hunter loadouts](README.md#hunter-loadout).
   - [x] Verify weapons, clips, reserve ammo and preferred weapon selection. Give each Hunter one SMG grenade directly.
   - [x] Block movement, firing and Hunter damage throughout hiding. Test release and team swaps.
-- [ ] 3.2 Improve incorrect-prop damage penalties. Cover door hits and damage events with zero damage.
+- [x] 3.2 [Apply wrong-prop penalties only to confirmed physics prop damage](README.md#wrong-prop-penalties).
+  - [x] Check doors, zero damage, canceled hits, shotgun pellets, multiple targets, live settings and lethal penalties.
 - [ ] 3.3 Configure elimination rewards.
 - [ ] 3.4 Improve Hunter-to-Prop damage registration.
 - [ ] 3.5 Review flashlight functionality.

@@ -43,20 +43,45 @@ USABLE_PROP_ENTITIES = {
 }
 
 
--- Called when an entity takes damage
-function EntityTakeDamage(ent, dmginfo)
-    local att = dmginfo:GetAttacker()
-    -- Also reject scripted weapon damage while the Hunter is locked.
-    if IsValid(att) and att:IsPlayer() and att.PHHunterHiding then return true end
-	if GAMEMODE:InRound() && ent && ent:GetClass() != "ph_prop" && !ent:IsPlayer() && att && att:IsPlayer() && att:Team() == TEAM_HUNTERS && att:Alive() then
-		att:SetHealth(att:Health() - HUNTER_FIRE_PENALTY)
-		if att:Health() <= 0 then
-			MsgAll(att:Name() .. " felt guilty for hurting so many innocent props and committed suicide\n")
-			att:Kill()
-		end
-	end
-end
-hook.Add("EntityTakeDamage", "PH_EntityTakeDamage", EntityTakeDamage)
+-- Block even scripted Hunter attacks before damage is applied.
+hook.Add("EntityTakeDamage", "PH_EntityTakeDamage", function(_, dmg)
+    local attacker = dmg:GetAttacker()
+    if IsValid(attacker) and attacker:IsPlayer() and attacker.PHHunterHiding then return true end
+end)
+
+-- Pellets can alternate between two props, causing multiple damage events
+-- per target. A new shot starts a new set even within the same server tick.
+hook.Add("EntityFireBullets", "PH_BeginShot", function(shooter, bullet)
+    if not shooter:IsPlayer() then return end
+    shooter.PHPenaltyShot = (bullet.Num or 1) > 1 and {tick = engine.TickCount()} or nil
+end)
+
+-- Wait for the engine's damage result. Cancelled hits and map controls are
+-- free. Disguise bans affect copying, not which physical props are decoys.
+hook.Add("PostEntityTakeDamage", "PH_WrongPropPenalty", function(ent, dmg, took)
+    local penalty = HUNTER_FIRE_PENALTY
+    if not took or penalty <= 0 or dmg:GetDamage() <= 0 or not GAMEMODE:InRound() then return end
+    if not IsValid(ent) or not table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass())
+        or ent:GetNoDraw() or not ent:IsSolid() then return end
+
+    local hunter = dmg:GetAttacker()
+    if not IsValid(hunter) or not hunter:IsPlayer() or hunter:Team() ~= TEAM_HUNTERS
+        or not hunter:Alive() or hunter:IsObserver() or hunter.PHHunterHiding then return end
+    local shot = hunter.PHPenaltyShot
+    if shot and shot.tick == engine.TickCount() and (dmg:IsBulletDamage() or dmg:IsDamageType(DMG_BUCKSHOT)) then
+        if shot[ent] then return end
+        shot[ent] = true
+    end
+
+    local remaining = hunter:Health() - penalty
+    if remaining > 0 then
+        hunter:SetHealth(remaining)
+    else
+        -- Let Fretta handle the death, personal score and round outcome once.
+        MsgAll(hunter:Name() .. " ran out of health after hitting the wrong prop.\n")
+        hunter:Kill()
+    end
+end)
 
 
 -- Called when player tries to pickup a weapon
@@ -169,6 +194,7 @@ end
 -- Fretta and the base gamemode store these timestamps on the player across lives.
 function PlayerSpawn(pl)
 	pl.DeathTime = nil
+	pl.PHPenaltyShot = nil
 	pl.NextSpawnTime = nil
 	pl.last_door_time = nil
 	pl.PHNextCopyHint = nil

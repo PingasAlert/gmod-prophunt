@@ -107,6 +107,16 @@ Hunters stay blind and locked from spawn until hiding ends. They cannot move, fi
 
 Run `lua tests/hunter_loadout.lua` to check the grants and weapon preference. For the [dedicated Hunter test](tests/hunter_server.lua), follow the [multiplayer setup](#multiplayer-test) below with that file alone, hostname `PH-Hunter-Review` and map `gm_flatgrass`. Expect 21 passes across two rounds and `[PH31] DONE`. The two bots swap roles and try primary fire, secondary fire and movement before and after release.
 
+## Wrong-prop penalties
+
+A Hunter loses **5 HP by default** for damaging an ordinary physics prop. Change **Wrong prop penalty** in the developer menu to apply a new value immediately. Set it to zero to disable the penalty. In-game help shows the active value.
+
+- A shotgun blast that hits one barrel costs 5 HP, regardless of how many pellets hit it. Hitting two different barrels costs 10 HP. A second shot counts separately.
+- Explosions can damage several props. Each damaged prop counts. A lethal penalty counts as one Hunter self-kill and follows the normal round rules.
+- Only positive damage accepted by the engine on visible, solid `prop_physics` or `prop_physics_multiplayer` objects counts. Disguise bans only affect what a Prop can copy. Doors, buttons, players, player disguises and canceled hits cost nothing.
+
+Run `lua tests/hunter_penalty.lua` to check the damage rules. For the [dedicated penalty test](tests/hunter_penalty_server.lua), use the [multiplayer setup](#multiplayer-test) below with that file alone, hostname `PH-Penalty-Test` and map `gm_flatgrass`. Expect 19 passes and `[PH32] DONE`. The test changes the live penalty on the disposable server without saving a profile.
+
 ## Round timing
 
 The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.
