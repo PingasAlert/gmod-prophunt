@@ -71,7 +71,36 @@ local function overlapsPlayer(pl, pos, high)
     return false
 end
 
-local function orient(pl, prop, shape, yaw)
+local function roomAt(pl, prop, pos, high)
+    local trace = util.TraceHull({
+        start = pos, endpos = pos, filter = {pl, prop},
+        mins = Vector(-high.x, -high.y, 0), maxs = high,
+        mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
+    })
+    return not trace.StartSolid and not trace.AllSolid and not overlapsPlayer(pl, pos, high)
+end
+
+-- Find the ground under a resting object. Only ignore the original target
+-- after the player's line of sight has been verified by the selector.
+local function replacementPosition(pl, prop, target, offset, high)
+    local bottom = target:GetPos() + offset
+    local sweep = {
+        start = bottom + Vector(0,0,2), endpos = bottom - Vector(0,0,3),
+        mins = Vector(-high.x,-high.y,0), maxs = high, filter = {pl, prop, target},
+        mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
+    }
+    local ground = util.TraceHull(sweep)
+    if ground.StartSolid or not ground.Hit or ground.HitNormal.z < 0.7 then return end
+    local dest = ground.HitPos + Vector(0,0,0.1)
+    if overlapsPlayer(pl, dest, high) or not util.IsInWorld(dest) then return end
+    -- Eye traces can see over low barriers. Sweep the entire new hull too.
+    sweep.start = pl:GetPos() + Vector(0,0,0.1)
+    sweep.endpos = dest
+    local path = util.TraceHull(sweep)
+    if not path.Hit and not path.StartSolid and not path.AllSolid then return dest end
+end
+
+local function orient(pl, prop, shape, yaw, target)
     local angle = math.rad(yaw)
     local c, s = math.cos(angle), math.sin(angle)
     local x, y = shape.size.x, shape.size.y
@@ -79,20 +108,21 @@ local function orient(pl, prop, shape, yaw)
                         span(math.abs(s) * x + math.abs(c) * y) / 2,
                         span(shape.size.z))
     local old = shape.high
-    if not old or high.x > old.x or high.y > old.y or high.z > old.z then
-        local pos = pl:GetPos()
-        local trace = util.TraceHull({
-            start = pos, endpos = pos, filter = {pl, prop},
-            mins = Vector(-high.x, -high.y, 0), maxs = high,
-            mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
-        })
-        if trace.StartSolid or trace.AllSolid or overlapsPlayer(pl, pos, high) then return false end
+    local center = shape.center
+    local offset = Vector(c * center.x - s * center.y, s * center.x + c * center.y, shape.bottom)
+    if target then
+        local dest = replacementPosition(pl, prop, target, offset, high)
+        if not dest then return false end
+        target:SetNotSolid(true)
+        pl:SetPos(dest)
+        pl:SetLocalVelocity(vector_origin)
+    elseif not old or high.x > old.x or high.y > old.y or high.z > old.z then
+        if not roomAt(pl, prop, pl:GetPos(), high) then return false end
     end
     if high ~= old then sync(pl, high) end
     shape.high = high
     shape.yaw = yaw
-    local center = shape.center
-    shape.offset = Vector(c * center.x - s * center.y, s * center.x + c * center.y, shape.bottom)
+    shape.offset = offset
     return true
 end
 
@@ -197,14 +227,16 @@ end
 
 -- Server-only commit path. Inputs come from an eligible world object or
 -- the server's measured catalog, never a client-supplied model or size.
-function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume)
+function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume, target)
     local prop = pl.ph_prop
     local shape = {size = maxs - mins, center = (mins + maxs) / 2, bottom = mins.z}
     if not positive(shape.size.x) or not positive(shape.size.y) or not positive(shape.size.z) then
         return false, "That object has invalid bounds."
     end
-    local yaw = self:GetPropYaw(pl, prop)
-    if not orient(pl, prop, shape, yaw) then return false, "There isn't room for that prop here." end
+    local yaw = target and target:GetAngles().y or self:GetPropYaw(pl, prop)
+    if not orient(pl, prop, shape, yaw, target) then
+        return false, target and "You need a clear path and room to stand there." or "There isn't room for that prop here."
+    end
 
     -- Reuse the same fraction until damage changes it. Repeatedly dividing
     -- the last scaled value can turn 1 HP into 1.0000000000000002.
@@ -222,6 +254,12 @@ function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume)
     if IsValid(prop:GetParent()) then prop:SetParent(nil) end
     prop:SetModel(model)
     prop:SetSkin(skin)
+    if prop.PHReplaced or target then
+        prop:SetMaterial(target and target:GetMaterial() or "")
+        prop:SetColor(target and target:GetColor() or color_white)
+        prop:SetRenderMode(target and target:GetRenderMode() or RENDERMODE_NORMAL)
+        prop.PHReplaced = target ~= nil
+    end
     prop:SetSolid(SOLID_VPHYSICS)
     place(pl, prop, shape)
     protectOwner(pl, prop, shape.high.z)

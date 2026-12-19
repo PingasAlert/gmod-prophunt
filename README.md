@@ -55,6 +55,8 @@ The [disguise measurements and test instructions](docs/disguises.md) cover the m
 
 As a living Prop, press **P** or type **!propselector**. Search by name, material or model path. Right-click a card for details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
 
+Aim at a nearby stationary object and use **Replace Looked-At Prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
+
 ## Deaths and spectating
 
 Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.

@@ -108,6 +108,11 @@ function GM:PlayerUse(pl, ent)
 	if !IsValid(ent) || ent:IsMarkedForDeletion() then return false end
 	if !pl:Alive() || pl:IsObserver() || pl:Team() == TEAM_SPECTATOR then return false end
 	if pl:Team() == TEAM_PROPS && !IsValid(pl.ph_prop) then return false end
+	-- Walk + Use is handled once by the replacement shortcut. Never also
+	-- perform a free E copy or pick up the object on a failed replacement.
+	if pl:Team() == TEAM_PROPS && pl:KeyDown(IN_WALK) && table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) then
+		return false
+	end
 	
 	if pl:Team() == TEAM_PROPS && pl:IsOnGround() && !pl:Crouching()
 		&& table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) && pl.ph_prop:GetModel() != ent:GetModel() then

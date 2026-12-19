@@ -37,7 +37,7 @@
 - [x] 2.11 [Validate prop eligibility and enforce normalized model bans](docs/disguises.md#prop-eligibility).
 - [x] 2.12 [Integrate the custom Prop Selector](docs/disguises.md#prop-selector).
   - [ ] Verify previews, search, snapping and input focus in a connected Garry's Mod client.
-- [ ] 2.13 Add replacement of the object the player is looking at.
+- [x] 2.13 [Replace the object the player is looking at](docs/disguises.md#replace-an-object).
 - [ ] 2.14 Allow a return to the default player model.
 
 ## HUD

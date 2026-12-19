@@ -26,6 +26,14 @@ Each menu opening sends a compressed list with numeric IDs. The server checks th
 
 Run `lua tests/selector_client.lua` for mocked input and panel checks. Run [tests/selector.lua](../tests/selector.lua) on an empty disposable server using the setup below with hostname `PH-Selector-Test` and map `gm_flatgrass`. The bots exercise the catalog, stale and invalid selections, bans, damage retention, the five-use limit and the next round. Verify the final layout in a connected client.
 
+### Replace an object
+
+Aim with the player's view, even in orbit mode. Use the selector button, **Walk + Use**, **Walk + Attack** or the legacy console command `phe_replaceprop`. The server traces up to 160 units. Normal E copies leave the object in place. Replacement removes the target from the current round after checking its eligibility, floor support, room to stand and a clear path for the new hull. Map cleanup restores map-placed objects. No map files are edited.
+
+Use an upright, stationary, opaque physics prop. Named, owned, held, parented or constrained objects are excluded. The disguise copies the target's model, skin, material, color and yaw. The server preserves fractional health, enables rotation lock when available and charges one selector change. Failed attempts leave the player and target in place.
+
+Use the selector test setup with [tests/replacement.lua](../tests/replacement.lua) alone. Expect 13 passing checks, including direct replacement, a blocked path, a banned model, two different barrel angles and both input shortcuts. Run `lua tests/selector_client.lua replace` to check the button.
+
 ## Measurements on gm_construct
 
 The diagnostic compares the source object's unrotated bounding box with the player's standing hull. Dimensions are X × Y × Z in Source units. These measurements describe movement and do not establish where hits register.

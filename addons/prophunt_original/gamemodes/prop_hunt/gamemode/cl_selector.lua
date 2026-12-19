@@ -1,6 +1,6 @@
 -- Adapted from the project's custom Prop Selector. Model IDs and the number
 -- of changes left come from the server. A card never sends a model path.
-local replaceEnabled = false
+local replaceEnabled = true
 local resetEnabled = false
 local bind = CreateClientConVar("ph_propselector_p_bind", "1", true, false)
 local selector, details

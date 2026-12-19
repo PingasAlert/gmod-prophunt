@@ -131,3 +131,50 @@ end
 net.Receive("PH_SelectorChoose", function(bits, pl)
     if bits == 16 then request(pl, GAMEMODE.ChooseSelectorProp, net.ReadUInt(16)) end
 end)
+
+-- Resolve aim on the server for both the button and the two shortcuts.
+-- A client cannot supply a destination, trace result, or entity index.
+function GM:ReplaceLookedAtProp(pl)
+    local ready, reason = self:CanUseSelector(pl)
+    if not ready then return false, reason end
+    local eye = pl:EyePos()
+    local trace = util.TraceLine({
+        start=eye, endpos=eye + pl:EyeAngles():Forward()*160,
+        filter={pl, pl.ph_prop}, mask=MASK_SOLID
+    })
+    local target = trace.Entity
+    local volume, why = self:DisguiseSourceVolume(target)
+    if not volume then return false, why or "Look directly at a nearby physics prop." end
+    if IsValid(target:GetOwner()) or IsValid(target:GetParent()) or target:GetName() ~= ""
+        or #target:GetChildren() > 0 or target:IsPlayerHolding() or constraint.HasConstraints(target)
+        or (target.CPPIGetOwner and IsValid(target:CPPIGetOwner())) then
+        return false, "That object is owned or attached to something."
+    end
+    if target:GetUp().z < 0.999 or target:GetVelocity():LengthSqr() > 4
+        or target:GetPhysicsObject():GetAngleVelocity():LengthSqr() > 4 then
+        return false, "Choose a stationary, upright prop."
+    end
+    if target:GetColor().a < 255 then return false, "Choose an opaque prop." end
+
+    local ok, message = self:ApplyDisguiseShape(pl, target:GetModel(), target:GetSkin(),
+        target:OBBMins(), target:OBBMaxs(), volume, target)
+    if not ok then return false, message end
+    target:Remove()
+    if pl.usesNewRotation and not pl.lockRotation then
+        pl.lockRotation = true
+        self:SyncRotationHUD(pl)
+    end
+    return self:FinishSelectorChange(pl)
+end
+
+util.AddNetworkString("PH_SelectorReplace")
+local function replace(pl)
+    if IsValid(pl) then request(pl, GAMEMODE.ReplaceLookedAtProp) end
+end
+net.Receive("PH_SelectorReplace", function(_, pl) replace(pl) end)
+concommand.Add("phe_replaceprop", replace)
+hook.Add("KeyPress", "PH_ReplaceShortcut", function(pl, key)
+    if (key == IN_USE or key == IN_ATTACK) and pl:KeyDown(IN_WALK) and pl:Team() == TEAM_PROPS then
+        replace(pl)
+    end
+end)
