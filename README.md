@@ -59,6 +59,12 @@ Aim at a nearby stationary object and use **Replace Looked-At Prop**, **Alt+E** 
 
 Choose **Reset to Default (Kleiner)** to return to the original Prop player model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
 
+## Getting unstuck
+
+If a solid object traps you, stay still for two seconds or type **!unstuck** in chat for a faster check. You can also use `ph_unstuck` in the console. Only you see the reply. Living Props and released Hunters can use it during a round.
+
+The server checks for a nearby safe landing. You keep your health, disguise, rotation lock and selector changes. A successful move starts a ten-second cooldown. If the server finds no safe exit, you stay in place. See [recovery limits and tests](docs/disguises.md#unstuck-recovery).
+
 ## Deaths and spectating
 
 Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.

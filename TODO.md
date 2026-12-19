@@ -40,6 +40,9 @@
   - [ ] Check snapping, keyboard focus and menu responsiveness with LAN latency.
 - [x] 2.13 [Replace the object the player is looking at](docs/disguises.md#replace-an-object).
 - [x] 2.14 [Return to Kleiner without restoring lost health](docs/disguises.md#reset-to-kleiner).
+- [x] 2.15 [Recover from stuck positions automatically or with !unstuck](docs/disguises.md#unstuck-recovery).
+  - [x] Test actual collisions, blocked exits, health and rotation, manual recovery and cooldowns on a dedicated server with bots.
+  - [ ] Confirm private chat feedback and camera position after recovery with a human LAN client.
 
 ## HUD
 

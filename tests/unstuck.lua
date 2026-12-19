@@ -1,0 +1,123 @@
+-- Lua 5.4. Run the server callbacks on a fixed clock. The dedicated test covers geometry.
+local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_unstuck.lua"
+local mt = {}
+local function vec(x,y,z)
+    if type(x)=="table" then return vec(x.x,x.y,x.z) end
+    return setmetatable({x=x,y=y,z=z},mt)
+end
+function mt.__eq(a,b) return a.x==b.x and a.y==b.y and a.z==b.z end
+function mt.__add(a,b) return vec(a.x+b.x,a.y+b.y,a.z+b.z) end
+function mt.__sub(a,b) return vec(a.x-b.x,a.y-b.y,a.z-b.z) end
+function mt.__mul(a,n) return vec(a.x*n,a.y*n,a.z*n) end
+mt.__index={DistToSqr=function(a,b) return (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 end}
+function string.Trim(s) return s:match("^%s*(.-)%s*$") end
+
+local hooks, commands, messages = {}, {}, {}
+local tick, now, start = nil, 100, 100
+local stuck, sealed, traces, moves = true, false, 0, 0
+local gm = {PHRoundGeneration=1}
+local pl = {team=2,pos=vec(0,0,0),ph_prop={}}
+function pl:Alive() return not self.dead end
+function pl:IsObserver() return self.observer end
+function pl:IsFrozen() return self.frozen end
+function pl:InVehicle() return self.vehicle end
+function pl:GetMoveType() return self.move or 2 end
+function pl:GetParent() return self.parent end
+function pl:Team() return self.team end
+function pl:GetPos() return self.pos end
+function pl:Crouching() return false end
+function pl:GetHull() return vec(-16,-16,0),vec(16,16,72) end
+function pl:SetPos(pos) moves=moves+1 self.pos=pos end
+function pl:SetLocalVelocity(v) assert(v==vec(0,0,0)) end
+function pl:ChatPrint(msg) messages[#messages+1]=msg end
+function pl.ph_prop:GetParent() end
+function pl.ph_prop:SetPos(pos) self.pos=pos end
+function gm:InRound() return not self.ended end
+function gm:HasLiveDisguise(p) return p.ph_prop~=nil end
+
+-- A stationary obstruction with either a clear floor next to it or no exit.
+local function trace(t)
+    traces=traces+1
+    if t.start==t.endpos then return {StartSolid=stuck and t.start==pl.pos} end
+    if sealed then return {AllSolid=true} end
+    if t.endpos.z<t.start.z then
+        return {Hit=true,HitNormal=vec(0,0,1),HitPos=vec(t.endpos.x,t.endpos.y,0)}
+    end
+    return {Fraction=1}
+end
+local env = setmetatable({
+    GM=gm, GAMEMODE=gm, TEAM_PROPS=2, TEAM_HUNTERS=1, HUNTER_BLINDLOCK_TIME=10, MOVETYPE_WALK=2,
+    CurTime=function() return now end, GetGlobalFloat=function() return start end,
+    Vector=vec, vector_origin=vec(0,0,0), IsValid=function(v) return v~=nil end,
+    math=setmetatable({Round=function(n) return math.floor(n*1e6+0.5)/1e6 end},{__index=math}),
+    util={TraceHull=trace,TraceLine=trace,IsInWorld=function() return true end},
+    player={Iterator=function() return ipairs({pl}) end},
+    hook={Add=function(event,_,fn) hooks[event]=fn end},
+    concommand={Add=function(name,fn) commands[name]=fn end},
+    timer={
+        Exists=function(name) return name=="RoundEndTimer" and not gm.waiting end,
+        Create=function(_,delay,reps,fn) assert(delay==0.25 and reps==0) tick=fn end
+    }
+},{__index=_G})
+assert(loadfile(path,"t",env))()
+local function advance(seconds)
+    for _=1,seconds*4 do now=now+0.25 tick() end
+end
+
+for field,value in pairs({dead=true,observer=true,frozen=true,vehicle=true,parent={},move=8,team=3}) do
+    local old=pl[field]
+    pl[field]=value
+    tick()
+    pl[field]=old
+end
+local prop=pl.ph_prop
+pl.ph_prop=nil tick()
+pl.team=1 tick()
+gm.waiting=true start=now-10 tick()
+gm.waiting=false gm.ended=true tick()
+assert(traces==0,"ineligible players must not trigger recovery probes")
+gm.ended=false tick()
+assert(traces==1,"Hunter is eligible at release")
+pl.team=2 pl.ph_prop=prop hooks.OnPlayerChangedTeam(pl)
+assert(not pl.PHStuck,"team change clears pending recovery")
+
+stuck=false advance(3)
+assert(moves==0 and #messages==0,"hiding in clear space")
+stuck=true tick() advance(0.25)
+stuck=false advance(2)
+assert(moves==0,"temporary overlap must clear")
+assert(hooks.PlayerSay(pl,"!unstuck now")==nil and #messages==0)
+stuck=true
+assert(hooks.PlayerSay(pl,"  !UnStuCK ")=="")
+commands.ph_unstuck(pl)
+advance(0.25)
+assert(#messages==1 and moves==0,"chat and console share a throttle")
+advance(0.25)
+assert(moves==1 and #messages==2 and prop.pos==pl.pos,"manual recovery at 0.5s")
+local before=traces
+advance(0.5) commands.ph_unstuck(pl) advance(9.25)
+assert(#messages==3 and moves==1 and traces==before,"ten-second recovery cooldown")
+advance(0.25) advance(1.75)
+assert(moves==1,"auto waits for two full seconds of obstruction")
+advance(0.25)
+assert(moves==2,"automatic recovery after cooldown")
+
+hooks.PostPlayerDeath(pl)
+sealed=true commands.ph_unstuck(pl)
+before=#messages
+advance(0.5)
+assert(moves==2 and #messages==before+1,"report failed manual recovery")
+advance(2.25)
+assert(moves==2 and #messages==before+1,"no automatic failure spam")
+sealed=false commands.ph_unstuck(pl)
+hooks.PlayerSpawn(pl)
+commands.ph_unstuck(pl)
+assert(#messages==before+3,"spawn clears command throttle")
+advance(0.25)
+gm.PHRoundGeneration=2 advance(0.25)
+prop.PHShape={offset=vec(1,0,0)} advance(2)
+pl.pos=pl.pos+vec(4,0,0) advance(2)
+assert(moves==2,"round, disguise and movement invalidate old requests")
+advance(0.25)
+assert(moves==3 and prop.pos==pl.pos-prop.PHShape.offset,"recovery after settling")
+print("PASS unstuck eligibility, chat, timer, cooldown, failed exits and lifecycle resets")

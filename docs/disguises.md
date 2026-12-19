@@ -42,6 +42,16 @@ Run `lua tests/selector_client.lua replace reset` to exercise both buttons with 
 
 The selector, replacement and reset fixtures share a hostname. Install only one at a time. In a single-player session at 1920×1080, the menu displayed live previews and details, then sent a barrel choice, a Kleiner reset and a replacement. The counter went from five to two. The multiplayer fixtures used bots.
 
+### Unstuck recovery
+
+The server checks the current standing or crouching movement box four times per second. Recovery requires a sustained collision with a solid while the player stays within two units of the first blocked position. Standing still in a hiding place, touching a wall and sharing space with a passable player are safe. A player wedged in an open gap without penetrating anything cannot use this to teleport out.
+
+During an active round, living Props and released Hunters recover automatically after two seconds of obstruction. Type **!unstuck** or use `ph_unstuck` to shorten that check to half a second. The reply is private. Both commands share a one-second request limit. A successful move starts a ten-second cooldown shared with automatic recovery. Changing disguise keeps this cooldown.
+
+The server first checks for a shallow floor clip. Otherwise it samples eight directions, nearest distances first, up to 48 units away. It checks the leading sides of the movement box along the route, other players, the full landing space and walkable ground under the center. Deeply embedded players and blocked exits can leave no safe option. Recovery never falls back to a spawn point or restores lost health.
+
+Run `lua tests/unstuck.lua` for the timing, eligibility, command and lifecycle tests. For a physics test, use the disposable dedicated server setup below with hostname `PH-Unstuck-Test` and map `gm_flatgrass`. Install [tests/unstuck_server.lua](../tests/unstuck_server.lua) alone in the test server's `garrysmod/lua/autorun/server`. Expect 18 passes and `[PH215] DONE`. The fixture tests a can, vending machine, barrel and Hunter. It uses real timers for automatic and chat recovery and advances the obstruction time for individual geometry checks.
+
 ## Measurements on gm_construct
 
 The diagnostic compares the source object's unrotated bounding box with the player's standing hull. Dimensions are X × Y × Z in Source units. These measurements describe movement and do not establish where hits register.
