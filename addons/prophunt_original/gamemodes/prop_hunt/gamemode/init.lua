@@ -168,13 +168,21 @@ end
 function GM:ShowSpare1()
 end
 
---[[
--- Called when the gamemode is initialized -- This does not even working since the command is blocked.
-function Initialize()
-	game.ConsoleCommand("mp_flashlight 1\n")
+-- Keep the stock flashlight and class permissions. Cleanup must still be
+-- able to switch the light off after a death or a change of permissions.
+function GM:PlayerSwitchFlashlight(pl, on)
+	if not on then return true end
+	local side = pl:Team()
+	return (side == TEAM_HUNTERS or side == TEAM_PROPS)
+		and self:InRound() and pl:Alive() and not pl:IsObserver()
+		and not pl.PHHunterHiding and pl:CanUseFlashlight()
 end
-hook.Add("Initialize", "PH_Initialize", Initialize)
-]]--
+
+local function flashlightOff(pl)
+	if pl:FlashlightIsOn() then pl:Flashlight(false) end
+end
+hook.Add("PostPlayerDeath", "PH_FlashlightOff", flashlightOff)
+hook.Add("OnPlayerChangedTeam", "PH_FlashlightOff", flashlightOff)
 
 -- Called when a player leaves
 function PlayerDisconnected(pl)
@@ -193,6 +201,7 @@ end
 
 -- Fretta and the base gamemode store these timestamps on the player across lives.
 function PlayerSpawn(pl)
+	flashlightOff(pl)
 	pl.DeathTime = nil
 	pl.PHPenaltyShot = nil
 	pl.NextSpawnTime = nil
@@ -273,8 +282,9 @@ end)
 
 function GM:OnRoundEnd()
 	self.PHRoundRoster = nil
-	for _, pl in ipairs(team.GetPlayers(TEAM_HUNTERS)) do
-		self:ReleaseHunter(pl)
+	for _, pl in ipairs(player.GetAll()) do
+		flashlightOff(pl)
+		if pl:Team() == TEAM_HUNTERS then self:ReleaseHunter(pl) end
 	end
 end
 

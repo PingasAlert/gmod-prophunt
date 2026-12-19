@@ -133,6 +133,14 @@ Run `lua tests/hunter_reward.lua` for damage and scoring checks. For the [dedica
 
 The visible disguise takes Hunter damage. An SMG grenade can hit several Props, with damage falling off at a distance. Each Prop takes the explosion once. Crowbar swings can reach the visible model, and shots can hit Kleiner's lower body after spawn or reset. See [hit registration and weapon tests](docs/disguises.md#hit-registration).
 
+## Flashlights
+
+Use the standard flashlight key (**F** by default). Living Props can use it throughout the round, including while hiding. Hunters can use it once their blindfold comes off. Copying a prop or returning to Kleiner keeps the current light setting.
+
+Lights switch off on death, team change, respawn and round end. Spectators, players waiting to spawn and players between rounds cannot turn them on. Players can always switch off their own light, even if their class loses permission to turn it on.
+
+Run `lua tests/rounds.lua` for the round and permission checks. For the [flashlight test](tests/hunter_flashlight_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Flashlight-Test` and map `gm_flatgrass`. Expect 22 passes and `[PH35] DONE` over two rounds. The test checks the stock flashlight input and the server's light state. Check the beam visually from a connected client.
+
 ## Round timing
 
 The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.

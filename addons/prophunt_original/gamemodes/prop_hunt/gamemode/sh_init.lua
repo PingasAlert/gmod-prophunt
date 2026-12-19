@@ -34,6 +34,8 @@ As a Prop you have ]]..HUNTER_BLINDLOCK_TIME..[[ seconds to replicate an existin
 
 As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ seconds of the round while the Props hide. When your blindfold is taken off, find and eliminate the Props. ]]..penalty..[[ ]]..reward..[[
 
+Use your flashlight key (default [F]) to toggle the light. Props can use it while hiding. Hunters can use it once the blindfold comes off.
+
 Props can press [R] to lock their rotation. Right-click to orbit your Prop without turning it. Right-click again to return to your aim.]]
 end
 GM:RefreshPropHuntHelp()

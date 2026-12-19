@@ -110,6 +110,12 @@ local function actor(id)
     function pl:Team() return id end
     function pl:IsBot() return true end
     function pl:Alive() return self.alive end
+    function pl:IsObserver() return self.observer == true end
+    function pl:CanUseFlashlight() return self.allowLight ~= false end
+    function pl:FlashlightIsOn() return self.light == true end
+    function pl:Flashlight(on)
+        if gm:PlayerSwitchFlashlight(self, on) then self.light = on end
+    end
     function pl:Blind(b) self.blind=b end
     function pl:Freeze(b) self.locked=b end
     function pl:Lock() self.locked=true end
@@ -174,6 +180,7 @@ local function die(silent)
     hunter.alive=false
     if not silent then hunterClass:OnDeath(hunter) end
     for _, fn in pairs(hooks.PostPlayerDeath) do fn(hunter) end
+    assert(not hunter:FlashlightIsOn() and not gm:PlayerSwitchFlashlight(hunter,true), "dark after death")
     assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release before spectating")
 end
 local function start(number)
@@ -192,10 +199,31 @@ gm:StartRoundBasedGame()
 fire("Fretta.NextRound")
 assert(not gm:InRound() and timer.TimeLeft("Fretta.NextRound")==1)
 roster = {hunter,prop}
+-- A beam left over from another role must not reveal the next hiding spot.
+hunter.light, prop.light = true, true
 start(1)
+assert(not hunter:FlashlightIsOn() and not prop:FlashlightIsOn(), "spawn resets both lights")
+assert(not gm:PlayerSwitchFlashlight(hunter,true) and gm:PlayerSwitchFlashlight(prop,true), "hiding")
+for _, pl in ipairs({unassigned, spectator, connecting}) do
+    assert(not gm:PlayerSwitchFlashlight(pl,true) and gm:PlayerSwitchFlashlight(pl,false))
+end
+prop:Flashlight(true)
+prop.allowLight=false
+prop:Flashlight(false)
+assert(not prop:FlashlightIsOn() and not gm:PlayerSwitchFlashlight(prop,true), "permission allows off only")
+prop.allowLight=true
+prop:Flashlight(true)
+hooks.OnPlayerChangedTeam.PH_FlashlightOff(prop)
+assert(not prop:FlashlightIsOn(), "team change clears light")
+prop.observer=true
+assert(not gm:PlayerSwitchFlashlight(prop,true), "waiting on a playing team")
+prop.observer=false
+prop:Flashlight(true)
 local oldTimeout = timers.RoundEndTimer.fn
 die(false)
+assert(prop:FlashlightIsOn(), "death only affects the dead player's light")
 advance(0.2)
+assert(not prop:FlashlightIsOn() and not gm:PlayerSwitchFlashlight(prop,true), "dark between rounds")
 assert(not gm:InRound() and scores[P]==1 and not timers.RoundEndTimer and not timers.CheckRoundEnd)
 assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and not scores[H])
 assert(near(timer.TimeLeft("Fretta.NextRound"),3))
@@ -222,6 +250,8 @@ assert(hunter.blind and hunter.locked and hunter.PHHunterHiding, "short remainin
 advance(1.5)
 assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release on original deadline")
 assert(releaseChecks==1, "only the current release checks spawn clearance")
+hunter:Flashlight(true)
+assert(hunter:FlashlightIsOn(), "released Hunter can turn on the flashlight")
 local clock, deadline = env.PHDevMenu.clock, globals.RoundEndTime
 local adjust = timer.Adjust
 timer.Adjust = function() return false end
@@ -241,4 +271,4 @@ assert(scores[P]==3 and globals.RoundResult==P, "timeout and delayed death score
 assert(not gm:AddRoundTime(30) and not clock(4,true))
 fire("Fretta.NextRound")
 assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])
-print("PASS map and player resets, round transitions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")
+print("PASS map and player resets, round transitions, flashlight permissions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")

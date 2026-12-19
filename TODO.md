@@ -60,7 +60,9 @@ The two-player LAN check is tracked under 1.8.
   - [x] Check doors, zero damage, canceled hits, shotgun pellets, multiple targets, live settings and lethal penalties.
 - [x] 3.3 [Configure Hunter elimination rewards](README.md#elimination-rewards).
 - [x] 3.4 [Improve Hunter-to-Prop damage registration](docs/disguises.md#hit-registration).
-- [ ] 3.5 Review flashlight functionality.
+- [x] 3.5 [Review flashlight functionality](README.md#flashlights).
+  - [x] Verify stock input, blindfolds, flashlight permissions, disguise changes, spectators, deaths and round transitions on a dedicated server.
+  - [ ] Check the beam from a Hunter's view and a disguised Prop's third-person view with a LAN client.
 - [ ] 3.6 Implement configurable gameplay balancing.
 - [ ] 3.7 Test Hunter and Prop interactions.
 
