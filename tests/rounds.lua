@@ -153,6 +153,11 @@ function env.game.CleanUpMap()
 end
 
 env.Color = noop
+local releaseChecks=0
+function gm:CheckHunterSpawn(pl)
+    assert(pl==hunter and pl.locked and pl.blind and pl.PHHunterHiding and pl:Alive())
+    releaseChecks=releaseChecks+1
+end
 function gm:SpawnPropHuntPlayers()
     assert(item.removed and drop.removed, "map reset before spawning")
     for _, pl in ipairs(roster) do
@@ -216,6 +221,7 @@ hunterClass:OnSpawn(hunter)
 assert(hunter.blind and hunter.locked and hunter.PHHunterHiding, "short remaining hide")
 advance(1.5)
 assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release on original deadline")
+assert(releaseChecks==1, "only the current release checks spawn clearance")
 local clock, deadline = env.PHDevMenu.clock, globals.RoundEndTime
 local adjust = timer.Adjust
 timer.Adjust = function() return false end

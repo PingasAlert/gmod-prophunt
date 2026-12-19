@@ -17,12 +17,13 @@ local function marker(class,x)
     return point
 end
 
-local spawnHook, wall, noFloor
+local spawnHook, wall, noFloor, edge, steep, ceiling
 local function trace(q)
     assert(q.mins.x == -16 and q.maxs.z == 72)
     if q.mask == 2 then return {Hit=wall} end
     if q.endpos.z < q.start.z then
-        return {Hit=not noFloor, HitNormal=vector(0,0,1), HitPos=vector(q.start.x,q.start.y,0)}
+        return {Hit=not noFloor and q.endpos.z<=0, StartSolid=ceiling and q.start.z>ceiling,
+            HitNormal=vector(0,0,steep and 0.4 or 1), HitPos=vector(q.start.x,q.start.y,0)}
     end
     return {StartSolid=blocked[q.start.x] or q.start.z <= 0}
 end
@@ -30,7 +31,10 @@ local env = setmetatable({
     GM=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, Vector=vector,
     MASK_PLAYERSOLID=1, MASK_PLAYERSOLID_BRUSHONLY=2, COLLISION_GROUP_PLAYER_MOVEMENT=8,
     IsValid=function(e) return e and not e.removed end,
-    util={TraceHull=trace, IsInWorld=function() return true end},
+    util={TraceHull=trace, TraceLine=function(q)
+        return {Hit=not edge and q.endpos.z<=0, HitNormal=vector(0,0,1)}
+    end, IsInWorld=function() return true end},
+    vector_origin=vector(0,0,0),
     scripted_ents={GetMember=function() return {ct,t,shared,"info_player_coop"} end},
     team={GetSpawnPoint=function(id) return {id == H and ct or t, shared} end},
     ents={Iterator=function() return ipairs(markers) end},
@@ -50,6 +54,13 @@ local function add(id)
     function ply:Team() return self.team end
     function ply:CanRespawn() return not self.wait end
     function ply:SetPos(pos) self.pos=pos end
+    function ply:GetPos() return self.pos end
+    function ply:Alive() return true end
+    function ply:IsObserver() return false end
+    function ply:Crouching() return false end
+    function ply:GetHull() return vector(-48,-48,0),vector(48,48,80) end
+    function ply:SetLocalVelocity(v) self.velocity=v end
+    function ply:UserID() return 1 end
     function ply:Spawn()
         self.spawns = self.spawns + 1
         self.point = assert(gm:PlayerSelectSpawn(self))
@@ -98,10 +109,52 @@ wall, noFloor=false, true
 assert(not gm:PlayerSelectSpawn(hunter), "do not relocate over an edge")
 markers={}
 assert(not gm:PlayerSelectSpawn(hunter), "no starts on this map")
+noFloor=false
 local fresh=marker("info_player_coop",150)
 hunter.team, prop.team = P,H
 roster={hunter,prop}
 local replacement=marker(ct,800)
 gm:SpawnPropHuntPlayers()
 assert(hunter.point==fresh and prop.point==replacement, "rebuild after map cleanup and side swaps")
+markers, roster = {}, {}
+local h = add(H)
+local pad = marker(ct,1100)
+pad.pos.z=40
+h:Spawn()
+assert(h.pos.z==1 and h.PHHunterStart==h.pos and h.velocity==env.vector_origin, "use the grounded origin")
+pad.pos.z=80
+assert(not gm:PlayerSelectSpawn(h), "no floor within the allowed drop")
+pad.pos.z=0
+edge=true
+assert(not gm:PlayerSelectSpawn(h), "no center support")
+edge,steep=false,true
+assert(not gm:PlayerSelectSpawn(h), "no walkable ground")
+steep=false
+h:Spawn()
+h.PHHunterHiding=true
+local saved=h.pos
+h.pos=vector(1100,0,90)
+ceiling=70
+gm:CheckHunterSpawn(h)
+assert(h.pos.x==1100 and h.pos.z==1 and not h.PHHunterStart, "restore the checked pad after ceiling displacement")
+local valid = h.pos
+gm:CheckHunterSpawn(h)
+assert(h.pos==valid, "do not move an unobstructed Hunter")
+h.PHHunterStart=saved
+h.pos=vector(1100,0,90)
+blocked[1100]=true
+marker(ct,1300)
+gm:CheckHunterSpawn(h)
+assert(h.pos.x==1300 and h.pos.z==1, "use another marker if the original became obstructed")
+blocked[1100]=nil
+local hiding=add(P)
+hiding.pos=vector(1050,0,1)
+h.PHHunterStart=saved
+h.pos=vector(1100,0,90)
+gm:CheckHunterSpawn(h)
+assert(h.pos.x==1300 and h.pos.z==1, "avoid the full width of a Prop hiding near the original marker")
+h.pos=vector(1300,0,90)
+h.PHHunterHiding=nil
+gm:CheckHunterSpawn(h)
+assert(h.pos.z==90, "no relocation while hunting")
 print("PASS team spawns, observers, map cleanup, blocked markers and eight players sharing one start")
