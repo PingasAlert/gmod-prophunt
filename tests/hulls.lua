@@ -233,8 +233,15 @@ function vec:Rotate(angle)
     local a=math.rad(angle.y)
     self.x,self.y=self.x*math.cos(a)-self.y*math.sin(a),self.x*math.sin(a)+self.y*math.cos(a)
 end
-function client:Alive() return true end
+function client:Alive() return not self.dead end
 function client:IsObserver() return self.observing end
+function client:FlashlightIsOn() return self.light end
+function client:EyePos() return Vector(10,20,94) end
+function vec:DistToSqr(other)
+    local d=self-other
+    return d.x*d.x + d.y*d.y + d.z*d.z
+end
+local lightPos, blend = Vector(10.1,20,94), 0.8
 local model = {owner=client, model="offset", network=Vector(99,99,99)}
 function model:GetOwner() return self.owner end
 function model:GetModel() return self.model end
@@ -243,21 +250,61 @@ function model:OBBMins() return Vector(-5,-12,-9) end
 function model:GetAngles() return {y=90} end
 function model:SetRenderOrigin(v) self.override=v end
 function model:SetupBones() self.bones=self.override end
-function model:DrawModel() self.drawn=self.override or self.network end
+function model:DrawModel(flags)
+    self.drawn, self.flags, self.blend = self.override or self.network, flags, blend
+end
+local shadow, ssao = 0x40000000, 0x08000000
 local drawPath="addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/cl_init.lua"
 assert(loadfile(drawPath,"t",{ENT=model,include=noop,LocalPlayer=function() return client end,
+    STUDIO_SHADOWDEPTHTEXTURE=shadow,STUDIO_SSAODEPTHTEXTURE=ssao,
+    bit={band=function(a,b) return a & b end},EyePos=function() return lightPos end,
+    render={GetBlend=function() return blend end,SetBlend=function(b) blend=b end},
     IsValid=function(p) return p~=nil end,Angle=function(_,yaw) return {y=yaw} end}))()
 model:Draw()
 assert(math.abs(model.drawn.x-18)<0.001 and math.abs(model.drawn.y-15)<0.001 and model.drawn.z==39)
 assert(model.bones==model.drawn and not model.override, "render origin leaked")
+client.light,client.PHHullHeight=true,97
+model.drawn, model.bones=nil,nil
+model:Draw(shadow | 1)
+assert(not model.drawn and not model.bones and not model.override, "disguise blocks the owner's flashlight")
+model:Draw(1)
+assert(model.drawn~=model.network and model.flags==1, "visible disguise missing with flashlight on")
+assert(model.blend>0 and model.blend<0.4 and blend==0.8 and not model.override, "local fade leaked")
+client.PHHullHeight=8
+model:Draw(1)
+assert(model.blend==blend, "tiny prop should remain visible")
+client.PHHullHeight=nil
+model:Draw(ssao | 1)
+assert(model.flags==(ssao | 1) and model.blend==blend, "ambient occlusion pass changed")
+lightPos=Vector(200,20,94)
+model:Draw(shadow | 1)
+assert(model.flags==(shadow | 1) and model.blend==blend, "shadow from an unrelated light lost")
+lightPos=client:EyePos()
+client.light=false
+model:Draw(shadow)
+assert(model.flags==shadow, "ordinary shadow missing while light is off")
+model:Draw(1)
+assert(model.blend==blend and blend==0.8, "disguise still faded with light off")
 model.model="models/player/kleiner.mdl"
 model:Draw()
 assert(model.drawn==client:GetPos() and not model.override)
+client.light=true
+model.drawn=nil
+model:Draw(shadow)
+assert(not model.drawn, "Kleiner blocks the owner's light")
+client.dead=true
+model:Draw(shadow)
+assert(model.drawn==model.network and model.flags==shadow, "dead owner's view")
+client.dead=false
 client.observing=true
-model:Draw()
-assert(model.drawn==model.network, "observer view")
+model.drawn=nil
+model:Draw(shadow)
+assert(model.drawn==model.network and model.flags==shadow, "observer view")
 client.observing=false
 model.owner=server
-model:Draw()
-assert(model.drawn==model.network, "remote disguise")
-print("PASS predicted owner, rotated offset, default disguise, observer and remote rendering")
+model.drawn=nil
+model:Draw(shadow)
+assert(model.drawn==model.network and model.flags==shadow, "remote disguise")
+model:Draw(1)
+assert(model.blend==0.8 and blend==0.8, "another player's disguise faded")
+print("PASS predicted owner, rotated offset, flashlight, default disguise, observer and remote rendering")

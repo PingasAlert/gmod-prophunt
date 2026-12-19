@@ -137,9 +137,11 @@ The visible disguise takes Hunter damage. An SMG grenade can hit several Props, 
 
 Use the standard flashlight key (**F** by default). Living Props can use it throughout the round, including while hiding. Hunters can use it once their blindfold comes off. Copying a prop or returning to Kleiner keeps the current light setting.
 
+Your own disguise lets the beam through. With the flashlight on, disguises taller than 16 units fade to 28% of their usual opacity on your screen so you can see the lit area. Other players see the usual model. In orbit, the beam follows your aim while you look around.
+
 Lights switch off on death, team change, respawn and round end. Spectators, players waiting to spawn and players between rounds cannot turn them on. Players can always switch off their own light, even if their class loses permission to turn it on.
 
-Run `lua tests/rounds.lua` for the round and permission checks. For the [flashlight test](tests/hunter_flashlight_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Flashlight-Test` and map `gm_flatgrass`. Expect 22 passes and `[PH35] DONE` over two rounds. The test checks the stock flashlight input and the server's light state. Check the beam visually from a connected client.
+Run `lua tests/rounds.lua` for the round and permission checks and `lua tests/hulls.lua` for local and remote rendering. For the [flashlight test](tests/hunter_flashlight_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Flashlight-Test` and map `gm_flatgrass`. Expect 22 passes and `[PH35] DONE` over two rounds. To check the beam visually, face a wall as a vending machine and toggle the flashlight in normal and orbit views. Switch to Hunter and check that a lit Prop remains opaque.
 
 ## Round timing
 

@@ -62,7 +62,7 @@ The two-player LAN check is tracked under 1.8.
 - [x] 3.4 [Improve Hunter-to-Prop damage registration](docs/disguises.md#hit-registration).
 - [x] 3.5 [Review flashlight functionality](README.md#flashlights).
   - [x] Verify stock input, blindfolds, flashlight permissions, disguise changes, spectators, deaths and round transitions on a dedicated server.
-  - [ ] Check the beam from a Hunter's view and a disguised Prop's third-person view with a LAN client.
+  - [x] Verify the beam in normal and orbit views as Kleiner, a can, a barrel and a vending machine. Confirm a Hunter sees the lit disguise at full opacity on an isolated LAN client.
 - [ ] 3.6 Implement configurable gameplay balancing.
 - [ ] 3.7 Test Hunter and Prop interactions.
 
