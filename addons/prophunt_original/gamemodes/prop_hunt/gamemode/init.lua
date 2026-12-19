@@ -2,6 +2,7 @@
 AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("cl_prop_camera.lua")
 AddCSLuaFile("cl_prop_orbit.lua")
+AddCSLuaFile("cl_selector.lua")
 AddCSLuaFile("cl_prop_health.lua")
 AddCSLuaFile("sh_config.lua")
 AddCSLuaFile("prop_hunt/settings.lua")
@@ -24,6 +25,8 @@ include("sh_hulls.lua")
 include("sv_config.lua")
 include("sv_spawns.lua")
 include("sv_hazards.lua")
+include("sv_selector.lua")
+include("sv_selector_catalog.lua")
 include("rotation_lock.lua")
 
 
@@ -234,6 +237,7 @@ end
 
 -- Called before start of round
 function GM:OnPreRoundStart(num)
+	self.PHSelectorUses = {}
 	self.PHConfig.startRound(self)
 	game.CleanUpMap()
 	self:PreparePropHuntTeams(num)

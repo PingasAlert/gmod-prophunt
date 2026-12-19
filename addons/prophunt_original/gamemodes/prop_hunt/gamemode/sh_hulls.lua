@@ -159,32 +159,46 @@ local function positive(n)
 end
 
 -- Read the current list on each attempt so map scripts can amend it.
-local function sourceVolume(ent)
-    if not IsValid(ent) or ent:IsMarkedForDeletion()
-        or not table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) then return end
-    local model = ent:GetModel()
+function GM:IsDisguiseModelAllowed(model)
     local key = modelKey(model)
     if not key:match("^models/.+%.mdl$") or key == "models/error.mdl"
-        or key:find("/../", 1, true) or key:find("/./", 1, true) then return end
+        or key:find("/../", 1, true) or key:find("/./", 1, true) then return false end
     for _, banned in pairs(BANNED_PROP_MODELS) do
-        if key == modelKey(banned) then return nil, "That prop has been banned by the server." end
+        if key == modelKey(banned) then return false, "That prop has been banned by the server." end
     end
-    if ent:GetNoDraw() or not ent:IsSolid() or ent:GetModelScale() ~= 1
-        or not util.IsValidModel(model) then return end
+    return util.IsValidModel(model)
+end
+
+function GM:DisguiseSourceVolume(ent)
+    if not IsValid(ent) or ent:IsMarkedForDeletion()
+        or not table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) then return end
+    local allowed, reason = self:IsDisguiseModelAllowed(ent:GetModel())
+    if not allowed then return nil, reason end
+    if ent:GetNoDraw() or not ent:IsSolid() or ent:GetModelScale() ~= 1 then return end
     local physics = ent:GetPhysicsObject()
     if not IsValid(physics) then return end
     local volume = physics:GetVolume()
     if positive(volume) then return volume end
 end
 
-function GM:TryPropDisguise(pl, ent)
+function GM:HasLiveDisguise(pl)
     if not IsValid(pl) or not pl:IsPlayer() or not pl:Alive() or pl:IsObserver()
         or pl:Team() ~= TEAM_PROPS then return false end
     local prop = pl.ph_prop
-    if not IsValid(prop) or prop:GetOwner() ~= pl then return false end
-    local volume, reason = sourceVolume(ent)
+    return IsValid(prop) and prop:GetOwner() == pl
+end
+
+function GM:TryPropDisguise(pl, ent)
+    if not self:HasLiveDisguise(pl) then return false end
+    local volume, reason = self:DisguiseSourceVolume(ent)
     if not volume then return false, reason or "You can't copy that object." end
-    local mins, maxs = ent:OBBMins(), ent:OBBMaxs()
+    return self:ApplyDisguiseShape(pl, ent:GetModel(), ent:GetSkin(), ent:OBBMins(), ent:OBBMaxs(), volume)
+end
+
+-- Server-only commit path. Inputs come from an eligible world object or
+-- the server's measured catalog, never a client-supplied model or size.
+function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume)
+    local prop = pl.ph_prop
     local shape = {size = maxs - mins, center = (mins + maxs) / 2, bottom = mins.z}
     if not positive(shape.size.x) or not positive(shape.size.y) or not positive(shape.size.z) then
         return false, "That object has invalid bounds."
@@ -206,8 +220,8 @@ function GM:TryPropDisguise(pl, ent)
     -- Parenting can make model traces use the player's origin. The pose hook
     -- already follows the player, including when rotation locking is disabled.
     if IsValid(prop:GetParent()) then prop:SetParent(nil) end
-    prop:SetModel(ent:GetModel())
-    prop:SetSkin(ent:GetSkin())
+    prop:SetModel(model)
+    prop:SetSkin(skin)
     prop:SetSolid(SOLID_VPHYSICS)
     place(pl, prop, shape)
     protectOwner(pl, prop, shape.high.z)

@@ -51,6 +51,10 @@ Stand on the ground and press **E** on an eligible object to copy it. The moveme
 
 The [disguise measurements and test instructions](docs/disguises.md) cover the movement box. Run `lua tests/hulls.lua` with Lua 5.4 to check offset models, blocked turns and simulated client/server updates.
 
+## Prop Selector
+
+As a living Prop, press **P** or type **!propselector**. Search by name, material or model path. Right-click a card for details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
+
 ## Deaths and spectating
 
 Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.

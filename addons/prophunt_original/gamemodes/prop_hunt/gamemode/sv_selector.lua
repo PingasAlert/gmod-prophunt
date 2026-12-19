@@ -1,0 +1,133 @@
+-- Native server side of the project's custom Prop Selector.
+local changesPerRound = 5
+local measurements = {}
+
+-- Measure each bundled model once, in the background catalog queue.
+-- No Spawn call, map interaction, or client-provided model paths.
+function GM:SelectorModelInfo(model)
+    if measurements[model] ~= nil then return measurements[model] or nil end
+    measurements[model] = false
+    if not util.IsValidModel(model) or not util.IsValidProp(model) then return end
+    local sample = ents.Create("prop_physics")
+    if not IsValid(sample) then return end
+    sample:SetModel(model)
+    sample:PhysicsInit(SOLID_VPHYSICS)
+    local phys = sample:GetPhysicsObject()
+    local volume = IsValid(phys) and phys:GetVolume()
+    local low, high = sample:OBBMins(), sample:OBBMaxs()
+    sample:Remove()
+    if not volume or not (volume > 0 and volume < math.huge) then return end
+    local info = {mins=low, maxs=high, size=high-low, volume=volume}
+    measurements[model] = info
+    return info
+end
+
+local function identity(pl)
+    return pl:IsBot() and pl or pl:SteamID64()
+end
+
+function GM:SelectorUsesLeft(pl)
+    self.PHSelectorUses = self.PHSelectorUses or {}
+    return math.max(0, changesPerRound - (self.PHSelectorUses[identity(pl)] or 0))
+end
+
+function GM:CanUseSelector(pl)
+    if not self:InRound() or not self:HasLiveDisguise(pl) then
+        return false, "Only living Props can use the selector during a round."
+    end
+    if self:SelectorUsesLeft(pl) == 0 then return false, "No selector changes left this round." end
+    if not pl:IsOnGround() or pl:Crouching() then return false, "Stand on the ground to change props." end
+    return true
+end
+
+function GM:FinishSelectorChange(pl)
+    local key = identity(pl)
+    self.PHSelectorUses[key] = (self.PHSelectorUses[key] or 0) + 1
+    pl.PHSelectorOffer = nil
+    return true, "Selector changes left this round: " .. self:SelectorUsesLeft(pl)
+end
+
+-- Only send presentation data. IDs are tied to this opening and this life.
+function GM:PrepareSelector(pl)
+    if not self:InRound() or not self:HasLiveDisguise(pl) then
+        return nil, "Only living Props can open the selector during a round."
+    end
+    local items = self:BuildSelectorCatalog()
+    if #items == 0 then return nil, "The prop list is loading. Please try again shortly." end
+    local choices = {}
+    local id = pl.PHLastSelectorID or 0
+    for _, item in ipairs(items) do
+        id = id % 65535 + 1
+        choices[id] = {model=item.model, source=item.source}
+        item.source = nil
+        item.id = id
+    end
+    local payload = util.Compress(util.TableToJSON(items))
+    if not payload or #payload > 60000 then return nil, "The prop list is too large to send." end
+    pl.PHLastSelectorID = id
+    pl.PHSelectorOffer = {prop=pl.ph_prop, choices=choices}
+    return payload
+end
+
+function GM:ChooseSelectorProp(pl, id)
+    local ready, reason = self:CanUseSelector(pl)
+    if not ready then return false, reason end
+    local offer = pl.PHSelectorOffer
+    local entry = offer and offer.prop == pl.ph_prop and offer.choices[id]
+    if not entry then return false, "Reopen the selector to refresh your choices." end
+    local model = entry.model
+    local allowed, denied = self:IsDisguiseModelAllowed(model)
+    if not allowed then return false, denied or "That prop is no longer available." end
+    if pl.ph_prop:GetModel():lower() == model then return false, "You are already that prop." end
+
+    local ok, message
+    if entry.source ~= nil then
+        if not IsValid(entry.source) or entry.source:GetModel():lower() ~= model then
+            return false, "That map prop is no longer available."
+        end
+        ok, message = self:TryPropDisguise(pl, entry.source)
+    else
+        local info = self:SelectorModelInfo(model)
+        if not info then return false, "That model is unavailable." end
+        ok, message = self:ApplyDisguiseShape(pl, model, 0, info.mins, info.maxs, info.volume)
+    end
+    if not ok then return false, message end
+    return self:FinishSelectorChange(pl)
+end
+
+util.AddNetworkString("PH_SelectorOpen")
+util.AddNetworkString("PH_SelectorRequest")
+util.AddNetworkString("PH_SelectorChoose")
+
+local function open(pl)
+    if not IsValid(pl) or CurTime() < (pl.PHNextSelectorOpen or 0) then return end
+    pl.PHNextSelectorOpen = CurTime() + 0.6
+    local payload, reason = GAMEMODE:PrepareSelector(pl)
+    if not payload then pl:ChatPrint(reason) return end
+    net.Start("PH_SelectorOpen")
+    net.WriteUInt(GAMEMODE:SelectorUsesLeft(pl), 8)
+    net.WriteUInt(#payload, 16)
+    net.WriteData(payload, #payload)
+    net.Send(pl)
+end
+
+net.Receive("PH_SelectorRequest", function(_, pl) open(pl) end)
+concommand.Add("ph_propselector", open)
+hook.Add("PlayerSay", "PH_SelectorChat", function(pl, text)
+    local command = text:lower():Trim()
+    if command == "!propselector" or command == "!phepropselector" then
+        open(pl)
+        return ""
+    end
+end)
+
+local function request(pl, action, arg)
+    if CurTime() < (pl.PHNextSelectorAction or 0) then return end
+    pl.PHNextSelectorAction = CurTime() + 0.25
+    local _, message = action(GAMEMODE, pl, arg)
+    if message then pl:ChatPrint(message) end
+end
+
+net.Receive("PH_SelectorChoose", function(bits, pl)
+    if bits == 16 then request(pl, GAMEMODE.ChooseSelectorProp, net.ReadUInt(16)) end
+end)

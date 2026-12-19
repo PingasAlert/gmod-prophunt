@@ -35,7 +35,8 @@
   - [x] Verify trigger and point damage, disguise health, kill credit and round results on a dedicated server.
   - [ ] Check map-specific traps and death notices with a LAN client.
 - [x] 2.11 [Validate prop eligibility and enforce normalized model bans](docs/disguises.md#prop-eligibility).
-- [ ] 2.12 Integrate the custom Prop Selector.
+- [x] 2.12 [Integrate the custom Prop Selector](docs/disguises.md#prop-selector).
+  - [ ] Verify previews, search, snapping and input focus in a connected Garry's Mod client.
 - [ ] 2.13 Add replacement of the object the player is looking at.
 - [ ] 2.14 Allow a return to the default player model.
 

@@ -16,6 +16,16 @@ Edit `BANNED_PROP_MODELS` in [sh_config.lua](../addons/prophunt_original/gamemod
 
 Run `lua tests/hulls.lua` for invalid source data and state preservation. For the [dedicated eligibility checks](../tests/eligibility.lua), use the disposable server setup below with `tests/eligibility.lua`, hostname `PH-Eligibility-Test` and map `gm_flatgrass`. Expect 11 `[PH211] PASS` lines and `[PH211] DONE`. The test temporarily bans the soda can in memory.
 
+## Prop Selector
+
+The native selector adapts the project's custom menu, model descriptions and filters. It runs without ULX or an external gamemode. Open with **P**, `!propselector`, the legacy `!phepropselector` chat alias or `ph_propselector` in the console. The P shortcut can be disabled in the window. The interface reuses a pool of preview panels and snaps windows to a 24-pixel grid or each other.
+
+The server measures curated models and searches the original thirteen model folders in small batches. It checks up to 39 candidates per folder and lists up to 160 discovered models and 256 map models alongside the curated set. The selector's original size and name filters can exclude some objects that you can still copy with E. Each card shows maximum HP. Changes preserve your remaining health percentage.
+
+Each menu opening sends a compressed list with numeric IDs. The server checks the current player, offered ID, current bans, model, available space and remaining changes. Only successful changes count toward the five per round. Hunters, spectators and dead players cannot spend them.
+
+Run `lua tests/selector_client.lua` for mocked input and panel checks. Run [tests/selector.lua](../tests/selector.lua) on an empty disposable server using the setup below with hostname `PH-Selector-Test` and map `gm_flatgrass`. The bots exercise the catalog, stale and invalid selections, bans, damage retention, the five-use limit and the next round. Verify the final layout in a connected client.
+
 ## Measurements on gm_construct
 
 The diagnostic compares the source object's unrotated bounding box with the player's standing hull. Dimensions are X × Y × Z in Source units. These measurements describe movement and do not establish where hits register.
