@@ -91,6 +91,22 @@ If no position passes those checks, the server logs the map and player ID and le
 
 Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes.
 
+## Hunter loadout
+
+Hunters start each round with a crowbar and three firearms. The dedicated server tests use the original weapon and ammo settings.
+
+| Weapon | Loaded | Reserve |
+| --- | ---: | ---: |
+| Shotgun | 6 | 64 |
+| SMG | 45 | 255 |
+| .357 revolver | 6 | 12 |
+
+Each Hunter receives one SMG grenade directly at spawn. Fretta selects the player's preferred weapon once if they own it. Otherwise the game chooses the starting weapon. Switching to Props clears the weapons and ammunition.
+
+Hunters stay blind and locked from spawn until hiding ends. They cannot move, fire or inflict weapon damage during this time. A mid-round respawn uses the time remaining in that round.
+
+Run `lua tests/hunter_loadout.lua` to check the grants and weapon preference. For the [dedicated Hunter test](tests/hunter_server.lua), follow the [multiplayer setup](#multiplayer-test) below with that file alone, hostname `PH-Hunter-Review` and map `gm_flatgrass`. Expect 21 passes across two rounds and `[PH31] DONE`. The two bots swap roles and try primary fire, secondary fire and movement before and after release.
+
 ## Round timing
 
 The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.

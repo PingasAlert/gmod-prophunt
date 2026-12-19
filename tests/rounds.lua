@@ -64,6 +64,7 @@ end
 local hunterClass, delta
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, SERVER=true, TEAM_HUNTERS=H, TEAM_PROPS=P, HUNTER_BLINDLOCK_TIME=10,
+    TEAM_SPECTATOR=1002, TEAM_CONNECTING=0,
     CurTime=function() return now end, timer=timer, engine={TickInterval=function() return 0.015 end},
     GetGlobalInt=get, GetGlobalBool=get, GetGlobalFloat=get, SetGlobalFloat=set,
     SetGlobalInt=set, SetGlobalBool=set, SetGlobalString=set, SetGlobalEntity=set,
@@ -110,12 +111,22 @@ local function actor(id)
     function pl:IsBot() return true end
     function pl:Alive() return self.alive end
     function pl:Blind(b) self.blind=b end
+    function pl:Freeze(b) self.locked=b end
     function pl:Lock() self.locked=true end
     function pl:UnLock() self.locked=false end
     function pl:CreateRagdoll() end
     return pl
 end
 local hunter, prop = actor(H), actor(P)
+local unassigned, spectator, connecting = actor(1001), actor(env.TEAM_SPECTATOR), actor(env.TEAM_CONNECTING)
+roster = {unassigned, spectator, connecting}
+gm:OnRoundStart()
+assert(unassigned.locked==false and spectator.locked==nil and connecting.locked==nil,
+    "round start mirrors Fretta's freeze exclusions")
+roster = {}
+function env.UTIL_FreezeAllPlayers()
+    for _, pl in ipairs(roster) do pl:Freeze(true) end
+end
 
 -- Map cleanup creates new entities but leaves Lua state and player inventory intact.
 local cleanups = 0
@@ -158,7 +169,7 @@ local function die(silent)
     hunter.alive=false
     if not silent then hunterClass:OnDeath(hunter) end
     for _, fn in pairs(hooks.PostPlayerDeath) do fn(hunter) end
-    assert(not hunter.blind and not hunter.locked, "release before spectating")
+    assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release before spectating")
 end
 local function start(number)
     fire("Fretta.NextRound")
@@ -166,6 +177,7 @@ local function start(number)
     assert(not gm:PreRoundStart(number))
     assert(cleanups==number, "one map cleanup per playable round")
     fire("Fretta.RoundStart")
+    assert(not prop.locked and hunter.locked and hunter.PHHunterHiding, "only Props move at round start")
     assert(not gm:RoundStart() and near(timer.TimeLeft("RoundEndTimer"),120))
     advance(2)
     assert(hunter.locked and hunter.blind)
@@ -187,6 +199,8 @@ start(2)
 oldTimeout()
 assert(gm:InRound() and scores[P]==1, "old timeout ignored")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
+hunterClass:OnSpawn(hunter)
+assert(not hunter.locked and not hunter.PHHunterHiding, "a between-round spawn cannot inherit the last hiding period")
 start(3)
 advance(4) -- Past round 2's original release, before round 3's release.
 assert(hunter.blind and hunter.locked, "old release cannot affect the next round")
@@ -195,8 +209,13 @@ advance(0.25)
 assert(scores[P]==2)
 
 start(4)
-advance(8)
-assert(not hunter.blind and not hunter.locked, "normal release")
+advance(6.5)
+-- Spawn again with only 1.5 seconds left. The original delay skipped this case.
+hooks.PlayerSpawn.PH_PlayerSpawn(hunter)
+hunterClass:OnSpawn(hunter)
+assert(hunter.blind and hunter.locked and hunter.PHHunterHiding, "short remaining hide")
+advance(1.5)
+assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release on original deadline")
 local clock, deadline = env.PHDevMenu.clock, globals.RoundEndTime
 local adjust = timer.Adjust
 timer.Adjust = function() return false end

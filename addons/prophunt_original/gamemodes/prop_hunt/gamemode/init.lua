@@ -46,6 +46,8 @@ USABLE_PROP_ENTITIES = {
 -- Called when an entity takes damage
 function EntityTakeDamage(ent, dmginfo)
     local att = dmginfo:GetAttacker()
+    -- Also reject scripted weapon damage while the Hunter is locked.
+    if IsValid(att) and att:IsPlayer() and att.PHHunterHiding then return true end
 	if GAMEMODE:InRound() && ent && ent:GetClass() != "ph_prop" && !ent:IsPlayer() && att && att:IsPlayer() && att:Team() == TEAM_HUNTERS && att:Alive() then
 		att:SetHealth(att:Health() - HUNTER_FIRE_PENALTY)
 		if att:Health() <= 0 then
@@ -156,6 +158,14 @@ end
 hook.Add("PlayerDisconnected", "PH_PlayerDisconnected", PlayerDisconnected)
 
 
+function GM:ReleaseHunter(pl)
+	-- A callback from this spawn must never release a later one.
+	pl.PHHunterSpawnGeneration = (pl.PHHunterSpawnGeneration or 0) + 1
+	pl.PHHunterHiding = nil
+	pl:Blind(false)
+	pl:UnLock()
+end
+
 -- Fretta and the base gamemode store these timestamps on the player across lives.
 function PlayerSpawn(pl)
 	pl.DeathTime = nil
@@ -191,11 +201,10 @@ function PlayerSpawn(pl)
 		hands:Spawn()
  	end
 
-	pl:Blind(false)
+	GAMEMODE:ReleaseHunter(pl)
 	pl:RemoveProp()
 	pl:SetColor( Color(255, 255, 255, 255))
 	pl:SetRenderMode( RENDERMODE_TRANSALPHA )
-	pl:UnLock()
 	GAMEMODE:ResetPropHull(pl)
 	
 	pl:SetCollisionGroup(COLLISION_GROUP_PASSABLE_DOOR)
@@ -215,16 +224,19 @@ hook.Add("InitPostEntity", "PH_RemoveWeaponsAndItems", removeMapPickups)
 hook.Add("PostCleanupMap", "PH_RemoveWeaponsAndItems", removeMapPickups)
 
 
-local function releaseHunter(pl)
-	-- Invalidate pending lock and release callbacks for this spawn.
-	pl.PHHunterSpawnGeneration = (pl.PHHunterSpawnGeneration or 0) + 1
-	pl:Blind(false)
-	pl:UnLock()
+-- Fretta normally unfreezes both teams here. Keep the spawn lock in place
+-- until the Hunter's own release timer expires, including short hiding times.
+function GM:OnRoundStart()
+	for _, pl in ipairs(player.GetAll()) do
+		if not pl.PHHunterHiding and pl:Team() ~= TEAM_SPECTATOR and pl:Team() ~= TEAM_CONNECTING then
+			pl:Freeze(false)
+		end
+	end
 end
 
 -- This also runs for silent deaths, which skip the class death callback.
 hook.Add("PostPlayerDeath", "PH_ReleaseHunter", function(pl)
-	if pl:Team() == TEAM_HUNTERS then releaseHunter(pl) end
+	if pl:Team() == TEAM_HUNTERS then GAMEMODE:ReleaseHunter(pl) end
 end)
 
 hook.Add("PostPlayerDeath", "PH_RemoveDisguise", function(pl)
@@ -236,7 +248,7 @@ end)
 function GM:OnRoundEnd()
 	self.PHRoundRoster = nil
 	for _, pl in ipairs(team.GetPlayers(TEAM_HUNTERS)) do
-		releaseHunter(pl)
+		self:ReleaseHunter(pl)
 	end
 end
 

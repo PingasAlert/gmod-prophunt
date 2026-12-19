@@ -1,0 +1,61 @@
+-- Lua 5.4. Run Fretta's actual PlayerLoadout -> OnLoadout -> Hunter class path.
+-- Record grant requests, leaving weapon clips and pickup ammunition to engine tests.
+local modes = "addons/prophunt_original/gamemodes/"
+local gm, meta, classes = {}, {}, {}
+local function noop() end
+local env = setmetatable({
+    GM=gm, GAMEMODE=gm, SERVER=true, include=noop, AddCSLuaFile=noop, concommand={Add=noop},
+    FindMetaTable=function(name) assert(name=="Player") return meta end,
+    player_class={Register=function(name,c) classes[name]=c end, Get=function(name) return classes[name] end},
+    team={GetClass=function() return {"Hunter"} end},
+    table={HasValue=function(t,v) return t[1]==v end, Random=function(t) return t[1] end}
+},{__index=_G})
+local function loadGLua(file)
+    local f=assert(io.open(modes..file))
+    local code=f:read("a")
+    f:close()
+    code=code:gsub("/%*.-%*/",""):gsub("//","--"):gsub("!=","~=")
+             :gsub("!([%a_(])","not %1"):gsub("&&"," and "):gsub("||"," or ")
+    assert(load(code,"@"..file,"t",env))()
+end
+loadGLua("fretta/gamemode/init.lua")
+loadGLua("fretta/gamemode/player_extension.lua")
+loadGLua("prop_hunt/gamemode/player_class/class_hunter.lua")
+
+local weapons={"weapon_crowbar","weapon_shotgun","weapon_smg1","weapon_357"}
+local function check(preference,expected,unavailable)
+    local grants, owned, ammo, selections = {}, {}, {}, {}
+    local pl=setmetatable({class="Prop"},{__index=meta})
+    function pl:Team() return 1 end
+    function pl:GetNWString() return self.class end
+    function pl:SetNWString(_,class) self.class=class end
+    function pl:GetInfo(key) assert(key=="cl_defaultweapon") return preference end
+    function pl:Give(name)
+        grants[name]=(grants[name] or 0)+1
+        if name~=unavailable and name~="item_ar2_grenade" then owned[name]=true end
+    end
+    function pl:GiveAmmo(count,name) ammo[name]=(ammo[name] or 0)+count end
+    function pl:HasWeapon(name) return owned[name] or false end
+    function pl:SelectWeapon(name)
+        assert(owned[name],"cannot select missing weapon")
+        selections[#selections+1]=name
+    end
+    gm:PlayerLoadout(pl)
+    assert(pl.class=="Hunter","class must switch before granting weapons")
+    for _,name in ipairs(weapons) do assert(grants[name]==1,name) end
+    assert(ammo.SMG1_Grenade==1 and not grants.item_ar2_grenade,"grant one grenade without a loose pickup")
+    assert(ammo.Buckshot==64 and ammo.SMG1==255 and ammo["357"]==12,"reserve ammo requests")
+    if expected then
+        assert(#selections==1 and selections[1]==expected,
+            ("expected one selection of %s, got %d"):format(expected,#selections))
+    else
+        assert(#selections==0,"leave fallback selection to the engine")
+    end
+end
+
+check("")
+check("weapon_rpg")
+check("item_ar2_grenade")
+check("weapon_shotgun",nil,"weapon_shotgun")
+for _,name in ipairs(weapons) do check(name,name) end
+print("PASS Hunter equipment, ammo requests, preferred weapons and engine fallback")

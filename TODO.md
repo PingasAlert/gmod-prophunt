@@ -1,6 +1,13 @@
 # Prop Hunt to-do list
 
-## Phase 1
+## Phase 0 — Project setup
+
+- [x] Establish the [original Hide'n'Seek baseline](README.md#original-hidenseek), GitHub repository, backups and dedicated LAN server.
+- [x] Inventory existing custom plugins and verify a two-bot round.
+
+The two-player LAN check is tracked under 1.8.
+
+## Phase 1 — Foundation and round management
 
 - [x] 1.1 Centralize configuration and initialization.
 - [x] 1.2 Validate team selection and balance rosters.
@@ -44,7 +51,60 @@
   - [x] Test actual collisions, blocked exits, health and rotation, manual recovery and cooldowns on a dedicated server with bots.
   - [ ] Confirm private chat feedback and camera position after recovery with a human LAN client.
 
-## HUD
+## Phase 3 — Hunter mechanics
 
-- [x] Center the team name, round number and timer vertically in the bottom info bar. Keep both ends equally padded and the three groups evenly spaced.
-- [x] Extend the native health HUD with a [rotation lock indicator](docs/disguises.md#rotation-lock) for living Props.
+- [x] 3.1 [Review Hunter loadouts](README.md#hunter-loadout).
+  - [x] Verify weapons, clips, reserve ammo and preferred weapon selection. Give each Hunter one SMG grenade directly.
+  - [x] Block movement, firing and Hunter damage throughout hiding. Test release and team swaps.
+- [ ] 3.2 Improve incorrect-prop damage penalties. Cover door hits and damage events with zero damage.
+- [ ] 3.3 Configure elimination rewards.
+- [ ] 3.4 Improve Hunter-to-Prop damage registration.
+- [ ] 3.5 Review flashlight functionality.
+- [ ] 3.6 Implement configurable gameplay balancing.
+- [ ] 3.7 Test Hunter and Prop interactions.
+
+## Phase 4 — Interface and menus
+
+- [ ] Modernize the HUD.
+  - [x] Center the team name, round number and timer vertically in the bottom info bar. Keep both ends equally padded and the three groups evenly spaced.
+  - [x] Extend the native health HUD with a [rotation lock indicator](docs/disguises.md#rotation-lock) for living Props.
+- [ ] Redesign the scoreboard.
+- [ ] Improve team selection.
+- [ ] Modernize the main menu.
+- [ ] Integrate the custom Taunt Menu.
+- [ ] Add automatic taunt settings.
+- [ ] Add taunt favorites and search.
+- [ ] Improve the spectator interface.
+- [ ] Improve round-start and victory screens.
+- [ ] Add configurable keybinds.
+- [ ] Support different resolutions and aspect ratios.
+
+## Phase 5 — Customization and administration
+
+- [ ] Built-in server configuration menu. The LAN developer menu is already available.
+- [ ] Map voting.
+- [ ] Map-specific configurations.
+- [ ] Custom taunt support.
+- [ ] Roll the Dice.
+- [ ] Pingas Points shop.
+- [ ] Cosmetics and trails.
+- [ ] Moving sprays.
+- [ ] Custom chat tags.
+- [ ] Player preference saving.
+- [ ] Optional ULX integration.
+- [ ] Modular feature enable/disable settings.
+
+## Phase 6 — Optimization and release
+
+- [ ] Optimize networking.
+- [ ] Optimize server performance.
+- [ ] Optimize client performance.
+- [ ] Review server-side validation.
+- [ ] Resolve known bugs.
+- [ ] Test multiple maps.
+- [ ] Test with real multiplayer sessions.
+- [ ] Test add-on compatibility.
+- [ ] Create gamemode branding and icons.
+- [ ] Complete documentation and credits.
+- [ ] Prepare Workshop packaging.
+- [ ] Release version 1.0.

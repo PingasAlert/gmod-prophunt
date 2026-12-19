@@ -11,23 +11,18 @@ CLASS.DuckSpeed				= 0.2
 CLASS.DrawTeamRing			= false
 
 
--- Called by spawn and sets loadout
+-- Fretta selects the player's preferred weapon after this callback.
 function CLASS:Loadout(pl)
     pl:GiveAmmo(64, "Buckshot")
     pl:GiveAmmo(255, "SMG1")
     pl:GiveAmmo(12, "357")
-    
+
     pl:Give("weapon_crowbar")
     pl:Give("weapon_shotgun")
     pl:Give("weapon_smg1")
-	pl:Give("item_ar2_grenade")
+    -- A pickup at the spawn point can be left behind or collected by a teammate.
+    pl:GiveAmmo(1, "SMG1_Grenade", true)
     pl:Give("weapon_357")
-	
-	local cl_defaultweapon = pl:GetInfo("cl_defaultweapon") 
- 	 
- 	if pl:HasWeapon(cl_defaultweapon) then 
- 		pl:SelectWeapon(cl_defaultweapon)
- 	end 
 end
 
 
@@ -37,7 +32,7 @@ function CLASS:OnSpawn(pl)
 	local spawnGeneration = pl.PHHunterSpawnGeneration
 	local round = GetGlobalInt("RoundNumber", 0)
 	local roundStart = GetGlobalFloat("RoundStartTime", 0)
-	local unlock_time = math.Clamp(HUNTER_BLINDLOCK_TIME - (CurTime() - roundStart), 0, HUNTER_BLINDLOCK_TIME)
+	local unlock_time = roundStart + HUNTER_BLINDLOCK_TIME - CurTime()
 	local function isCurrentHunter()
 		return IsValid(pl) && pl:Alive() && pl:Team() == TEAM_HUNTERS
 			&& pl.PHHunterSpawnGeneration == spawnGeneration
@@ -45,15 +40,13 @@ function CLASS:OnSpawn(pl)
 			&& GetGlobalFloat("RoundStartTime", 0) == roundStart
 	end
 	
-	if unlock_time > 2 then
+	-- Fretta spawns the roster just before it marks the round active.
+	if unlock_time > 0 and (GAMEMODE.PHStartingRound or GAMEMODE:InRound()) then
+		pl.PHHunterHiding = true
 		pl:Blind(true)
-		timer.Simple(2, function()
-			if isCurrentHunter() then pl:Lock() end
-		end)
+		pl:Lock()
 		timer.Simple(unlock_time, function()
-			if !isCurrentHunter() then return end
-			pl:Blind(false)
-			pl:UnLock()
+			if isCurrentHunter() then GAMEMODE:ReleaseHunter(pl) end
 		end)
 	end
 end
