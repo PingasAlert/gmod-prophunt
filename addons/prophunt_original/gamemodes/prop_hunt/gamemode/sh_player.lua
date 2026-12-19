@@ -21,7 +21,7 @@ function meta:Blind(bool)
 end
 
 
--- Leaving a copied model also happens when returning to Kleiner mid-life.
+-- The movement hull stays protected for the entire Prop life, including Kleiner.
 function meta:RestorePropCollision()
 	if CLIENT || !self:IsValid() then return end
 	-- A live refresh can leave a Phase 2.8 disguise active until respawn.
@@ -33,6 +33,8 @@ function meta:RestorePropCollision()
 	end
 	local collision = self.PHOwnerCollision
 	if collision then
+		-- A disguise created before a live update has no saved ray flag.
+		if collision.customRay == false then self:RemoveSolidFlags(FSOLID_CUSTOMRAYTEST) end
 		if not collision.customBox then self:RemoveSolidFlags(FSOLID_CUSTOMBOXTEST) end
 		self:ManipulateBoneScale(0, collision.scale)
 		self:ManipulateBonePosition(0, collision.position)

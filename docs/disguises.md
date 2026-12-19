@@ -36,7 +36,7 @@ Use the selector test setup with [tests/replacement.lua](../tests/replacement.lu
 
 ### Reset to Kleiner
 
-**Reset to Default (Kleiner)** restores the starting disguise, standing and ducking hulls, and normal owner collision settings. It exits orbit and keeps an active rotation lock. The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
+**Reset to Default (Kleiner)** restores the starting disguise, standing and ducking hulls, and Kleiner's standing pose. The hidden player stays protected from intercepting attacks. A reset exits orbit and keeps an active rotation lock. The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
 
 Run `lua tests/selector_client.lua replace reset` to exercise both buttons with mocked VGUI. Run [tests/reset_default.lua](../tests/reset_default.lua) alone in the disposable selector setup. It temporarily changes the rotation support setting. The test checks clearance, ownership, fractional health, hull restoration, repeated use, lock behavior, recopying, death and the next round.
 
@@ -68,13 +68,22 @@ The same measurements held on `gm_flatgrass`. Both standing and crouched boxes m
 
 ## Hit registration
 
-Hunter shots use the copied model's physics shape. Phase 2.9 keeps the owner's normal collision group so moving doors and platforms can act on the player. The server sets [FSOLID_CUSTOMBOXTEST](https://wiki.facepunch.com/gmod/Enums/FSOLID) on the hidden owner and reduces only the single bone of the invisible antlion gib. Scaling the whole player would also shrink the box that doors push against.
+Hunter shots use the copied model's physics shape. The server keeps the owner's normal movement hull and collision group for doors and platforms. It sets both [FSOLID_CUSTOMRAYTEST and FSOLID_CUSTOMBOXTEST](https://wiki.facepunch.com/gmod/Enums/FSOLID) on the hidden player. This lets crowbar swings and blast visibility checks reach the disguise. Only native damage to the disguise reduces its health, even when the engine also reports the same explosion on the player.
 
-At disguise time a downward trace through the middle of the copy locates a surface. The server places the tiny owner hitbox just under it so shots through the feet from below reach the disguise first. A model with an open center falls back to half height. An exact shot through a gap can still intersect this small hitbox. Removal restores the original bone scale, position and collision flag.
+The server shrinks the invisible player's single bone and places it inside Kleiner's torso. When copying a prop, a downward trace locates a surface in the middle of the model. The tiny owner hitbox sits just inside that surface, or at half height for a model with an open center. An exact shot through a gap can still intersect the tiny hitbox. Removal restores the original bone scale, position and collision flags.
+
+Kleiner uses a standing [animation sequence](https://wiki.facepunch.com/gmod/Entity:ResetSequence) after spawn and reset. Independent disguises use [lag compensation](https://wiki.facepunch.com/gmod/Entity:SetLagCompensated). When rotation support is disabled, the default model follows its parent and uses the player's compensation. After a live upgrade from Phase 3.3, test with fresh spawns so each disguise gets the new flags and pose.
 
 On `gm_flatgrass`, the [hit registration test](../tests/hit_registration.lua) compared each disguise with a stationary physics object of the same model and angle. Each case samples three 13 × 13 grids in both directions. The six cases cover a can, barrel, couch at 0° and 45°, a table at 90° and a change back to the can. All 6,084 samples agreed on hits and misses, with no owner interceptions or depth differences over half a unit. The reference is the object's physics mesh. Fine visual details can differ, and the test does not simulate network latency.
 
-To repeat, use the disposable server setup below with `tests/hit_registration.lua` instead of `tests/disguises.lua`, hostname `PH-Hit-Test` and map `gm_flatgrass`. Expect seven `[PH23] PASS` lines followed by `[PH23] DONE`. The final check covers movement and owner cleanup after death.
+To repeat, use the disposable server setup below with `tests/hit_registration.lua`, hostname `PH-Hit-Test` and map `gm_flatgrass`. Expect eight `[PH23] PASS` lines followed by `[PH23] DONE`. The first check covers Kleiner at seven heights. The final check covers movement and owner cleanup after death.
+
+Run each weapon test separately with the same disposable server setup on `gm_flatgrass`. Both use real attacks by bots. Testing a remote player's aim under network delay still requires a connected client.
+
+| Test | Hostname | Expected result |
+| --- | --- | --- |
+| [SMG, revolver, shotgun and crowbar](../tests/hunter_shots_server.lua) | `PH-Shots-Test` | Six passes and `[PH34S] DONE`, including an intentional miss, solid cover and a moving target. |
+| [SMG grenades](../tests/hunter_grenade_server.lua) | `PH-Grenade-Test` | Nine passes and `[PH34G] DONE`. Each explosion damages both a direct target and a distant target once. The lethal hit gives one kill and one configured health reward. |
 
 ## Doors and moving platforms
 

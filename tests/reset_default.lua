@@ -51,7 +51,7 @@ local function inspect(gm, pl, hunter)
         local a,b = pl:GetHull()
         local c,d = pl:GetHullDuck()
         check(a==low and b==high and c==duckLow and d==duckHigh, "standing and ducking hulls restored")
-        check(not pl.PHHullHeight and not pl.PHOrbit and not pl.PHOwnerCollision
+        check(not pl.PHHullHeight and not pl.PHOrbit and pl.PHOwnerCollision and prop:IsLagCompensated()
             and pl:GetManipulateBoneScale(0)==bone and pl:GetManipulateBonePosition(0)==pose, "orbit, collision and bone state restored")
         check(pl.lockRotation and math.abs(math.AngleDifference(prop:GetAngles().y,yaw))<0.1, "locked yaw retained")
         check(not gm:ResetDefaultProp(pl) and gm:SelectorUsesLeft(pl)==4, "no duplicate reset")
@@ -60,13 +60,20 @@ local function inspect(gm, pl, hunter)
         local saved = support:GetInt()
         support:SetInt(0)
         gm:SetupPropRotation(pl)
-        check(gm:ResetDefaultProp(pl) and prop:GetParent()==pl and not pl.lockRotation,
+        check(gm:ResetDefaultProp(pl) and prop:GetParent()==pl and not prop:IsLagCompensated() and not pl.lockRotation,
             "default parenting restored with lock support disabled")
         support:SetInt(saved)
         gm:SetupPropRotation(pl)
         can:Remove()
-        prop:TakeDamage(75,hunter,hunter)
-        check(not pl:Alive() and not IsValid(pl.ph_prop) and not gm:ResetDefaultProp(pl), "lethal damage and dead reset")
+        timer.Simple(0.2, function()
+            if #player.GetHumans()>0 or not IsValid(pl) or not IsValid(prop) then return end
+            local at = pl:GetPos() + Vector(0,0,28)
+            local tr = util.TraceLine({start=at-Vector(80,0,0), endpos=at+Vector(80,0,0),
+                mask=MASK_SHOT, ignoreworld=true, filter=function(e) return e==pl or e==prop end})
+            check(tr.Entity==prop and prop:IsLagCompensated(), "Kleiner lower body registers after reset")
+            prop:TakeDamage(75,hunter,hunter)
+            check(not pl:Alive() and not IsValid(pl.ph_prop) and not gm:ResetDefaultProp(pl), "lethal damage and dead reset")
+        end)
     end)
 end
 

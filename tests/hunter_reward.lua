@@ -21,8 +21,8 @@ function player:GetClass() return "player" end
 function player:IsPlayer() return true end
 function player:Team() return self.team end
 function player:Alive() return not self.dead end
-function player:IsObserver() return false end
-function player:HasGodMode() return false end
+function player:IsObserver() return self.observing end
+function player:HasGodMode() return self.god end
 function player:Name() return "Bot" end
 player.Nick=player.Name
 player.GetActiveWeapon=noop
@@ -42,6 +42,13 @@ local function check(hp,bonus,expected,trap)
     local prop=setmetatable({health=10,GetOwner=function() return victim end},{__index=env.ENT})
     victim.ph_prop=prop
     local before=notices
+    for _, guard in ipairs({{victim,"god"}, {victim,"observing"}, {hunter,"PHHunterHiding"},
+        {hunter,"observing"}, {hunter,"dead"}, {gm,"NoPlayerDamage"}}) do
+        guard[1][guard[2]]=true
+        prop:OnTakeDamage(damage(hunter,10))
+        guard[1][guard[2]]=nil
+        assert(prop.health==10 and not victim.dead and hunter.frags==0 and notices==before,guard[2])
+    end
     env.HUNTER_KILL_BONUS=1
     prop:OnTakeDamage(damage(hunter,4))
     assert(victim.hp==6 and hunter.hp==hp and hunter.frags==0 and victim.deaths==0 and notices==before)

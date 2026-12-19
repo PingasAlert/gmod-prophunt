@@ -69,8 +69,14 @@ local function inspect(pl)
     pl:RemoveFlags(FL_DUCKING)
     assert(pl:IsOnGround() and not pl:Crouching(), "Expected a standing bot")
     local group = pl:GetCollisionGroup()
-    local flags = pl:GetSolidFlags()
-    local scale, position = pl:GetManipulateBoneScale(0), pl:GetManipulateBonePosition(0)
+    local original = assert(pl.PHOwnerCollision)
+    assert(pl.ph_prop:IsLagCompensated())
+    local at, scan = pl:GetPos(), probe(pl.ph_prop, pl)
+    for _, z in ipairs({2, 10, 24, 32, 42, 55, 65}) do
+        local target = scan(at + Vector(-120,0,z), at + Vector(120,0,z))
+        assert(target.Entity == pl.ph_prop, "Kleiner missed at height " .. z)
+    end
+    print("[PH23] PASS Kleiner at seven heights")
     local index = 0
     local function nextCase()
         index = index + 1
@@ -96,9 +102,10 @@ local function inspect(pl)
                 assert(samples > 0 and worst < 0.05, "Disguise trailed movement by " .. worst)
                 pl:KillSilent()
                 assert(pl:GetCollisionGroup()==group and not IsValid(pl.ph_prop), "Owner reset failed")
-                assert(pl:GetManipulateBoneScale(0)==scale and pl:GetManipulateBonePosition(0)==position,
+                assert(pl:GetManipulateBoneScale(0)==original.scale and pl:GetManipulateBonePosition(0)==original.position,
                     "Owner bone transform leaked")
-                assert(bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMBOXTEST)==bit.band(flags, FSOLID_CUSTOMBOXTEST),
+                assert((bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMBOXTEST)~=0)==original.customBox and
+                    (bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMRAYTEST)~=0)==original.customRay,
                     "Owner collision flag leaked")
                 print("[PH23] PASS movement and owner reset")
                 print("[PH23] DONE")
@@ -117,6 +124,7 @@ local function inspect(pl)
         pl:SetEyeAngles(Angle(0,yaw,0))
         GAMEMODE:PlayerUse(pl,source)
         assert(pl.ph_prop:GetModel() == source:GetModel(), "Failed to copy "..model)
+        assert(pl.ph_prop:IsLagCompensated())
         GAMEMODE:UpdatePropPose(pl,pl.ph_prop,yaw)
         pl.lockRotation=true
         timer.Simple(0.2,function()

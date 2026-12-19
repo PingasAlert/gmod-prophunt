@@ -127,6 +127,10 @@ Healing stops at 100 HP. For example, a 17 HP bonus takes a Hunter from 20 to 37
 
 Run `lua tests/hunter_reward.lua` for damage and scoring checks. For the [dedicated reward test](tests/hunter_reward_server.lua), follow the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Reward-Test` and map `gm_flatgrass`. Six bots play two rounds. Expect 19 passes and `[PH33] DONE`.
 
+## Hunter hit registration
+
+The visible disguise takes Hunter damage. An SMG grenade can hit several Props, with damage falling off at a distance. Each Prop takes the explosion once. Crowbar swings can reach the visible model, and shots can hit Kleiner's lower body after spawn or reset. See [hit registration and weapon tests](docs/disguises.md#hit-registration).
+
 ## Round timing
 
 The round controller uses named, one-shot timers for lobby checks, round starts, round clocks and between-round breaks. Each callback checks the round it belongs to before changing state. A round can finish only once, so delayed death checks and the clock cannot award two results. The server checks the adjusted timer before publishing a new HUD deadline. A game length of zero or less means unlimited time.

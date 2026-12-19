@@ -23,6 +23,8 @@ function GM:SetupPropRotation(pl)
     pl.usesNewRotation = support:GetBool()
     self:SyncRotationHUD(pl)
     if not pl.usesNewRotation and not prop.PHShape then
+        -- A parented model follows the player's own lag compensation.
+        prop:SetLagCompensated(false)
         prop:SetParent(pl)
         prop:SetLocalPos(vector_origin)
         prop:SetLocalAngles(angle_zero)
@@ -31,6 +33,7 @@ function GM:SetupPropRotation(pl)
 
     -- A copied model must remain independent for accurate hit traces.
     if IsValid(prop:GetParent()) then prop:SetParent(nil) end
+    prop:SetLagCompensated(true)
     self:UpdatePropPose(pl, prop, self:GetPropYaw(pl, prop))
     if pl.usesNewRotation then
         pl:ChatPrint("Press Reload to lock or unlock your rotation.")

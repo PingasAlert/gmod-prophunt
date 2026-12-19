@@ -153,20 +153,28 @@ function GM:GetPropYaw(pl, prop)
     return prop.PHShape and prop.PHShape.yaw or prop:GetAngles().y
 end
 
--- The invisible player must stay solid for Source pushers. Keep the movement
--- hull full size and tuck the antlion gib's single hitbox inside the copy.
+-- Keep the player solid for pushers. A crowbar swing or blast visibility
+-- trace must reach the disguise without stopping at the movement hull.
 -- A zero bone scale makes Source's hitbox transform singular.
-local function protectOwner(pl, prop, height)
+function GM:ProtectPropOwner(pl, prop)
     if not pl.PHOwnerCollision then
         pl.PHOwnerCollision = {
             scale = pl:GetManipulateBoneScale(0),
             position = pl:GetManipulateBonePosition(0),
+            customRay = bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMRAYTEST) ~= 0,
             customBox = bit.band(pl:GetSolidFlags(), FSOLID_CUSTOMBOXTEST) ~= 0
         }
+        pl:AddSolidFlags(FSOLID_CUSTOMRAYTEST)
         pl:AddSolidFlags(FSOLID_CUSTOMBOXTEST)
         pl:ManipulateBoneScale(0, Vector(0.001, 0.001, 0.001))
     end
 
+    if not prop.PHShape then
+        -- Tuck the invisible player's tiny hitbox inside Kleiner's torso.
+        pl:ManipulateBonePosition(0, Vector(0, 0, 40))
+        return
+    end
+    local height = prop.PHShape.high.z
     -- The center of a table can be empty. Find its top surface once per
     -- disguise and move just inside it, away from shots coming from below.
     local feet = pl:GetPos()
@@ -255,10 +263,10 @@ function GM:ResetDefaultProp(pl)
     end
 
     local yaw = self:GetPropYaw(pl, prop)
-    pl:RestorePropCollision()
     self:ResetPropHull(pl)
     prop.PHShape = nil
-    prop:SetModel("models/player/kleiner.mdl")
+    prop:SetDefaultModel()
+    self:ProtectPropOwner(pl, prop)
     prop:SetSkin(0)
     appearance(prop)
     prop:SetSolid(SOLID_BBOX)
@@ -288,12 +296,15 @@ function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume, target)
     prop.PHShape = shape
     -- Parenting can make model traces use the player's origin. The pose hook
     -- already follows the player, including when rotation locking is disabled.
-    if IsValid(prop:GetParent()) then prop:SetParent(nil) end
+    if IsValid(prop:GetParent()) then
+        prop:SetParent(nil)
+        prop:SetLagCompensated(true)
+    end
     prop:SetModel(model)
     prop:SetSkin(skin)
     appearance(prop, target)
     prop:SetSolid(SOLID_VPHYSICS)
     place(pl, prop, shape)
-    protectOwner(pl, prop, shape.high.z)
+    self:ProtectPropOwner(pl, prop)
     return true
 end

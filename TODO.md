@@ -59,7 +59,7 @@ The two-player LAN check is tracked under 1.8.
 - [x] 3.2 [Apply wrong-prop penalties only to confirmed physics prop damage](README.md#wrong-prop-penalties).
   - [x] Check doors, zero damage, canceled hits, shotgun pellets, multiple targets, live settings and lethal penalties.
 - [x] 3.3 [Configure Hunter elimination rewards](README.md#elimination-rewards).
-- [ ] 3.4 Improve Hunter-to-Prop damage registration.
+- [x] 3.4 [Improve Hunter-to-Prop damage registration](docs/disguises.md#hit-registration).
 - [ ] 3.5 Review flashlight functionality.
 - [ ] 3.6 Implement configurable gameplay balancing.
 - [ ] 3.7 Test Hunter and Prop interactions.

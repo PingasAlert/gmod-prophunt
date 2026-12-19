@@ -13,6 +13,7 @@ local function player()
     local pl = {yaw=0,usesNewRotation=true}
     function pl:IsPlayer() return true end
     function pl:Alive() return true end
+    function pl:HasGodMode() return false end
     function pl:IsObserver() return false end
     function pl:Team() return 2 end
     function pl:IsBot() return false end
@@ -62,7 +63,7 @@ local function loadRealm(isClient)
         TEAM_PROPS=2, BANNED_PROP_MODELS={"models/banned.mdl"},
         USABLE_PROP_ENTITIES={"prop_physics","prop_physics_multiplayer"},
         table={HasValue=function(t,v) for _,x in ipairs(t) do if x==v then return true end end return false end},
-        FSOLID_CUSTOMBOXTEST=2, SOLID_VPHYSICS=6, bit={band=function(a,b) return a & b end},
+        FSOLID_CUSTOMRAYTEST=1, FSOLID_CUSTOMBOXTEST=2, SOLID_VPHYSICS=6, bit={band=function(a,b) return a & b end},
         LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
         math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
         player={Iterator=function() return ipairs(roster) end},
@@ -113,8 +114,9 @@ assert(not gm:TryPropDisguise(server,source))
 assert(not prop.model and prop.health==75 and sends==0 and not server.PHOwnerCollision)
 blocked=false
 assert(gm:TryPropDisguise(server,source))
-assert(server.flags==18 and prop.solid==6 and server.bonePosition.z==21.75)
-assert(not server.PHOwnerCollision.customBox and server.PHOwnerCollision.scale==Vector(1,1,1))
+assert(server.flags==19 and prop.solid==6 and server.bonePosition.z==21.75)
+assert(not server.PHOwnerCollision.customBox and not server.PHOwnerCollision.customRay)
+assert(server.PHOwnerCollision.scale==Vector(1,1,1))
 assert(prop.pos==Vector(5,12,39) and server.hp==75)
 assert(client.low==Vector(-10,-20,0) and client.high==Vector(10,20,30))
 gm:UpdatePropPose(server,prop,0)

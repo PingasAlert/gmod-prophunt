@@ -29,6 +29,7 @@ function CLASS:OnSpawn(pl)
 	pl.ph_prop:SetOwner(pl)
 	
 	pl.ph_prop.max_health = 100
+	GAMEMODE:ProtectPropOwner(pl, pl.ph_prop)
 	GAMEMODE:SetupPropRotation(pl)
 end
 

@@ -7,11 +7,21 @@ AddCSLuaFile("shared.lua")
 include("shared.lua")
 
 
--- Called when the entity initializes
+function ENT:SetDefaultModel()
+	self:SetModel("models/player/kleiner.mdl")
+	-- Sequence zero is a ragdoll. Wait for the model change before putting
+	-- the server's hitboxes in the standing pose, including after a reset.
+	timer.Simple(0, function()
+		if not IsValid(self) or self.PHShape then return end
+		self:ResetSequence("idle_all_01")
+		self:SetCycle(0)
+	end)
+end
+
 function ENT:Initialize()
-	self:SetModel("models/player/Kleiner.mdl")
+	self:SetDefaultModel()
 	self.health = 100
-end 
+end
 
 
 -- The disguise owns its health. Only the current owner's live disguise
@@ -19,11 +29,11 @@ end
 function ENT:OnTakeDamage(dmg)
 	local pl = self:GetOwner()
 	local attacker = dmg:GetAttacker()
-	if not GAMEMODE:InRound() or dmg:GetDamage() <= 0 then return end
+	if not GAMEMODE:InRound() or GAMEMODE.NoPlayerDamage or dmg:GetDamage() <= 0 then return end
 	if not IsValid(pl) or not pl:IsPlayer() or pl:Team() ~= TEAM_PROPS
-		or not pl:Alive() or pl.ph_prop ~= self then return end
+		or not pl:Alive() or pl:IsObserver() or pl:HasGodMode() or pl.ph_prop ~= self then return end
 	if not IsValid(attacker) or not attacker:IsPlayer() or attacker:Team() ~= TEAM_HUNTERS
-		or not attacker:Alive() or attacker:IsObserver() then return end
+		or not attacker:Alive() or attacker:IsObserver() or attacker.PHHunterHiding then return end
 
 	self:ApplyPropDamage(dmg, attacker)
 end
