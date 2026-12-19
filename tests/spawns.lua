@@ -153,6 +153,14 @@ h.PHHunterStart=saved
 h.pos=vector(1100,0,90)
 gm:CheckHunterSpawn(h)
 assert(h.pos.x==1300 and h.pos.z==1, "avoid the full width of a Prop hiding near the original marker")
+h.PHHunterStart=saved
+h.pos=saved
+gm:CheckHunterSpawn(h)
+assert(h.pos.x==1300 and h.pos.z==1, "a grounded Hunter must also clear a wide Prop missed by the movement trace")
+hiding.pos=vector(1036,0,1)
+h.pos=saved
+gm:CheckHunterSpawn(h)
+assert(h.pos==saved, "touching hulls do not overlap")
 h.pos=vector(1300,0,90)
 h.PHHunterHiding=nil
 gm:CheckHunterSpawn(h)

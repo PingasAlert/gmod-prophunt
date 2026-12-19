@@ -165,25 +165,27 @@ function GM:CheckHunterSpawn(ply)
     local planned = ply.PHHunterStart
     ply.PHHunterStart = nil
     if not ply.PHHunterHiding or ply:Team() ~= TEAM_HUNTERS or not ply:Alive() then return end
-    local here = ply:GetPos()
-    local starts = {taken = {}}
-    local floor = landing(here, starts, ply)
-    if floor and math.abs(floor.z - here.z) <= 2 then return end
 
-    -- Movement traces can miss players. A Prop hiding at the original start
-    -- can now be much wider than the standing hull reserved at round start.
-    starts = collectStarts()
-    starts.occupied = {}
+    -- Movement traces can miss players. Check live hulls at the Hunter's
+    -- current position as well as at any fallback, even on level ground.
+    local occupied = {}
     for _, other in ipairs(player.GetAll()) do
         if other ~= ply and other:Alive() and not other:IsObserver() then
             local low, high = other:GetHull()
             if other:Crouching() then low, high = other:GetHullDuck() end
             local pos = other:GetPos()
-            starts.occupied[#starts.occupied + 1] = {low = pos + low, high = pos + high}
+            occupied[#occupied + 1] = {low = pos + low, high = pos + high}
         end
     end
+    local here = ply:GetPos()
+    local starts = {taken = {}, occupied = occupied}
+    local floor = landing(here, starts, ply)
+    if floor and math.abs(floor.z - here.z) <= 2 then return end
+
     local dest = planned and landing(planned, starts, ply)
     if not dest then
+        starts = collectStarts()
+        starts.occupied = occupied
         local _, alternate = selectStart(ply, starts)
         dest = alternate
     end

@@ -12,7 +12,7 @@ local function marker(pos)
     return ent
 end
 
-local function inspect(gm, h)
+local function inspect(gm, h, p)
     local floor = util.TraceLine({start=Vector(2000,2000,-9000), endpos=Vector(2000,2000,-15000),
         mask=MASK_SOLID_BRUSHONLY})
     assert(floor.HitWorld and floor.HitNormal.z > 0.99)
@@ -47,6 +47,20 @@ local function inspect(gm, h)
     check(h:Alive() and a == low and b == high and not obstructed(h:GetPos()),
         "normal standing hull is clear")
 
+    -- A passable Prop can overlap a grounded Hunter without blocking a trace.
+    -- Run the release check before either bot can move or unstuck can intervene.
+    local original = p:GetPos()
+    roof:SetPos(other + Vector(500,0,54))
+    local overlap = h:GetPos() + Vector(12,0,0)
+    p:SetPos(overlap)
+    gm:CheckHunterSpawn(h)
+    check(h.PHHunterHiding and h:IsFrozen() and h:GetPos():Distance(ground)<2
+        and p:Alive() and p:GetPos():Distance(overlap)<1,
+        "grounded Hunter moves clear of an overlapping Prop without moving the Prop")
+    p:SetPos(original)
+    roof:SetPos(ground + Vector(0,0,54))
+    h:Spawn()
+
     -- Simulate a ceiling dropping onto the selected start during hiding.
     timer.Simple(2, function()
         if #player.GetHumans()>0 or not IsValid(h) then return end
@@ -77,8 +91,10 @@ hook.Add("InitPostEntity", "PHSpawn", function()
         if #player.GetHumans() > 0 then timer.Remove("PHSpawnReady") return end
         if not GAMEMODE:InRound() or not timer.Exists("RoundEndTimer") then return end
         local h = team.GetPlayers(TEAM_HUNTERS)[1]
+        local p = team.GetPlayers(TEAM_PROPS)[1]
         if not IsValid(h) or not h:IsBot() or not h:Alive() then return end
+        if not IsValid(p) or not p:IsBot() or not p:Alive() or not IsValid(p.ph_prop) then return end
         timer.Remove("PHSpawnReady")
-        inspect(GAMEMODE, h)
+        inspect(GAMEMODE, h, p)
     end)
 end)
