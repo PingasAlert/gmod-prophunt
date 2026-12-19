@@ -89,9 +89,11 @@ At round start the server [rebuilds the spawn list](addons/prophunt_original/gam
 
 Players get first choice of their team's markers, then shared starts such as `info_player_start` and `info_player_deathmatch`. A standing player must fit, and spots already assigned this round are reserved. When markers run out, the server checks nearby ground up to 96 units away before trying the other team's starts. It never asks the engine to kill an occupant to make room.
 
-If no position passes those checks, the server logs the map and player ID and leaves placement to the engine. Check the map's start entities if you see `[Prop Hunt] No clear spawn` in the server console.
+The server checks up to 48 units below each candidate for walkable ground, support under the player's center and room to stand. Just before the blindfold comes off, it checks each Hunter again. If a Hunter is trapped or suspended, the server tries their original spot, then searches for another clear start. This recovery runs once per release.
 
-Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes.
+If no position passes the initial checks, the server logs the map and player ID and leaves placement to the engine. If recovery fails, the Hunter is unlocked in place. Check the map's start entities if the console reports `[Prop Hunt] No clear spawn` or `[Prop Hunt] No clear Hunter start at release`.
+
+Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes. For an in-game test, place `tests/spawns_server.lua` in `garrysmod/lua/autorun/server/` on an empty disposable LAN server named `PH-Spawns-Test`. Start `prop_hunt` on `gm_flatgrass` and look for six `[PHSpawn] PASS` lines followed by `[PHSpawn] DONE`.
 
 ## Hunter loadout
 

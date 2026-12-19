@@ -46,7 +46,9 @@ function CLASS:OnSpawn(pl)
 		pl:Blind(true)
 		pl:Lock()
 		timer.Simple(unlock_time, function()
-			if isCurrentHunter() then GAMEMODE:ReleaseHunter(pl) end
+			if not isCurrentHunter() then return end
+			GAMEMODE:CheckHunterSpawn(pl)
+			GAMEMODE:ReleaseHunter(pl)
 		end)
 	end
 end
