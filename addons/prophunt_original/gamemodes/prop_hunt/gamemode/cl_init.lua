@@ -8,6 +8,7 @@ include("cl_prop_orbit.lua")
 include("cl_selector.lua")
 include("cl_scoreboard.lua")
 include("cl_main_menu.lua")
+include("cl_taunts.lua")
 
 include("prop_hunt/settings.lua").bindClient()
 

@@ -90,7 +90,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Share one window between the welcome screen and F1. Open the team picker when the welcome screen closes.
   - [x] Show current controls and active server rules, including live balance changes.
   - [x] Keep voting and team selection available and let living Props open the Prop Selector during a round.
-- [ ] 4.5 Integrate the custom Taunt Menu.
+- [x] 4.5 Integrate the custom [Taunt Menu](README.md#taunts) with default Derma.
+  - [x] Support C, F1, chat and optional ULX targeting for living Hunters and Props.
+  - [x] Load the server's custom Ogg sounds with sortable durations, pitch controls and a pinned list.
+  - [x] Enforce the manual cooldown on the server and expose it in the LAN developer menu.
 - [ ] 4.6 Add automatic taunt settings.
 - [ ] 4.7 Add taunt favorites and search.
 - [ ] 4.8 Improve the spectator interface.

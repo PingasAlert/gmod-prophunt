@@ -1,0 +1,95 @@
+-- Manual playback for the project's custom Taunt Menu. Only the server
+-- selects the actual sound path and the player who emits it.
+local catalog = include("sv_taunt_catalog.lua")
+
+util.AddNetworkString("PH_TauntOpen")
+util.AddNetworkString("PH_TauntList")
+util.AddNetworkString("PH_TauntPlay")
+util.AddNetworkString("PH_TauntWait")
+
+local function eligible(pl)
+    if not GAMEMODE:InRound() or not pl:Alive() or pl:IsObserver() then return false end
+    return pl:Team() == TEAM_PROPS or pl:Team() == TEAM_HUNTERS
+end
+
+local function remaining(pl)
+    return math.max(0, (pl.PHNextTaunt or 0) - CurTime())
+end
+
+function GM:OpenTauntMenu(pl)
+    if not IsValid(pl) or not pl:IsPlayer() or CurTime() < (pl.PHNextTauntOpen or 0) then return end
+    pl.PHNextTauntOpen = CurTime() + 0.6
+    if not eligible(pl) then
+        pl:ChatPrint("Only living Props and Hunters can use taunts during a round.")
+        return
+    end
+
+    -- Bind choices to this menu, life, round and version of the sound list.
+    local token = (pl.PHLastTauntToken or 0) % 65535 + 1
+    pl.PHLastTauntToken = token
+    pl.PHTauntOffer = {token=token, team=pl:Team(), round=self.PHRoundGeneration, catalog=catalog}
+    net.Start("PH_TauntList")
+    net.WriteUInt(token, 16)
+    net.WriteFloat(remaining(pl))
+    net.WriteUInt(#catalog, 10)
+    for _, sound in ipairs(catalog) do
+        net.WriteString(sound.path)
+        net.WriteUInt(math.floor(sound.duration * 10 + 0.5), 16)
+    end
+    net.Send(pl)
+end
+
+net.Receive("PH_TauntOpen", function(bits, pl)
+    if bits == 0 then GAMEMODE:OpenTauntMenu(pl) end
+end)
+concommand.Add("ph_tauntmenu", function(pl) GAMEMODE:OpenTauntMenu(pl) end)
+hook.Add("PlayerSay", "PH_TauntMenu", function(pl, text)
+    if text:lower():Trim() ~= "!tauntmenu" then return end
+    GAMEMODE:OpenTauntMenu(pl)
+    return ""
+end)
+
+net.Receive("PH_TauntPlay", function(bits, pl)
+    if bits ~= 34 or not IsValid(pl) or not eligible(pl) then return end
+    local offer = pl.PHTauntOffer
+    if not offer or offer.catalog ~= catalog or offer.team ~= pl:Team()
+        or offer.round ~= GAMEMODE.PHRoundGeneration or offer.token ~= net.ReadUInt(16) then return end
+    local sound = catalog[net.ReadUInt(10)]
+    if not sound then return end
+    local pitch = math.Clamp(net.ReadUInt(8), 50, 255)
+    local now = CurTime()
+    if remaining(pl) == 0 then
+        pl.PHNextTaunt = now + TAUNT_DELAY
+        pl:EmitSound(sound.path, 100, pitch, 1, CHAN_AUTO)
+    else
+        -- Bound replies to repeated requests without delaying a ready taunt.
+        if now < (pl.PHNextTauntReply or 0) then return end
+        pl.PHNextTauntReply = now + 0.25
+    end
+    net.Start("PH_TauntWait")
+    net.WriteUInt(offer.token, 16)
+    net.WriteFloat(remaining(pl))
+    net.Send(pl)
+end)
+
+local function invalidate(pl)
+    pl.PHTauntOffer = nil
+end
+hook.Add("PlayerSpawn", "PH_TauntMenu", invalidate)
+hook.Add("PostPlayerDeath", "PH_TauntMenu", invalidate)
+hook.Add("OnPlayerChangedTeam", "PH_TauntMenu", invalidate)
+
+-- Keep the original optional admin command. The public chat shortcut above
+-- is self-only and also works on servers without ULX.
+local function registerULX()
+    if not ulx or not ulx.command or not ULib or not ULib.cmds or ulx.tauntmenu then return end
+    function ulx.tauntmenu(caller, target)
+        GAMEMODE:OpenTauntMenu(target or caller)
+    end
+    local cmd = ulx.command("Taunts", "ulx tauntmenu", ulx.tauntmenu)
+    cmd:addParam{type=ULib.cmds.PlayerArg, ULib.cmds.optional}
+    cmd:defaultAccess(ULib.ACCESS_ADMIN)
+    cmd:help("Open the Taunt Menu for yourself or another player.")
+end
+hook.Add("Initialize", "PH_TauntMenu", registerULX)
+registerULX()

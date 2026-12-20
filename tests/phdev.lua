@@ -202,7 +202,7 @@ assert(clockText == "04:21" and roundText:find("HUNTING") and buttons["-30 s"]:I
 local function checkLayout(scrolling)
     local bars = {}
     for _,p in ipairs(nodes) do if p.OnCursorMoved then bars[#bars+1] = p end end
-    assert(#bars == 7, "show both Hunter settings, hide the inactive stock taunt cooldown")
+    assert(#bars == 8, "show both Hunter settings and the live taunt cooldown")
     -- Wire order and visual order differ. Exercise controls in top-to-bottom order.
     table.sort(bars, function(a,b) return a.parent.y < b.parent.y end)
     local body = bars[1].parent.parent
@@ -229,37 +229,41 @@ local function slide(i, fraction)
     bar:OnMouseReleased()
     paint()
 end
-sliders[7].parent.addButton:DoClick()
+sliders[8].parent.addButton:DoClick()
 assert(ui.model.draft.pause == 9)
 slide(3, 0)
-slide(4, 1)
+assert(ui.model.draft.taunt == 1)
+slide(3, 1)
+sliders[3].parent.addButton:DoClick()
+assert(ui.model.draft.taunt == 30, "cap taunt cooldown at 30 seconds")
+slide(4, 0)
+slide(5, 1)
 assert(ui.model.draft.hunterHealth == 1 and ui.model.draft.hunterGrenades == 3)
-sliders[4].parent.addButton:DoClick()
+sliders[5].parent.addButton:DoClick()
 assert(ui.model.draft.hunterGrenades == 3, "cap grenade stepper")
 slide(2, 0.37)
 assert(ui.model.draft.reward == 37 and buttons.Apply:IsEnabled())
 buttons.Revert:DoClick()
 assert(ui.model.draft.pause == 8 and ui.model.draft.reward == 100)
 assert(ui.model.draft.hunterHealth == 100 and ui.model.draft.hunterGrenades == 1)
-ui.model.saved.taunt = 9
-buttons.Defaults:DoClick()
-assert(ui.model.draft.taunt == 9, "defaults preserve the hidden cooldown")
-ui.model.saved.taunt = ui.model.initial.taunt
-buttons.Revert:DoClick()
+assert(ui.model.draft.taunt == 2)
+sliders[3].parent.addButton:DoClick()
+paint()
+assert(ui.model.draft.taunt == 3 and buttons.Apply:IsEnabled())
 slide(1, 0.2)
 assert(ui.model.draft.penalty == 10)
 slide(2, 0)
 assert(ui.model.draft.reward == 0)
-slide(3, 1)
-slide(4, 0)
-assert(ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
+slide(4, 1)
 slide(5, 0)
-assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
+assert(ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
 slide(6, 0)
+assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
+slide(7, 0)
 assert(buttons.Apply:IsEnabled())
 buttons.Apply:DoClick()
 assert(messages[1].name == "PHDev.Apply" and messages[1].bits == 160)
-assert(table.concat(messages[1].items, ",") == "0,10,2,30,3,8,0,200,0", "Apply wire order")
+assert(table.concat(messages[1].items, ",") == "0,10,3,30,3,8,0,200,0", "Apply wire order")
 s.deliver(guest)
 assert(#messages == 0 and config.version == 0)
 -- Even authorized clients must send the complete current layout.
@@ -272,12 +276,14 @@ for _, items in ipairs({{0,10,2,30,3,8}, {0,10,2,30,3,8,0}, {0,10,2,30,3,8,0,100
 end
 -- A complete packet can still contain invalid values. Reject the entire
 -- draft, including live penalty and reward changes, and return fresh state.
-for _, items in ipairs({{0,10,2,30,3,8,0,0,1}, {0,10,2,30,3,8,0,201,1}, {0,10,2,30,3,8,0,100,4}}) do
+for _, items in ipairs({{0,10,2,30,3,8,0,0,1}, {0,10,2,30,3,8,0,201,1}, {0,10,2,30,3,8,0,100,4},
+        {0,10,0,30,3,8,0,100,1}, {0,10,31,30,3,8,0,100,1}}) do
     messages[1] = {name = "PHDev.Apply", bits = 160, items = items}
     s.deliver(owner)
     local response = table.remove(messages, 1)
     assert(response.name == "PHDev.Result3" and response.items[1] == 0)
     assert(config.version == 0 and config.active.reward == 100 and config.active.penalty == 5)
+    assert(config.active.taunt == 2 and s.TAUNT_DELAY == 2)
     assert(config.values.hunterHealth == 100 and config.values.hunterGrenades == 1)
     now = now + 1
 end
@@ -289,6 +295,7 @@ assert(messages[1].name == "PHDev.Result3")
 c.deliver()
 assert(ui.model.version == 1 and config.values.duration == 30)
 assert(ui.model.saved.reward == 0 and ui.model.initial.reward == 100)
+assert(ui.model.saved.taunt == 3 and config.active.taunt == 3 and s.TAUNT_DELAY == 3, "taunt delay is live")
 assert(ui.model.saved.hunterHealth == 200 and ui.model.saved.hunterGrenades == 0)
 assert(config.values.hunterHealth == 200 and config.values.hunterGrenades == 0)
 assert(config.active.hunterHealth == 100 and config.active.hunterGrenades == 1, "loadout staged until next round")
@@ -298,11 +305,13 @@ local active = records[replicated["PHConfig.Active3"]]
 assert(active.hide == 30 and active.reward == 0 and active.hunterHealth == 100 and active.hunterGrenades == 1)
 local oldClient = records[replicated["PHConfig.Active"]]
 assert(oldClient.reward == 0 and oldClient.penalty == 10 and oldClient.hide == 30)
+assert(active.taunt == 3 and oldClient.taunt == 3)
 assert(oldClient.hunterHealth == nil and oldClient.hunterGrenades == nil, "keep six-field clients in sync")
 local late = realm(false)
 late.include("prop_hunt/settings.lua").bindClient()
 late.hooks["PHConfig.Active"]()
 assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300 and late.HUNTER_KILL_BONUS == 0)
+assert(late.TAUNT_DELAY == 3)
 assert(late.HUNTER_START_HEALTH == 100 and late.HUNTER_SMG_GRENADES == 1)
 assert(not D.apply(config.initial, 0))
 assert(config.active.reward == 0 and config.version == 1, "stale edits cannot re-enable rewards")
@@ -320,20 +329,25 @@ s.HUNTER_BLINDLOCK_TIME = 30
 s.hooks["PHConfig.Restore"]()
 assert(s.HUNTER_BLINDLOCK_TIME == 3)
 buttons.Defaults:DoClick()
+assert(ui.model.draft.taunt == 2 and s.TAUNT_DELAY == 3, "defaults only stage the starting cooldown")
 assert(ui.model.draft.hide == 30 and ui.model.draft.duration == 300 and ui.model.draft.reward == 100)
 assert(ui.model.draft.hunterHealth == 100 and ui.model.draft.hunterGrenades == 1)
 buttons.Revert:DoClick()
+assert(ui.model.draft.taunt == 3)
 assert(ui.model.draft.reward == 0 and ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
 buttons["+30 s"]:DoClick()
 assert(messages[1].bits == 17)
 s.deliver(guest)
 assert(#messages == 0)
-nodes, buttons = {}, {}
-c.ScrW, c.ScrH = function() return 800 end, function() return 600 end
-s.commands.phdev(owner)
-c.deliver()
-paint()
-checkLayout(true)
+for _, size in ipairs({{800,600}, {640,480}}) do
+    nodes, buttons = {}, {}
+    c.ScrW, c.ScrH = function() return size[1] end, function() return size[2] end
+    s.commands.phdev(owner)
+    c.deliver()
+    paint()
+    checkLayout(true)
+    assert(ui.model.draft.taunt == 3 and not buttons.Apply:IsEnabled())
+end
 local profile = "prop_hunt/settings.json"
 assert(not next(s.files), "Apply should never write to disk")
 s.commands.ph_config_save(owner)
@@ -346,6 +360,7 @@ local fresh = realm(true, s.files)
 local settings = fresh.GAMEMODE.PHConfig
 assert(settings.version == 0 and fresh.ROUND_TIME == 30 and fresh.HUNTER_BLINDLOCK_TIME == 3)
 assert(settings.initial.reward == 0 and fresh.HUNTER_KILL_BONUS == 0)
+assert(settings.initial.taunt == 3 and fresh.TAUNT_DELAY == 3)
 assert(fresh.HUNTER_START_HEALTH == 200 and fresh.HUNTER_SMG_GRENADES == 0)
 for _, bad in ipairs({"broken", "{bad}", encode({oops = 1}), encode({penalty = -1}),
     encode({hunterHealth = 0}), encode({hunterHealth = 201}), encode({hunterHealth = 1.5}),
@@ -384,6 +399,7 @@ replicated["PHConfig.Active3"] = nil
 replicated["PHConfig.Active"] = legacyJSON
 late.hooks["PHConfig.Active"]()
 assert(late.HUNTER_KILL_BONUS == 100 and late.HUNTER_FIRE_PENALTY == 7 and late.ROUND_TIME == 250)
+assert(legacy.TAUNT_DELAY == 4 and late.TAUNT_DELAY == 4)
 assert(late.HUNTER_START_HEALTH == 100 and late.HUNTER_SMG_GRENADES == 1)
 
 -- Simulate a running map with queued times and the old in-memory storage format.
@@ -432,4 +448,4 @@ assert(current.version == 11 and current.values.hunterGrenades == 0 and current.
 assert(legacy.HUNTER_START_HEALTH == 100 and legacy.ROUND_TIME == 180)
 current.startRound(legacy.GAMEMODE)
 assert(legacy.HUNTER_START_HEALTH == 120 and legacy.HUNTER_SMG_GRENADES == 0 and legacy.ROUND_TIME == 220)
-print("PASS permissions, menu layout, packet validation, Hunter loadouts, persistence, reload and round transitions")
+print("PASS permissions, menu layout, packet validation, live taunt cooldown, Hunter loadouts, persistence, reload and round transitions")

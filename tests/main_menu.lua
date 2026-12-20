@@ -3,7 +3,7 @@ local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H,P,U = 1,2,1001
 local w,h,now = 640,480,0
 local limit,left = 600,125
-local voting,voted,classes,pKey = true,false,{"Prop"},true
+local voting,voted,classes,pKey,cKey = true,false,{"Prop"},true,true
 local flags = {InRound=false,IsEndOfGame=false,InGamemodeVote=false}
 local me = {id=U}
 function me:Team() return self.id end
@@ -65,6 +65,7 @@ local function newClient()
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
         GetConVar=function(k) return {GetBool=function()
             if k=="ph_propselector_p_bind" then return pKey end
+            if k=="ulx_tauntmenu_c_bind" then return cKey end
             assert(k=="fretta_voting_gamemode") return voting
         end} end,
         game={GetMap=function() return "gm_construct" end,MaxPlayers=function() return 16 end},
@@ -101,7 +102,7 @@ local function refresh(gm)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
     checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
-    checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.teams,f.cancel)
+    checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.taunts,f.teams,f.cancel)
     return f
 end
 local function visible(button) return valid(button) and button:IsVisible() end
@@ -113,7 +114,7 @@ for _,close in ipairs({true,false}) do
     local f=refresh(gm)
     gm:ShowHelp()
     assert(refresh(gm)==f and f.joining and f.teams:GetText()=="Choose Team")
-    assert(not visible(f.vote) and not visible(f.cancel))
+    assert(not visible(f.vote) and not visible(f.cancel) and not visible(f.taunts))
     expect("")
     if close then f:Close() else f.teams:DoClick() end
     assert(not valid(f))
@@ -149,11 +150,13 @@ local f=refresh(gm)
 assert(f.clock:GetText()=="02:05 left")
 assert(f.hunters:GetText()==gm.PHGuide.hunters and f.selectorKey:GetText():find("P"))
 gm.PHGuide={hunters="Lose 9 HP.",props="Hide for 25 seconds.",light="Light"}
-pKey=false
+assert(f.tauntKey:GetText()=="C or !tauntmenu")
+pKey,cKey=false,false
 w,h,left=1920,1080,-1
 assert(refresh(gm).clock:GetText()=="Ends after this round")
 assert(f.hunters:GetText()==gm.PHGuide.hunters and f.props:GetText()==gm.PHGuide.props)
 assert(f.selectorKey:GetText()=="!propselector")
+assert(f.tauntKey:GetText()=="!tauntmenu")
 limit=-1
 assert(refresh(gm).clock:GetText()=="No time limit")
 flags.IsEndOfGame=true
@@ -182,6 +185,7 @@ assert(not visible(f.selector) and not visible(f.classButton))
 classes,flags.InRound={"First","Second"},true
 refresh(gm)
 assert(visible(f.classButton) and visible(f.selector) and visible(f.vote) and visible(f.teams) and visible(f.cancel))
+assert(visible(f.taunts))
 f.classButton:DoClick()
 expect("classes")
 classes={"Prop"}
@@ -192,7 +196,15 @@ me.id=H
 f.selector:DoClick()
 expect("")
 assert(not visible(refresh(gm).selector))
+assert(visible(f.taunts))
+f.taunts:DoClick()
+expect("ph_tauntmenu")
+gm:ShowHelp()
+f=refresh(gm)
 me.id,me.dead=P,true
+f.taunts:DoClick()
+expect("")
+assert(not visible(refresh(gm).taunts))
 assert(not visible(refresh(gm).selector))
 me.dead,me.observer=false,true
 assert(not visible(refresh(gm).selector))

@@ -48,7 +48,8 @@ hook.Add("PostDrawTranslucentRenderables", "PHDev.OwnHull", function(depth, sky)
     render.DrawWireframeBox(ply:GetPos(), angle_zero, mins, maxs, mint, false)
 end)
 
-local rowHeight = 45
+-- Keep all eight settings and the hull toggle visible at 720p.
+local rowHeight = 40
 local function makeSlider(parent, y, f, model)
     local row = create("DPanel", parent, 0, y, parent:GetWide(), rowHeight)
     local center = math.floor(rowHeight / 2)
@@ -104,10 +105,9 @@ local function show(model)
     if IsValid(D.frame) then D.frame:Remove() end
     local frame = vgui.Create("DFrame")
     D.frame = frame
-    -- Display order is independent of the wire format. Keep the legacy taunt
-    -- cooldown in profiles and packets only.
+    -- Display order is independent of the wire format.
     local sections = {
-        { title = "LIVE", note = "Takes effect on Apply", keys = {"penalty", "reward"} },
+        { title = "LIVE", note = "Takes effect on Apply", keys = {"penalty", "reward", "taunt"} },
         { title = "HUNTER LOADOUT", note = "Starting next round", keys = {"hunterHealth", "hunterGrenades"} },
         { title = "ROUND TIMING", note = "Starting with the next round or break", keys = {"duration", "hide", "pause"} }
     }
@@ -116,8 +116,8 @@ local function show(model)
         section.y = y
         y = y + headerHeight + #section.keys * rowHeight
     end
-    local hullTop = y + 12
-    local bodyHeight = hullTop + 46 + 12
+    local hullTop = y + 10
+    local bodyHeight = hullTop + 46 + 10
     local fullHeight = bodyHeight + 205
     local w, h = math.min(704, ScrW() - 24), math.min(fullHeight, ScrH() - 24)
     frame:SetSize(w, h)
@@ -194,7 +194,6 @@ local function show(model)
     end
     local function stage(source)
         model.draft = table.Copy(source)
-        model.draft.taunt = model.saved.taunt
         model.note = ""
     end
     button(footer, w - 360, 16, 95, 36, "Defaults", function() stage(model.initial) end)

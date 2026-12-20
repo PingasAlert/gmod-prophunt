@@ -33,7 +33,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **Controls** shows your current bindings and chat commands. If you turn off the **P** shortcut in the Prop Selector, the menu still shows **!propselector**.
 - **Server rules** shows round timing, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 
-From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. Living Props can also open the **Prop Selector** during a round.
+From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
 Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
 
@@ -213,7 +213,19 @@ The test uses bots to check late joins, spectator targets, disguise health, elim
 
 ## Taunts
 
-The built-in F3 random taunt is disabled for both teams. The original sounds remain in the repository. The separate ULX taunt menu has not been installed yet.
+Living Hunters and Props can press **C**, type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
+
+Select a sound and click **Play selected**, or double-click its row. Click **Length** to sort by duration. The pitch slider ranges from 50 to 255 and resets to 100. The server plays the sound from your player and enforces the cooldown, which defaults to two seconds. Reopening the menu keeps the remaining wait.
+
+**Keep on screen** returns control to the game with the list visible. Press **C** to use the list again. You can disable the C shortcut in the menu. This preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
+
+### Installing the sound pack
+
+Place the server's custom Ogg Vorbis files under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. The audio stays outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
+
+The gamemode includes the manual controls from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
+
+Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua` and `lua tests/taunt_client.lua` with Lua 5.4 to check sound discovery, playback rules and the menu.
 
 ## Server configuration
 
@@ -237,7 +249,7 @@ The server uses the original defaults unless a map script or a server profile ov
 | Key | Allowed integers | Unit |
 | --- | --- | --- |
 | `penalty` | 0–50 | HP |
-| `taunt` | 1–30 | seconds, retained for compatibility while stock taunts are disabled |
+| `taunt` | 1–30 | seconds between manual taunts |
 | `duration` | 30–900 | seconds, including hiding |
 | `hide` | 3–120 | seconds |
 | `pause` | 3–30 | seconds |
@@ -268,6 +280,7 @@ Install both add-ons from this checkout together and start the LAN server. Join 
 | −30 s or +30 s | Immediately changes the current round clock. At least five seconds must remain for hunting. |
 | Wrong prop penalty | On **Apply** |
 | Hunter kill bonus | On **Apply**. Set to 0 to disable healing. |
+| Taunt cooldown | The next taunt played after **Apply**. A running cooldown keeps its original duration. |
 | Hunter health and SMG grenades | Next round after **Apply**. The menu shows the queued values. |
 | Total round time and hiding time | Next round after **Apply**. The hiding period counts toward the total. |
 | Between rounds | Next break after **Apply** |

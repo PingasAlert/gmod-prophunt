@@ -78,13 +78,14 @@ local function addControls(tabs)
     control("Change team", bind("gm_showteam"))
     control("Hold for scoreboard", bind("+showscores"))
     control("Toggle flashlight", bind("impulse 100"))
+    local tauntKey = control("Open the Taunt Menu")
     control("Request an unstuck check in chat", "!unstuck")
     heading(controls, "Props", TEAM_PROPS)
     control("Copy the object in your sights", bind("+use"))
     control("Lock or unlock rotation", bind("+reload"))
     control("Toggle orbit camera", bind("+attack2"))
     control("Replace the object in your sights", bind("+walk") .. " + " .. bind("+use"))
-    return control("Open the Prop Selector")
+    return control("Open the Prop Selector"), tauntKey
 end
 
 local function addPages(frame, gm)
@@ -98,7 +99,7 @@ local function addPages(frame, gm)
     heading(guide, "Flashlight")
     frame.light = paragraph(guide, "")
 
-    frame.selectorKey = addControls(tabs)
+    frame.selectorKey, frame.tauntKey = addControls(tabs)
     local rules = page(tabs, "Server rules", "server")
     heading(rules, "Round timing")
     frame.duration = row(rules, "Total round time")
@@ -123,6 +124,8 @@ local function updateGuide(frame, gm)
     end
     local key = GetConVar("ph_propselector_p_bind")
     frame.selectorKey:SetText(key and key:GetBool() and "P or !propselector" or "!propselector")
+    local shortcut = GetConVar("ulx_tauntmenu_c_bind")
+    frame.tauntKey:SetText(shortcut and shortcut:GetBool() and "C or !tauntmenu" or "!tauntmenu")
 end
 
 local function timeLeft(gm)
@@ -136,6 +139,11 @@ end
 local function canChooseProp(pl)
     return IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
         and GetGlobalBool("InRound", false)
+end
+
+local function canTaunt(pl)
+    return IsValid(pl) and (pl:Team() == TEAM_PROPS or pl:Team() == TEAM_HUNTERS)
+        and pl:Alive() and not pl:IsObserver() and GetGlobalBool("InRound", false)
 end
 
 local function hasClasses(gm, pl)
@@ -171,6 +179,11 @@ local function addActions(frame, gm)
         if frame.joining or not canChooseProp(LocalPlayer()) then return end
         frame:Close()
         RunConsoleCommand("ph_propselector")
+    end)
+    frame.taunts = button(frame, "Taunts", "sound", function()
+        if frame.joining or not canTaunt(LocalPlayer()) then return end
+        frame:Close()
+        RunConsoleCommand("ph_tauntmenu")
     end)
 end
 
@@ -214,10 +227,15 @@ local function refresh(frame, gm)
             x = x + width + 6
         end
     end
-    action(frame.vote, canVote(pl), 132)
+    -- Servers with multiple player classes may need to fit all four actions.
+    local compact = frame:GetWide() < 710 and hasClasses(gm, pl) and canChooseProp(pl) and canVote(pl)
+    frame.vote:SetText(compact and "Vote" or "Vote for Change")
+    frame.classButton:SetText(compact and "Class" or "Change Class")
+    action(frame.vote, canVote(pl), compact and 80 or 132)
     frame.vote:SetEnabled(IsValid(pl) and not pl:GetNWBool("WantsVote", false))
-    action(frame.classButton, hasClasses(gm, pl), 118)
+    action(frame.classButton, hasClasses(gm, pl), compact and 80 or 118)
     action(frame.selector, canChooseProp(pl), 118)
+    action(frame.taunts, canTaunt(pl), 88)
     frame.nextUpdate = RealTime() + 0.25
 end
 
