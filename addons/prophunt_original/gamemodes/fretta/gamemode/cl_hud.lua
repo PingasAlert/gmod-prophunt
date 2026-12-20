@@ -29,8 +29,12 @@ function GM:HUDNeedsUpdate()
 	if ( RoundResult != GetGlobalInt( "RoundResult", 0 ) ) then return true end
 	if ( RoundWinner != GetGlobalEntity( "RoundWinner", nil ) ) then return true end
 	if ( IsObserver != LocalPlayer():IsObserver() ) then return true end
-	if ( ObserveMode != LocalPlayer():GetObserverMode() ) then return true end
-	if ( ObserveTarget != LocalPlayer():GetObserverTarget() ) then return true end
+	-- A live observer panel follows the camera itself. Keep the round bar
+	-- and its measured labels in place while switching targets or views.
+	if ( !IsValid( g_FrettaHUD ) || !g_FrettaHUD.TracksObserverView ) then
+		if ( ObserveMode != LocalPlayer():GetObserverMode() ) then return true end
+		if ( ObserveTarget != LocalPlayer():GetObserverTarget() ) then return true end
+	end
 	if ( InVote != GAMEMODE:InGamemodeVote() ) then return true end
 	
 	return false

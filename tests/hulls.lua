@@ -235,6 +235,8 @@ function vec:Rotate(angle)
 end
 function client:Alive() return not self.dead end
 function client:IsObserver() return self.observing end
+function client:GetObserverMode() return self.mode or 0 end
+function client:GetObserverTarget() return self.target end
 function client:FlashlightIsOn() return self.light end
 function client:EyePos() return Vector(10,20,94) end
 function vec:DistToSqr(other)
@@ -254,8 +256,10 @@ function model:DrawModel(flags)
     self.drawn, self.flags, self.blend = self.override or self.network, flags, blend
 end
 local shadow, ssao = 0x40000000, 0x08000000
+local inEye, chase, roaming = 4, 5, 6
 local drawPath="addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/cl_init.lua"
 assert(loadfile(drawPath,"t",{ENT=model,include=noop,LocalPlayer=function() return client end,
+    OBS_MODE_IN_EYE=inEye,OBS_MODE_CHASE=chase,OBS_MODE_ROAMING=roaming,
     STUDIO_SHADOWDEPTHTEXTURE=shadow,STUDIO_SSAODEPTHTEXTURE=ssao,
     bit={band=function(a,b) return a & b end},EyePos=function() return lightPos end,
     render={GetBlend=function() return blend end,SetBlend=function(b) blend=b end},
@@ -308,6 +312,26 @@ assert(model.drawn==model.network and model.flags==shadow, "remote disguise")
 model:Draw(1)
 assert(model.blend==0.8 and blend==0.8, "another player's disguise faded")
 print("PASS predicted owner, rotated offset, flashlight, default disguise, observer and remote rendering")
+
+-- Only the disguise around the currently followed player's eyes blocks the view.
+client.observing,client.mode,client.target=true,inEye,server
+model.model,model.drawn,model.bones="offset",nil,nil
+model:Draw(1)
+assert(not model.drawn and not model.bones and not model.override, "first-person target's disguise blocks the view")
+model.owner=other
+model:Draw(1)
+assert(model.drawn==model.network and model.blend==blend, "first person hid another player's disguise")
+model.owner,client.target,model.drawn=nil,nil,nil
+model:Draw(1)
+assert(model.drawn==model.network, "a missing observer target hid an unowned disguise")
+model.owner,client.target=server,server
+for _,mode in ipairs({chase,roaming}) do
+    client.mode,model.drawn=mode,nil
+    model:Draw(1)
+    assert(model.drawn==model.network and model.blend==blend, "third-person observer lost the disguise")
+end
+client.observing,client.mode,client.target=false,nil,nil
+print("PASS first-person spectator target, other disguises, missing target, chase and free roam")
 
 -- A movement trace can see the floor but miss the Hunter entirely. Move
 -- a 20 x 40 disguise past a 32 x 32 Hunter, with offsets relative to us.

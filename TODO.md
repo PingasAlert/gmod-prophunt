@@ -102,7 +102,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Keep original ULX favorites, including sounds missing from the current server.
   - [x] Filter by name or folder and combine search with Favorites only.
   - [x] Preserve sorting and cooldowns, and clear the selection when a filter hides it.
-- [ ] 4.8 Improve the spectator interface.
+- [x] 4.8 Improve the [spectator interface](README.md#spectator-hud).
+  - [x] Show the camera mode, followed player and team while keeping the original round bar.
+  - [x] Show current controls in the HUD and F1. Remind waiting players when they will spawn.
+  - [x] Clear stale targets after deaths and disconnects. Hide the followed disguise in first person.
 - [ ] 4.9 Improve round-start and victory screens.
 - [ ] 4.10 Add configurable keybinds.
 - [ ] 4.11 Support different resolutions and aspect ratios.

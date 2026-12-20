@@ -67,7 +67,6 @@ end
 
 local function addControls(tabs)
     local controls = page(tabs, "Controls", "keyboard")
-    -- Leave room for both sections at 640x480.
     local function control(title, key)
         local value = row(controls, title, 20)
         if key then value:SetText(key) end
@@ -85,7 +84,12 @@ local function addControls(tabs)
     control("Lock or unlock rotation", bind("+reload"))
     control("Toggle orbit camera", bind("+attack2"))
     control("Replace the object in your sights", bind("+walk") .. " + " .. bind("+use"))
-    return control("Open the Prop Selector"), tauntKey
+    local selectorKey = control("Open the Prop Selector")
+    heading(controls, "Spectating")
+    control("Cycle camera mode", bind("+jump"))
+    control("Next player", bind("+attack"))
+    control("Previous player", bind("+attack2"))
+    return selectorKey, tauntKey
 end
 
 local function addPages(frame, gm)

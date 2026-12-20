@@ -97,6 +97,18 @@ Joining Hunters or Props during a round puts you in observer mode until the next
 
 While observing, use **Jump** to switch between chase, first person and free roam. **Primary fire** and **secondary fire** cycle through targets in either direction. Players on a team can follow living teammates. Spectators can follow either team. If a target dies or leaves, the camera picks another eligible player or returns to free roam.
 
+### Spectator HUD
+
+During a round, the panel at the top shows the camera mode and your current controls. In chase and first person, it also shows the name and team of the player you follow. The original bar at the bottom shows **your** team, the round and the remaining time.
+
+In first person, the spectator camera looks through the followed Prop's disguise. Switch to chase to see the disguise again. Other Props stay visible in both views.
+
+If you joined late or were eliminated, the panel tells you when you can play again. If you chose Spectator, it shows the team selection shortcut. Open **F1 → Controls → Spectating** to check your bindings. The panel hides while the scoreboard, main menu, team picker or developer menu is open.
+
+Run `lua tests/spectator.lua`, `lua tests/hulls.lua` and `lua tests/main_menu.lua` to check camera modes, disguise rendering, team restrictions, key bindings and menu visibility.
+
+### Elimination and hazard damage
+
 A Hunter who eliminates a disguised Prop gets one kill and the [Hunter kill bonus](#elimination-rewards). The Prop gets one death. The server removes the disguise and resets its collision bounds before spectating.
 
 [Hammer hazards](docs/disguises.md#hammer-map-hazards) can damage both teams during rounds. A trap elimination counts as a death and can decide the round. No player earns a kill or bonus health for it.

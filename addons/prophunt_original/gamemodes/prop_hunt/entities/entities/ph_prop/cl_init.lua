@@ -6,7 +6,11 @@ include("shared.lua")
 -- server pose, including its clearance checks and rotation lock.
 function ENT:Draw(flags)
 	local pl = LocalPlayer()
-	if not IsValid(pl) or self:GetOwner() ~= pl or not pl:Alive() or pl:IsObserver() then
+	local owner = self:GetOwner()
+	-- In first person the spectator's camera is inside this player's disguise.
+	if IsValid(pl) and pl:GetObserverMode() == OBS_MODE_IN_EYE and IsValid(owner)
+		and pl:GetObserverTarget() == owner then return end
+	if not IsValid(pl) or owner ~= pl or not pl:Alive() or pl:IsObserver() then
 		self:DrawModel(flags)
 		return
 	end

@@ -22,7 +22,9 @@ end
 local ui={}
 local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
 local function create(class,parent)
-    return setmetatable({class=class,parent=parent,x=0,y=0,w=0,h=0},{__index=ui})
+    local p=setmetatable({class=class,parent=parent,children={},x=0,y=0,w=0,h=0},{__index=ui})
+    if parent then table.insert(parent.children,p) end
+    return p
 end
 function ui:Close() self.removed=true if self.OnClose then self:OnClose() end end
 function ui:MakePopup() self.popup=true end
@@ -43,6 +45,7 @@ function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 function ui:AddSheet(name,panel)
     panel.parent=self
+    self[name]=panel
     return {Name=name,Panel=panel,Tab=create("DTab",self)}
 end
 local function noop() end
@@ -76,7 +79,8 @@ local function newClient()
         HUNTER_BLINDLOCK_TIME=30,HUNTER_START_HEALTH=100,HUNTER_SMG_GRENADES=1,
         HUNTER_FIRE_PENALTY=5,HUNTER_KILL_BONUS=10,TAUNT_DELAY=2,AUTO_TAUNT_DELAY=45,
         Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
-        input={LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2"})[k] end},
+        input={LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2",
+            ["+jump"]="j",["+attack"]="pgup",["+attack2"]="pgdn"})[k] end},
         surface={PlaySound=noop},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
@@ -147,6 +151,12 @@ flags.InGamemodeVote=false
 local gm,env=newClient()
 gm:ShowHelp()
 local f=refresh(gm)
+local rows=f.tabs.Controls.children
+assert(rows[#rows-3].children[1]:GetText()=="Spectating")
+for i,expected in ipairs({{"Cycle camera mode","J"},{"Next player","PGUP"},{"Previous player","PGDN"}}) do
+    local labels=rows[#rows-3+i].children
+    assert(labels[1]:GetText()==expected[1] and labels[2]:GetText()==expected[2],"spectator binding mismatch")
+end
 assert(f.autoDelay:GetText()=="45 seconds" and f.manualDelay:GetText()=="2 seconds")
 assert(f.clock:GetText()=="02:05 left")
 assert(f.hunters:GetText()==gm.PHGuide.hunters and f.selectorKey:GetText():find("P"))
@@ -215,4 +225,4 @@ me.observer=false
 refresh(gm).selector:DoClick()
 expect("ph_propselector")
 assert(not valid(f))
-print("PASS main menu, welcome, F1, time limits, voting and selector availability")
+print("PASS main menu, welcome, F1, spectator bindings, time limits, voting and selector availability")
