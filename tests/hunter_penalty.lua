@@ -2,6 +2,12 @@
 local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/init.lua"
 local hooks, gm, tick = {}, {active=true}, 0
 function gm:InRound() return self.active end
+function gm:GetDiceEffect(pl) return pl.dice end
+function gm:ClearDiceEffect(pl)
+    assert(pl.dice and pl.dice.penalty~=nil)
+    pl.dice=nil
+    pl.clears=(pl.clears or 0)+1
+end
 local function noop() end
 local env=setmetatable({
     GM=gm, GAMEMODE=gm, SERVER=true, TEAM_HUNTERS=1, TEAM_PROPS=2, TEAM_SPECTATOR=1002,
@@ -129,4 +135,36 @@ assert(hunter.killed==1,"lethal penalty only once")
 second.hp=2
 hit(prop,10,second)
 assert(second.killed==1,"penalty greater than remaining health")
+
+local roller=makeHunter()
+roller.dice={penalty=0}
+env.HUNTER_FIRE_PENALTY=0
+hit(prop,5,roller)
+env.HUNTER_FIRE_PENALTY=7
+hit(disguise,5,roller)
+hit(prop,5,roller,false)
+roller.PHHunterHiding=true
+hit(prop,5,roller)
+roller.PHHunterHiding=nil
+assert(roller.dice and not roller.clears,"only a billable hit should consume the effect")
+hooks.EntityFireBullets(roller,{Num=8})
+sameTick(prop,5,roller)
+sameTick(prop,5,roller)
+assert(roller.clears==1 and roller.writes==0,"all pellets on the waived target stay free")
+roller.dice={penalty=2}
+sameTick(prop,5,roller)
+assert(roller.clears==1,"a duplicate pellet cannot spend another effect")
+local another=entity("prop_physics")
+sameTick(another,5,roller)
+sameTick(another,5,roller)
+assert(roller.hp==86 and roller.clears==2,"double only the first distinct penalty")
+hit(prop,5,roller)
+assert(roller.hp==79 and roller.clears==2)
+roller.dice={speed=1.2}
+hit(prop,5,roller)
+assert(roller.hp==72 and roller.dice and roller.clears==2)
+roller.hp,roller.dice=14,{penalty=2}
+hit(prop,10,roller,true,true)
+hit(prop,10,roller,true,true)
+assert(roller.killed==1 and roller.clears==3,"doubled melee penalty kills once")
 print("PASS Hunter hiding, exclusions, pellet grouping, melee, live penalty and lethal hit")

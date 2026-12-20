@@ -2,6 +2,7 @@
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H,P,U = 1,2,1001
 local w,h,now = 640,480,0
+local round,start = 3,0
 local limit,left = 600,125
 local voting,voted,classes,pKey,cKey = true,false,{"Prop"},true,true
 local flags = {InRound=false,IsEndOfGame=false,InGamemodeVote=false,PH_MapVoteAvailable=true}
@@ -28,6 +29,9 @@ local function create(class,parent)
     return p
 end
 function ui:Close() self.removed=true if self.OnClose then self:OnClose() end end
+function ui:Remove() self.removed=true end
+function ui:GetVBar() return self end
+function ui:SetScroll(offset) self.scroll=offset end
 function ui:MakePopup() self.popup=true end
 function ui:Think() self.baseThink=true end
 function ui:SetSkin(s) self.skin=s end
@@ -82,6 +86,9 @@ local function newClient()
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
+        CurTime=function() return now end,net={Receive=noop},
+        GetGlobalInt=function(k) assert(k=="RoundNumber") return round end,
+        GetGlobalFloat=function(k) assert(k=="RoundStartTime") return start end,
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
         GetConVar=function(k)
             if k=="fretta_voting_enabled" then return {GetBool=function() return votingEnabled end} end
@@ -114,6 +121,8 @@ local function newClient()
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
     assert(loadfile(root.."cl_keybinds.lua","t",env))()
+    assert(loadfile(root.."sh_dice.lua","t",env))()
+    assert(loadfile(root.."cl_dice.lua","t",env))()
     assert(loadfile(root.."cl_main_menu.lua","t",env))()
     assert(loadfile(root.."cl_team_picker.lua","t",env))()
     local show=gm.ShowTeam
@@ -148,7 +157,7 @@ for _,close in ipairs({true,false}) do
     local f=refresh(gm)
     gm:ShowHelp()
     assert(refresh(gm)==f and f.joining and f.teams:GetText()=="Choose Team")
-    assert(not visible(f.vote) and not visible(f.cancel) and not visible(f.taunts))
+    assert(not visible(f.vote) and not visible(f.cancel) and not visible(f.taunts) and not f.dice)
     expect("")
     if close then f:Close() else f.teams:DoClick() end
     assert(not valid(f))
@@ -157,6 +166,8 @@ for _,close in ipairs({true,false}) do
     f=refresh(gm)
     gm:ShowHelp()
     assert(refresh(gm)==f and not f.joining and not f.settings and f.teams:GetText()=="Change Team")
+    assert(f.tabs["Roll the Dice"]==f.dice and f.dice.empty:IsVisible())
+    assert(#f.dice.rows==0 and not f.dice.roll:IsEnabled())
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))
     expect(close and "" or "teams")
@@ -300,13 +311,13 @@ assert(not valid(f))
 me.canEdit=true
 gm:ShowSplash()
 f=refresh(gm)
-assert(f.joining and not f.settings and not f.tauntAccess)
+assert(f.joining and not f.settings and not f.tauntAccess and not f.dice)
 f:Close()
 expect("seensplash,teams")
 gm:ShowHelp()
 f=refresh(gm)
 local settings=assert(f.settings)
-assert(valid(f.tauntAccess))
+assert(valid(f.tauntAccess) and valid(f.dice))
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0).settings==settings and valid(settings))
@@ -316,4 +327,61 @@ f:Think()
 assert(not valid(settings) and not gm.PHMainMenu,"access lost with settings open")
 gm:ShowHelp()
 assert(not refresh(gm).settings)
-print("PASS main menu, welcome, F1, server settings access, spectator bindings, voting and selector availability")
+
+-- The Dice tab is public and uses the same choices as the server. The roll
+-- action checks current state again when clicked, even between refreshes.
+local d=gm.PHMainMenu.dice
+assert(#d.rows==6 and d.rows[5].name:GetText()=="Padded Shell")
+assert(d.timing:GetText():find("12 seconds") and d.timing:GetText():find("60 seconds"))
+assert(d.shortcuts:GetText():find("!rtd") and d.shortcuts:GetText():find("!roll"))
+for _,width in ipairs({592,688}) do
+    d:SetSize(width,280)
+    d:PerformLayout(width,280)
+    checkRow(d,d.title,d.shortcuts)
+    checkRow(d,d.status,d.roll)
+    assert(d.timing.y+d.timing.h<=d.list.y and d.list.y+d.list.h<=d.roll.y)
+    assert(#d.rows*29<=d.list.h)
+    for _,line in ipairs(d.rows) do
+        line:SetWide(d.list.w-16)
+        line:PerformLayout(line.w)
+        checkRow(line,line.icon,line.name,line.detail)
+        assert(#line.detail:GetText()*7<=line.detail.w)
+    end
+end
+me.id=H
+refresh(gm)
+assert(d.rows[5].name:GetText()=="Free Pass" and d.rows[6].name:GetText()=="Double Trouble")
+env.HUNTER_FIRE_PENALTY=0
+refresh(gm)
+assert(#d.rows==4 and d.roll:IsEnabled())
+start=now
+d.roll:DoClick()
+expect("")
+assert(not d.roll:IsEnabled() and d.status:GetText():find("00:30"))
+refresh(gm,30)
+assert(d.roll:IsEnabled())
+for _,field in ipairs({"observer","dead"}) do
+    me[field]=true
+    d.roll:DoClick()
+    assert(not d.roll:IsEnabled())
+    me[field]=false
+end
+flags.InRound=false
+d.roll:DoClick()
+assert(not d.roll:IsEnabled())
+flags.InRound=true
+gm.PHDiceState={round=round,index=1,team=H,deadline=now+12,nextRoll=now+60}
+d.roll:DoClick()
+expect("")
+assert(not d.roll:IsEnabled() and d.status:GetText():find("Quick Feet") and d.status:GetText():find("01:00"))
+round=round+1
+me.id=P
+refresh(gm,8)
+assert(not d.status:GetText():find("Quick Feet") and d.status:GetText():find("00:52"))
+refresh(gm,52)
+assert(d.roll:IsEnabled())
+d.roll:DoClick()
+d.roll:DoClick()
+expect("ph_rtd")
+assert(not gm.PHMainMenu)
+print("PASS main menu, welcome, F1, server settings, spectator bindings, voting, selectors and dice")

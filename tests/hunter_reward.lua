@@ -3,6 +3,7 @@ local path="addons/prophunt_original/gamemodes/prop_hunt/"
 local function noop() end
 local gm, hazard, notices, traps = {}, nil, 0, 0
 function gm:InRound() return true end
+function gm:GetDiceEffect(pl) return pl.dice end
 function gm:SendDeathNotice(_,cause) assert(cause=="trigger_hurt") traps=traps+1 end
 local env=setmetatable({
     ENT={}, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=1, TEAM_PROPS=2,
@@ -82,4 +83,27 @@ check(190,25,200)
 check(210,25,210)
 check(0,100,0)
 assert(traps==1,"one map hazard notice")
+
+-- Apply the modifier to the owner's fractional health pool, never a map hit.
+for _,factor in ipairs({0.75,1.25}) do
+    local hunter=setmetatable({team=1,hp=80,frags=0,dice={incoming=9}},{__index=player})
+    local victim=setmetatable({team=2,hp=10,deaths=0,dice={incoming=factor}},{__index=player})
+    local prop=setmetatable({health=10,healthFraction=1,GetOwner=function() return victim end},{__index=env.ENT})
+    victim.ph_prop=prop
+    local hit=damage(hunter,2)
+    hunter.PHHunterHiding=true
+    prop:OnTakeDamage(hit)
+    assert(prop.health==10 and prop.healthFraction==1,"blocked damage cannot spend health")
+    hunter.PHHunterHiding=nil
+    prop:OnTakeDamage(hit)
+    local hp=10-2*factor
+    assert(prop.health==hp and prop.healthFraction==nil and victim.hp==math.ceil(hp))
+    assert(hit:GetDamage()==2)
+    local source={GetClass=function() return "trigger_hurt" end}
+    assert(hazard(victim,damage(source,4)))
+    assert(prop.health==hp-4 and victim.hp==math.ceil(hp-4),"trap damage must not scale")
+    prop:OnTakeDamage(damage(hunter,factor==0.75 and 6 or 3))
+    prop:OnTakeDamage(hit)
+    assert(victim.dead and victim.deaths==1 and hunter.frags==1 and traps==1)
+end
 print("PASS live Hunter kill rewards, round health caps, overhealth, death credit and hazard exclusion")

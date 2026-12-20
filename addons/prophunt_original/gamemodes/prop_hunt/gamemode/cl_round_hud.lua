@@ -38,7 +38,7 @@ local function setup()
         end
     end
     GAMEMODE.PHHUDNotices = {
-        release=makeNotice(), orbit=makeNotice(), auto=makeNotice(), manual=makeNotice()
+        release=makeNotice(), orbit=makeNotice(), auto=makeNotice(), manual=makeNotice(), dice=makeNotice()
     }
 end
 hook.Add("InitPostEntity", "PH_HUDNotices", setup)
@@ -80,6 +80,17 @@ local function updateRelease(panel)
     else
         hide(panel)
     end
+end
+
+local function updateDice(panel, pl, release)
+    local effect, seconds = GAMEMODE:ActiveDiceEffect(pl)
+    if not effect then hide(panel) return end
+    if panel.effect ~= effect or panel.seconds ~= seconds then
+        panel.effect, panel.seconds = effect, seconds
+        panel.countdown = effect.name .. "   " .. util.ToMinutesSeconds(seconds)
+    end
+    local y = release:IsVisible() and 20 + noticeHeight + 6 or 20
+    show(panel, effect.good and "icon16/add.png" or "icon16/delete.png", panel.countdown, 20, y)
 end
 
 local function updateOrbit(panel, pl)
@@ -126,7 +137,7 @@ end
 hook.Add("Think", "PH_HUDNotices", function()
     local notices = GAMEMODE.PHHUDNotices
     if not notices or not IsValid(notices.release) or not IsValid(notices.orbit)
-        or not IsValid(notices.auto) or not IsValid(notices.manual) then return end
+        or not IsValid(notices.auto) or not IsValid(notices.manual) or not IsValid(notices.dice) then return end
     local pl = LocalPlayer()
     if not IsValid(pl) or not GetGlobalBool("InRound", false) or GAMEMODE.ScoreboardVisible
         or (IsValid(g_ScoreBoard) and g_ScoreBoard:IsVisible()) then
@@ -134,9 +145,11 @@ hook.Add("Think", "PH_HUDNotices", function()
         hide(notices.orbit)
         hide(notices.auto)
         hide(notices.manual)
+        hide(notices.dice)
         return
     end
     updateRelease(notices.release)
+    updateDice(notices.dice, pl, notices.release)
     updateOrbit(notices.orbit, pl)
     updateTaunts(notices, pl)
 end)

@@ -32,7 +32,9 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
 - **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and shows your current Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
+- **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
+- **[Taunt access](#taunt-access)** lets the host and superadmins manage manual and automatic sounds across maps.
 
 From **F1**, choose **Change Team** or request a [map vote](#map-voting) when the server has a choice of maps. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
@@ -262,6 +264,31 @@ Use a disposable dedicated server with the two project add-ons, default settings
 ```
 
 The test uses bots to check late joins, spectator targets, disguise health, eliminations, disconnects, team changes and scoring across three rounds. Look for `[PH18] DONE` in the console with no `FAIL` lines or Lua errors. Stop the test server afterward. This script stays outside LAN sync.
+
+## Roll the Dice
+
+After the Hunters are released, open **F1 → Roll the Dice** or type **!rtd** or **!roll** in chat. The console commands are `ph_rtd` and `rtd`. Rolling is optional and available to living players on either team. Only you see your result and its countdown.
+
+Each roll lasts up to **12 seconds**. The **60-second cooldown** starts when you roll. Death, respawn, switching sides and the end of the round clear the effect but keep the cooldown. A Steam account that reconnects on the same map keeps its remaining wait. LAN players without a Steam ID get a separate cooldown for each connection. A map change starts a new game.
+
+| Who can roll | Benefit | Drawback |
+| --- | --- | --- |
+| Both teams | **Quick Feet** increases walking and running speed by 20%. | **Heavy Boots** reduces both speeds by 20%. |
+| Both teams | **Spring Step** increases jump power by 20%. | **Short Hop** reduces jump power by 20%. |
+| Props | **Padded Shell** reduces damage from Hunters by 25%. | **Fragile** increases damage from Hunters by 25%. |
+| Hunters | **Free Pass** waives the next wrong-prop penalty. | **Double Trouble** doubles the next wrong-prop penalty. |
+
+You draw one outcome at a time from a shuffled list for your role. Each outcome appears once before the list reshuffles. If wrong-prop penalties are disabled, Hunters draw only from the four shared outcomes. Changing that setting between zero and a positive value rebuilds the Hunter list on the next roll. A penalty roll ends when it applies. Map hazards always deal their usual damage.
+
+The gamemode handles rolls without ULX. Leave the older `ulx_ph_rtd.lua` add-on disabled. Run `lua tests/dice.lua` and `lua tests/dice_effects.lua` from the repository root to check the draw, cooldown and movement rules. The Hunter damage, F1 and HUD suites also cover the roll effects.
+
+To test all eight effects with two bots, use a disposable dedicated server with a clean data folder and this gamemode installed. Copy `tests/dice_server.lua` into `garrysmod/lua/autorun/server/` and write exactly `phase-5-5-qa` to `garrysmod/data/prop_hunt_dice_test.txt` without a trailing newline. Start the server with these arguments and leave it empty.
+
+```text
+-game garrysmod -console -condebug -ip 127.0.0.1 -port 27184 -strictportbind +sv_lan 1 +hostname PH-Dice-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_flatgrass
+```
+
+Look for 14 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.log`. The test assigns effects directly to the bots and changes the temporary server's round settings.
 
 ## Taunts
 

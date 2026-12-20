@@ -42,7 +42,10 @@ end
 -- Only an actual Hunter hit carries a player reward.
 function ENT:ApplyPropDamage(dmg, attacker)
 	local pl = self:GetOwner()
-	self.health = self.health - dmg:GetDamage()
+	-- Only validated Hunter hits pass an attacker. Leave map hazards and
+	-- the original damage event unchanged, including for fractional damage.
+	local effect = attacker and GAMEMODE.GetDiceEffect and GAMEMODE:GetDiceEffect(pl)
+	self.health = self.health - dmg:GetDamage() * (effect and effect.incoming or 1)
 	self.healthFraction = nil
 	if self.health > 0 then
 		pl:SetHealth(math.ceil(self.health))

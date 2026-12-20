@@ -1,5 +1,7 @@
 -- Send the required lua files to the client
 AddCSLuaFile("cl_init.lua")
+AddCSLuaFile("sh_dice.lua")
+AddCSLuaFile("cl_dice.lua")
 AddCSLuaFile("cl_round_hud.lua")
 AddCSLuaFile("cl_round_screens.lua")
 AddCSLuaFile("cl_spectator.lua")
@@ -33,6 +35,9 @@ end
 
 -- Include the required lua files
 include("sh_init.lua")
+include("sh_dice.lua")
+include("sv_dice_effects.lua")
+include("sv_dice.lua")
 include("sh_hulls.lua")
 include("sv_config.lua")
 include("sv_server_settings.lua")
@@ -89,6 +94,14 @@ hook.Add("PostEntityTakeDamage", "PH_WrongPropPenalty", function(ent, dmg, took)
         shot[ent] = true
     end
 
+    -- Consume the roll only after the shot has been charged for this target.
+    -- A waived pellet still marks the prop so later pellets stay free.
+    local effect = GAMEMODE.GetDiceEffect and GAMEMODE:GetDiceEffect(hunter)
+    if effect and effect.penalty ~= nil then
+        penalty = penalty * effect.penalty
+        GAMEMODE:ClearDiceEffect(hunter)
+        if penalty == 0 then return end
+    end
     local remaining = hunter:Health() - penalty
     if remaining > 0 then
         hunter:SetHealth(remaining)
@@ -297,6 +310,7 @@ hook.Add("PostPlayerDeath", "PH_RemoveDisguise", function(pl)
 end)
 
 function GM:OnRoundEnd()
+	self:ResetDiceEffects()
 	self.PHRoundRoster = nil
 	for _, pl in ipairs(player.GetAll()) do
 		flashlightOff(pl)
@@ -307,6 +321,7 @@ end
 
 -- Called before start of round
 function GM:OnPreRoundStart(num)
+	self:ResetDiceEffects()
 	self.PHSelectorUses = {}
 	self.PHConfig.startRound(self)
 	game.CleanUpMap()

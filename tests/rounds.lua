@@ -101,6 +101,8 @@ loadGLua(modes.."prop_hunt/gamemode/sh_teams.lua")
 loadGLua(modes.."prop_hunt/gamemode/sh_hulls.lua")
 loadGLua(modes.."prop_hunt/gamemode/player_class/class_hunter.lua")
 loadGLua(modes.."prop_hunt/gamemode/init.lua")
+loadGLua(modes.."prop_hunt/gamemode/sh_dice.lua")
+loadGLua(modes.."prop_hunt/gamemode/sv_dice.lua")
 loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
 
 local function actor(id)

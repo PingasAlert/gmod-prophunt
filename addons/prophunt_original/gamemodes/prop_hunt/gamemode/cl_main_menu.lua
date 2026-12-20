@@ -190,6 +190,7 @@ local function addPages(frame, gm)
     paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to Kleiner uses one change. Copying an object with Use is free.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
+    if not frame.joining then gm:AddDiceTab(frame) end
     if not frame.joining and gm:CanEditServerSettings() then
         gm:AddServerSettingsTab(frame)
         gm:AddTauntAccessTab(frame)
@@ -307,6 +308,7 @@ local function refresh(frame, gm)
     frame.players:SetText(player.GetCount() .. " / " .. game.MaxPlayers() .. " players")
     frame.clock:SetText(timeLeft(gm))
     updateGuide(frame, gm)
+    if frame.dice then frame.dice:RefreshDice(pl) end
     frame.cancel:SetVisible(not frame.joining)
     frame.shortcut:SetVisible(frame.joining)
     local x = 8

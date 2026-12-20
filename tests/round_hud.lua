@@ -7,12 +7,20 @@ function pl:Alive() return self.alive end
 function pl:IsObserver() return self.observer end
 local w,h,now = 1280,720,0
 local inRound,binding = true,"mouse2"
-local round,receive,packet = 3
+local round,receive,packet = 3,{}
 local function sendClock(id,auto,manual)
     packet={id,auto,manual}
-    receive()
+    receive.PH_TauntClock()
     assert(#packet==0 and gm.PHTauntClock.round==id)
     assert(gm.PHTauntClock.auto==auto and gm.PHTauntClock.manual==manual)
+end
+
+local function sendDice(id,index,deadline,nextRoll)
+    packet={id,index,deadline,nextRoll,dice=true}
+    receive.PH_DiceState()
+    local state=gm.PHDiceState
+    assert(#packet==0 and state.round==id and state.index==index and state.team==pl:Team())
+    assert(state.deadline==deadline and state.nextRoll==nextRoll)
 end
 
 local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
@@ -44,8 +52,11 @@ local env=setmetatable({
     LocalPlayer=function() return pl end, IsValid=valid, vgui={Create=create},
     ScrW=function() return w end, ScrH=function() return h end, CurTime=function() return now end,
     net={
-        Receive=function(name,fn) assert(name=="PH_TauntClock") receive=fn end,
-        ReadUInt=function(bits) assert(bits==16 and #packet==3) return table.remove(packet,1) end,
+        Receive=function(name,fn) receive[name]=fn end,
+        ReadUInt=function(bits)
+            assert(#packet>=3 and bits==(packet.dice and #packet==3 and 4 or 16))
+            return table.remove(packet,1)
+        end,
         ReadFloat=function() assert(#packet==2 or #packet==1) return table.remove(packet,1) end
     },
     GetGlobalBool=function(key) assert(key=="InRound") return inRound end,
@@ -59,6 +70,8 @@ local env=setmetatable({
         end}
 },{__index=_G})
 local function reload()
+    assert(loadfile(file:gsub("cl_round_hud","sh_dice"),"t",env))()
+    assert(loadfile(file:gsub("cl_round_hud","cl_dice"),"t",env))()
     assert(loadfile(file,"t",env))()
     assert(not gm.UpdateHUD_Alive and not gm.GetRoundBarOffset,"keep Fretta's original bar and placement")
 end
@@ -100,6 +113,9 @@ local function check(at,...)
                     assert(p.x+p.w==w-20 and p.y>h/2,"taunt notice outside lower right")
                     assert(p.y+p.h<h-32-48,"taunt notice overlaps original bar")
                     assert(label.text:find(p==gm.PHHUDNotices.auto and "Auto taunt" or "Manual taunt",1,true))
+                elseif p==gm.PHHUDNotices.dice then
+                    local release=gm.PHHUDNotices.release
+                    assert(p.x==20 and p.y==(release:IsVisible() and 58 or 20),"dice timer overlaps release")
                 else
                     assert(p.x==20 and p.y==20,"release notice moved")
                 end
@@ -107,7 +123,7 @@ local function check(at,...)
             end
         end
     end
-    assert(live==4,"missing or duplicate HUD panels")
+    assert(live==5,"missing or duplicate HUD panels")
     assert(not next(expected),"missing notice "..tostring(next(expected)))
 end
 
@@ -181,4 +197,41 @@ hooks.InitPostEntity()
 check(51,"K to exit orbit",auto,manual)
 sendClock(5,0,0)
 check(51,"K to exit orbit")
-print("PASS original info bar, Derma notices, release, TAB, orbit, taunt deadlines, eligibility and reload")
+
+-- Only the local player's live effect is visible. A new round can arrive
+-- after the packet and the private cooldown may outlive the active effect.
+binding="mouse2"
+sendClock(6,89,46)
+sendDice(6,5,56,104)
+check(44,ready,orbit)
+round=6
+for _,res in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(res)
+    check(44,ready,orbit,auto,manual,"Padded Shell   00:12")
+    assert(gm.PHHUDNotices.dice.icon.image=="icon16/add.png")
+end
+gm.ScoreboardVisible=true
+check(44)
+gm.ScoreboardVisible=false
+check(51,orbit,"Auto taunt in 00:38","Padded Shell   00:05")
+check(56,orbit,"Auto taunt in 00:33")
+sendClock(6,0,0)
+pl.PHOrbit=nil
+pl.team=1
+check(54)
+sendDice(6,8,66,114)
+check(54,"Double Trouble   00:12")
+assert(gm.PHHUDNotices.dice.icon.image=="icon16/delete.png")
+pl.alive=false
+check(54)
+pl.alive,pl.observer=true,true
+check(54)
+pl.observer=false
+inRound=false
+check(54)
+inRound=true
+sendDice(6,0,0,114)
+check(54)
+sendDice(6,15,66,114)
+check(54)
+print("PASS original info bar, Derma notices, release, TAB, orbit, taunt deadlines, dice, eligibility and reload")

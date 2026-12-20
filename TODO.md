@@ -140,8 +140,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Load PCM WAV files alongside Ogg Vorbis and keep existing favorites.
   - [x] Let hosts and superadmins set Hunter, Prop and automatic playback independently in F1.
   - [x] Apply changes live, save permissions across maps and reject outdated selections.
-- [ ] 5.5 Roll the Dice.
-- [ ] Pingas Points shop.
+- [x] 5.5 [Roll the Dice](README.md#roll-the-dice).
+  - [x] Replace the old effects with four shared outcomes and two more for each team.
+  - [x] Offer private rolls through F1 and chat after Hunter release, with 60 seconds between rolls.
+  - [x] Test all eight effects, the countdown and cleanup across deaths, team changes and rounds.
+- [ ] 5.6 Pingas Points shop.
 - [ ] Cosmetics and trails.
 - [ ] Moving sprays.
 - [ ] Custom chat tags.
