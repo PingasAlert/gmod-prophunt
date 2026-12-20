@@ -1,0 +1,265 @@
+-- These preferences belong to Prop Hunt. A new choice takes effect on the
+-- next spawn, without changing cl_playermodel or the current disguise.
+local hunter = CreateClientConVar("ph_hunter_model", "", true, true)
+local prop = CreateClientConVar("ph_prop_use_hunter_model", "0", true, true)
+local random = {key="", name="Random (classic four)", path="models/player/combine_soldier.mdl"}
+local perPage = 60
+local nextRequest = 0
+
+local function current()
+    local frame = GAMEMODE.PHMainMenu
+    if IsValid(frame) and IsValid(frame.models) then return frame.models end
+end
+
+local function status(panel, message)
+    panel.status:SetText(message or "Changes apply on your next spawn.")
+    panel.status:SetTextColor(message and Color(125, 36, 22) or Color(36, 36, 36))
+end
+
+local function preview(panel, entry)
+    local model = panel.preview
+    local path = entry.path
+    if not file.Exists(path, "GAME") or not util.GetModelInfo(path) then return false end
+    model:SetModel(path)
+    local ent = model:GetEntity()
+    if not IsValid(ent) then
+        model:SetVisible(false)
+        return false
+    end
+    local idle = ent:LookupSequence("idle_all_01")
+    if not idle or idle < 0 then
+        model:SetVisible(false)
+        return false
+    end
+    ent:ResetSequence(idle)
+    local low, high = ent:GetModelBounds()
+    local z = (low.z + high.z) * 0.5
+    local distance = math.max(60, high.z-low.z, high.x-low.x, high.y-low.y) * 1.8
+    model:SetLookAt(Vector(0, 0, z))
+    model:SetCamPos(Vector(distance, -distance*0.42, z+6))
+    model:SetVisible(true)
+    panel.caption:SetText(entry.name)
+    panel.caption:SetTooltip(entry.name)
+    return true
+end
+
+-- Keep the number of live Derma controls bounded even on servers with
+-- thousands of models. Searching always covers the entire catalog.
+local function display(panel, page)
+    local matches = panel.matches
+    local count = #matches
+    local pages = math.max(1, math.ceil(count / perPage))
+    page = math.max(1, math.min(page, pages))
+    panel.page = page
+    panel.prev:SetEnabled(page > 1)
+    panel.next:SetEnabled(page < pages)
+    local first, last = (page-1)*perPage + 1, math.min(count, page*perPage)
+    panel.count:SetText(count == 0 and "No matching models." or first .. " - " .. last .. " of " .. count)
+    local list = panel.list
+    list:Clear()
+    list.VBar:SetScroll(0)
+    local saved = hunter:GetString()
+    for i = first, last do
+        local entry = matches[i]
+        local line = list:AddLine(entry.name)
+        line.entry = entry
+        line:SetTooltip(entry == random and "Combine, Prison Guard, Elite or Police" or entry.path)
+        line:SetSelected(entry.key == saved)
+    end
+end
+
+local function filter(panel)
+    if not panel.catalog then return end
+    local needle = panel.search:GetText():lower():match("^%s*(.-)%s*$")
+    panel.matches = {}
+    for _, entry in ipairs(panel.catalog) do
+        if entry.name:lower():find(needle, 1, true)
+            or (entry ~= random and entry.path:lower():find(needle, 1, true)) then
+            panel.matches[#panel.matches+1] = entry
+        end
+    end
+    display(panel, 1)
+end
+
+local function valid(key, path)
+    local lower = path:lower()
+    return #key <= 127 and key:find("%S") and not key:find('[%c/\\;"]') and not key:lower():match("%.mdl$")
+        and #path <= 240 and lower:match("^models/.+%.mdl$") and lower ~= "models/error.mdl"
+        and not path:find('[%c\\:*?"<>|;]') and not path:find("//", 1, true)
+        and not path:find("/../", 1, true) and not path:find("/./", 1, true)
+end
+
+local function failed(panel)
+    panel.pending, panel.chunks = nil, nil
+    panel.reload:SetEnabled(true)
+    panel.count:SetText("Reload to try again.")
+    status(panel, "Could not load the server's models.")
+end
+
+local function request(panel)
+    if panel ~= current() or panel.pending then return end
+    local ticket = {}
+    panel.pending = ticket
+    panel.reload:SetEnabled(false)
+    panel.count:SetText("Loading models...")
+    local function send()
+        if panel ~= current() or panel.pending ~= ticket then return end
+        nextRequest = RealTime() + 1.1
+        net.Start("PH_RequestModels")
+        net.SendToServer()
+        timer.Simple(8, function()
+            if panel == current() and panel.pending == ticket then failed(panel) end
+        end)
+    end
+    local delay = nextRequest - RealTime()
+    if delay > 0 then timer.Simple(delay, send) else send() end
+end
+
+net.Receive("PH_PlayerModels", function()
+    local panel = current()
+    if not panel or not panel.pending then return end
+    local first, final, count = net.ReadBool(), net.ReadBool(), net.ReadUInt(8)
+    if first then panel.chunks = {random} end
+    if not panel.chunks then return end
+    if count > 100 or #panel.chunks + count > 1025 then failed(panel) return end
+    for i = 1, count do
+        local key, path = net.ReadString(), net.ReadString()
+        if valid(key, path) then
+            panel.chunks[#panel.chunks+1] = {key=key, name=key, path=path}
+        end
+    end
+    if not final then return end
+    panel.catalog, panel.pending, panel.chunks = panel.chunks, nil, nil
+    panel.reload:SetEnabled(true)
+    filter(panel)
+    local saved = hunter:GetString()
+    for _, entry in ipairs(panel.catalog) do
+        if entry.key == saved then
+            if preview(panel, entry) then status(panel) else
+                panel.preview:SetVisible(false)
+                panel.caption:SetText(entry.name)
+                status(panel, "Your saved model is missing on this computer.")
+            end
+            return
+        end
+    end
+    -- Keep an unavailable preference intact for the next server.
+    preview(panel, random)
+    status(panel, "Your saved model isn't on this server. Using Random.")
+end)
+
+local function label(parent, text, bold)
+    local item = vgui.Create("DLabel", parent)
+    item:SetDark(true)
+    item:SetText(text)
+    if bold then item:SetFont("DermaDefaultBold") end
+    return item
+end
+
+local function button(parent, icon, tip, action)
+    local item = vgui.Create("DButton", parent)
+    item:SetText("")
+    item:SetIcon("icon16/" .. icon .. ".png")
+    item:SetTooltip(tip)
+    item.DoClick = action
+    return item
+end
+
+local function place(item, x, y, w, h)
+    item:SetPos(x, y)
+    item:SetSize(w, h)
+end
+
+function GM:AddPlayerModels(frame, controls, tab)
+    local panel = vgui.Create("DPanel", controls)
+    frame.models = panel
+    panel.controls, panel.tab = controls, tab
+    panel:Dock(TOP)
+    panel:DockMargin(2, 4, 4, 4)
+    panel:SetTall(242)
+    panel.title = label(panel, "Hunter model", true)
+    panel.status = label(panel, "")
+    panel.status:SetContentAlignment(6)
+    status(panel)
+    panel.preview = vgui.Create("DModelPanel", panel)
+    panel.preview:SetMouseInputEnabled(false)
+    panel.preview:SetKeyboardInputEnabled(false)
+    panel.preview:SetFOV(32)
+    function panel.preview:LayoutEntity() end
+    panel.caption = label(panel, "", true)
+    panel.caption:SetContentAlignment(5)
+    panel.search = vgui.Create("DTextEntry", panel)
+    panel.search:SetPlaceholderText("Search by model name or path")
+    panel.search:SetUpdateOnType(true)
+    panel.search.OnValueChange = function() filter(panel) end
+    panel.clear = button(panel, "cross", "Clear search", function()
+        panel.search:SetText("")
+        filter(panel)
+    end)
+    panel.reload = button(panel, "arrow_rotate_clockwise", "Reload server models", function() request(panel) end)
+    panel.list = vgui.Create("DListView", panel)
+    panel.list:SetMultiSelect(false)
+    panel.list:SetSortable(false)
+    panel.list:SetHideHeaders(true)
+    panel.list:SetHeaderHeight(0)
+    panel.list:SetDataHeight(18)
+    panel.list:AddColumn("Hunter model")
+    function panel.list:OnRowSelected(index, line)
+        if current() ~= panel or self:GetLine(index) ~= line then return end
+        local entry = line.entry
+        if not preview(panel, entry) then
+            for _, row in ipairs(self:GetLines()) do row:SetSelected(row.entry.key == hunter:GetString()) end
+            status(panel, "Model unavailable on this computer. Choice unchanged.")
+            return
+        end
+        hunter:SetString(entry.key)
+        status(panel)
+    end
+    panel.count = label(panel, "")
+    panel.prev = button(panel, "arrow_left", "Previous page", function() display(panel, panel.page-1) end)
+    panel.next = button(panel, "arrow_right", "Next page", function() display(panel, panel.page+1) end)
+    panel.prev:SetEnabled(false)
+    panel.next:SetEnabled(false)
+    panel.prop = vgui.Create("DCheckBoxLabel", panel)
+    panel.prop:SetText("Use my Hunter model as a Prop")
+    panel.prop:SetDark(true)
+    panel.prop:SetChecked(prop:GetBool())
+    function panel.prop:OnChange(value)
+        if current() == panel then prop:SetBool(value) end
+    end
+    panel.detail = label(panel, "Before copying a prop and after a reset.")
+    function panel:PerformLayout(w)
+        place(self.title, 12, 4, 136, 22)
+        place(self.status, 152, 4, w-164, 22)
+        place(self.preview, 8, 30, 158, 176)
+        place(self.caption, 8, 210, 158, 24)
+        place(self.search, 176, 30, w-250, 24)
+        place(self.clear, w-70, 30, 28, 24)
+        place(self.reload, w-38, 30, 28, 24)
+        place(self.list, 176, 60, w-186, 108)
+        place(self.count, 176, 171, w-250, 22)
+        place(self.prev, w-70, 171, 28, 22)
+        place(self.next, w-38, 171, 28, 22)
+        place(self.prop, 176, 196, w-186, 20)
+        place(self.detail, 200, 216, w-210, 20)
+    end
+
+    local previous = frame.tabs.OnActiveTabChanged
+    function frame.tabs:OnActiveTabChanged(old, new)
+        if previous then previous(self, old, new) end
+        if new == tab and not panel.catalog then request(panel) end
+    end
+end
+
+function GM:OpenPlayerModels()
+    if GetGlobalBool("InGamemodeVote", false) then return end
+    self:ShowHelp()
+    local panel = current()
+    if not panel then return end
+    self.PHMainMenu.tabs:SetActiveTab(panel.tab)
+    panel.controls:GetVBar():SetScroll(0)
+end
+
+local function open() GAMEMODE:OpenPlayerModels() end
+concommand.Add("ph_models", open)
+net.Receive("PH_OpenModels", open)

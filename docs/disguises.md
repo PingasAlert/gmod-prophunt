@@ -38,9 +38,11 @@ The full width and height of the new disguise must clear living players along th
 
 Use the selector test setup with [tests/replacement.lua](../tests/replacement.lua) alone. Expect 16 passing checks, including direct replacement, a low obstacle, a Hunter blocking the path, a banned model, a named object, two different barrel angles and both input shortcuts.
 
-### Reset to Kleiner
+### Reset to default
 
-**Reset to Kleiner** restores the starting disguise, standing and ducking hulls, and Kleiner's standing pose. The hidden player stays protected from intercepting attacks. A reset exits orbit and keeps an active rotation lock. The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
+**Reset to default** restores the model you spawned with in a T-pose, along with the standing and ducking hulls. The server remembers that model for the whole life, so changing your [player model](../README.md#player-models) in F1 takes effect at the next spawn. A reset exits orbit and keeps an active rotation lock.
+
+The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
 
 Run `lua tests/selector_client.lua replace reset` to exercise both buttons with mocked VGUI. Run [tests/reset_default.lua](../tests/reset_default.lua) alone in the disposable selector setup. It temporarily changes the rotation support setting. The test checks clearance, ownership, fractional health, hull restoration, repeated use, lock behavior, recopying, death and the next round.
 
@@ -74,9 +76,9 @@ The same measurements held on `gm_flatgrass`. Both standing and crouched boxes m
 
 Hunter shots use the copied model's physics shape. The server keeps the owner's normal movement hull and collision group for doors and platforms. It sets both [FSOLID_CUSTOMRAYTEST and FSOLID_CUSTOMBOXTEST](https://wiki.facepunch.com/gmod/Enums/FSOLID) on the hidden player. This lets crowbar swings and blast visibility checks reach the disguise. Only native damage to the disguise reduces its health, even when the engine also reports the same explosion on the player.
 
-The server shrinks the invisible player's single bone and places it inside Kleiner's torso. When copying a prop, a downward trace locates a surface in the middle of the model. The tiny owner hitbox sits just inside that surface, or at half height for a model with an open center. An exact shot through a gap can still intersect the tiny hitbox. Removal restores the original bone scale, position and collision flags.
+The server shrinks the invisible player's single bone and places it inside the starting model's torso. When copying a prop, a downward trace locates a surface in the middle of the model. The tiny owner hitbox sits just inside that surface, or at half height for a model with an open center. An exact shot through a gap can still intersect the tiny hitbox. Removal restores the original bone scale, position and collision flags.
 
-Kleiner uses a standing [animation sequence](https://wiki.facepunch.com/gmod/Entity:ResetSequence) after spawn and reset. Independent disguises use [lag compensation](https://wiki.facepunch.com/gmod/Entity:SetLagCompensated). When rotation support is disabled, the default model follows its parent and uses the player's compensation. After a live upgrade from Phase 3.3, test with fresh spawns so each disguise gets the new flags and pose.
+On spawn and reset, the server freezes the starting model's [standing animation](https://wiki.facepunch.com/gmod/Entity:ResetSequence) and extends the arms into a T-pose. The legs and torso retain their standing hitboxes. Copying an object clears the arm adjustments. Independent disguises use [lag compensation](https://wiki.facepunch.com/gmod/Entity:SetLagCompensated). When rotation support is disabled, the default model follows its parent and uses the player's compensation.
 
 On `gm_flatgrass`, the [hit registration test](../tests/hit_registration.lua) compared each disguise with a stationary physics object of the same model and angle. Each case samples three 13 × 13 grids in both directions. The six cases cover a can, barrel, couch at 0° and 45°, a table at 90° and a change back to the can. All 6,084 samples agreed on hits and misses, with no owner interceptions or depth differences over half a unit. The reference is the object's physics mesh. Fine visual details can differ, and the test does not simulate network latency.
 

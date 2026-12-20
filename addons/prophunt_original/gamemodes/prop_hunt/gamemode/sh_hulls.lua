@@ -198,7 +198,7 @@ function GM:ProtectPropOwner(pl, prop)
     end
 
     if not prop.PHShape then
-        -- Tuck the invisible player's tiny hitbox inside Kleiner's torso.
+        -- Tuck the invisible player's tiny hitbox inside the standing model.
         pl:ManipulateBonePosition(0, Vector(0, 0, 40))
         return
     end
@@ -263,7 +263,7 @@ function GM:TryPropDisguise(pl, ent)
 end
 
 local function resizeHealth(pl, prop, capacity)
-    -- Preserve fractional damage across changes, including a return to Kleiner.
+    -- Preserve fractional damage across changes, including a reset.
     prop.healthFraction = prop.healthFraction or prop.health / prop.max_health
     prop.max_health = capacity
     local scaled = prop.healthFraction * capacity
@@ -285,9 +285,9 @@ function GM:ResetDefaultProp(pl)
     local ready, reason = self:CanUseSelector(pl)
     if not ready then return false, reason end
     local prop = pl.ph_prop
-    if not prop.PHShape then return false, "You are already Kleiner." end
+    if not prop.PHShape then return false, "You are already using your starting model." end
     if not roomAt(pl, prop, pl:GetPos(), Vector(16,16,72)) then
-        return false, "You need room to stand as Kleiner."
+        return false, "You need room to stand up."
     end
 
     local yaw = self:GetPropYaw(pl, prop)
@@ -328,6 +328,7 @@ function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume, target)
         prop:SetParent(nil)
         prop:SetLagCompensated(true)
     end
+    if prop.PHDefaultPose then prop:ClearDefaultPose() end
     prop:SetModel(model)
     prop:SetSkin(skin)
     appearance(prop, target)

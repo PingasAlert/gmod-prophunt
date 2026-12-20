@@ -30,7 +30,7 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hi
 The welcome screen opens when you join. Select **Choose Team** or close the window to continue to team selection. Press **F1** during play to reopen the menu. Closing it now returns you to the game.
 
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
-- **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and shows your current Garry's Mod bindings and chat commands.
+- **Controls** lets you choose a [player model](#player-models), [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
 - **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects and Hunter accessories.
@@ -40,6 +40,18 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 From **F1**, choose **Change Team** or request a [map vote](#map-voting) when the server has a choice of maps. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
 Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
+
+### Player models
+
+After joining, open **F1 → Player model** to jump to the top of **Controls**. You can also type **!models** in chat or run `ph_models` in the console. Search by name or path and click a model to preview and select it. Changes apply on your next spawn.
+
+Hunters start with **Random (classic four)**, which picks Combine, Prison Guard, Elite or Police. Props start as Kleiner in a T-pose. Check **Use my Hunter model as a Prop** to use your selection in the same pose. With Random, Props reuse your last Hunter model or draw one if needed. [Reset to default](docs/disguises.md#reset-to-default) always restores the model you started that life with.
+
+Prop Hunt saves both choices on your computer and leaves `cl_playermodel` alone. In the console, set `ph_hunter_model` to a listed name, such as `ph_hunter_model "police"`, or use `ph_hunter_model ""` for Random. Set `ph_prop_use_hunter_model` to `1` to match your Hunter model or `0` for Kleiner.
+
+The picker lists built-in models and compatible Workshop models registered on the server, up to 1,024 per map. The server checks size, animation, bones and hitboxes for both roles. You also need the model installed locally to select it. If the server lacks your saved choice, Hunters use Random and your preference stays saved.
+
+Run `lua tests/player_models.lua` and `lua tests/player_models_client.lua` to check the catalog and picker. For the [pose and hit tests](tests/player_models_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Model-Test` and map `gm_flatgrass`. Write `model-test-ready` without a newline to `garrysmod/data/prop_hunt_model_test.txt` before starting. Expect five passes and `[PHPM] DONE`.
 
 ### Keyboard shortcuts
 
@@ -100,7 +112,7 @@ As a living Prop, press the Prop Selector key (**P** by default) or type **!prop
 
 Aim at a nearby stationary object and use **Replace aimed prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
 
-Choose **Reset to Kleiner** to return to the original Prop player model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
+Choose **[Reset to default](docs/disguises.md#reset-to-default)** to return to your starting model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
 
 ## Getting unstuck
 
@@ -168,7 +180,7 @@ Run `lua tests/hunter_loadout.lua` to check the grants and weapon preference. Fo
 
 Open **`!phdev` → Hunter loadout** to set **Hunter health** (1–200 HP, default 100) and **SMG grenades** (0–3, default 1). Choose **Apply** to queue the loadout for the next round. Zero grenades leaves the SMG's primary fire available.
 
-Every Hunter starts with the same health and grenade count for the whole round, including respawns. Changing the loadout cannot refill a living Hunter's health or ammo. The health setting also caps healing from eliminations. Players switching to Props start as Kleiner with 100 HP and no grenades.
+Every Hunter starts with the same health and grenade count for the whole round, including respawns. Changing the loadout cannot refill a living Hunter's health or ammo. The health setting also caps healing from eliminations. Players switching to Props start with 100 HP and no grenades, regardless of their [player model](#player-models).
 
 To keep a loadout on this map, use **F1 → Server settings → Save for map**. See [persistent settings](#persistent-settings) to share a loadout across maps.
 
@@ -194,11 +206,11 @@ Run `lua tests/hunter_reward.lua` for damage and scoring checks. For the [dedica
 
 ## Hunter hit registration
 
-The visible disguise takes Hunter damage. An SMG grenade can hit several Props, with damage falling off at a distance. Each Prop takes the explosion once. Crowbar swings can reach the visible model, and shots can hit Kleiner's lower body after spawn or reset. See [hit registration and weapon tests](docs/disguises.md#hit-registration).
+The visible disguise takes Hunter damage. An SMG grenade can hit several Props, with damage falling off at a distance. Each Prop takes the explosion once. Crowbar swings can reach the visible model, and shots can hit the starting model's lower body after spawn or reset. See [hit registration and weapon tests](docs/disguises.md#hit-registration).
 
 ## Flashlights
 
-Use the standard flashlight key (**F** by default). Living Props can use it throughout the round, including while hiding. Hunters can use it once their blindfold comes off. Copying a prop or returning to Kleiner keeps the current light setting.
+Use the standard flashlight key (**F** by default). Living Props can use it throughout the round, including while hiding. Hunters can use it once their blindfold comes off. Copying a prop or returning to your starting model keeps the current light setting.
 
 Your own disguise lets the beam through. With the flashlight on, disguises taller than 16 units fade to 28% of their usual opacity on your screen so you can see the lit area. Other players see the usual model. In orbit, the beam follows your aim while you look around.
 

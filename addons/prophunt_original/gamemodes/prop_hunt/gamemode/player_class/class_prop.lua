@@ -24,6 +24,8 @@ function CLASS:OnSpawn(pl)
 	pl:SetColor( Color(255, 255, 255, 0))
 	
 	pl.ph_prop = ents.Create("ph_prop")
+	-- A preference change must not change the current life on selector reset.
+	pl.ph_prop.PHDefaultModel = GAMEMODE:ChooseDefaultPropModel(pl)
 	pl.ph_prop:SetPos(pl:GetPos())
 	pl.ph_prop:SetAngles(pl:GetAngles())
 	pl.ph_prop:Spawn()

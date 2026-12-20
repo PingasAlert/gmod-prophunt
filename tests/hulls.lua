@@ -244,6 +244,7 @@ function vec:DistToSqr(other)
     return d.x*d.x + d.y*d.y + d.z*d.z
 end
 local lightPos, blend = Vector(10.1,20,94), 0.8
+client.PHHullHeight=97
 local model = {owner=client, model="offset", network=Vector(99,99,99)}
 local hooks,lookups,updates={},0,0
 local remote={GetOwner=function() return server end}
@@ -314,7 +315,7 @@ do
     assert(model.drawn==model.shadow and model.blend<0.4 and blend==0.8,"flashlight fade moved the disguise")
     hooks.PostRender()
     assert(not model.override)
-    client.light,client.PHHullHeight=false,nil
+    client.light,client.PHHullHeight=false,97
     hooks.PreRender()
     model.owner=server
     model:Draw(1)
@@ -367,6 +368,9 @@ assert(model.blend==blend and blend==0.8, "disguise still faded with light off")
 model.model="models/player/kleiner.mdl"
 model:Draw()
 assert(model.drawn==client:GetPos() and not model.override)
+model.model="models/player/combine_soldier.mdl"
+model:Draw()
+assert(model.drawn==client:GetPos() and not model.override, "custom starting model offset")
 client.light=true
 model.drawn=nil
 model:Draw(shadow)

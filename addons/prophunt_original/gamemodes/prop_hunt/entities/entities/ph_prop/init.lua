@@ -7,14 +7,65 @@ AddCSLuaFile("shared.lua")
 include("shared.lua")
 
 
+-- Keep the standing legs and torso used by shot traces. In a ValveBiped
+-- arm the local X axis runs down the limb. Align the upper arm with the
+-- side of the body, then straighten each child relative to its parent.
+local function poseArms(prop, pose)
+	local angles = {}
+	for _, side in ipairs({"L", "R"}) do
+		local target = prop:GetRight() * (side == "L" and -1 or 1)
+		for _, part in ipairs({"UpperArm", "Forearm", "Hand"}) do
+			local bone = prop:LookupBone("ValveBiped.Bip01_" .. side .. "_" .. part)
+			local matrix = bone and prop:GetBoneMatrix(bone)
+			if not matrix then return end
+			local original = matrix:GetAngles()
+			local axis = WorldToLocal(target, angle_zero, vector_origin, original)
+			local delta = axis:Angle()
+			delta:Normalize()
+			angles[bone] = delta
+			target = original:Forward()
+		end
+	end
+	for bone, delta in pairs(angles) do
+		pose[#pose + 1] = bone
+		prop:ManipulateBoneAngles(bone, delta)
+	end
+	-- Rebuild the shot bounds once the raised arms are in the bone cache.
+	-- This covers the wrists without widening the box that blocks movement.
+	timer.Simple(0.15, function()
+		if IsValid(prop) and prop.PHDefaultPose == pose then
+			prop:SetSurroundingBoundsType(BOUNDS_HITBOXES)
+		end
+	end)
+end
+
+function ENT:ClearDefaultPose()
+	for _, bone in ipairs(self.PHDefaultPose) do
+		self:ManipulateBoneAngles(bone, angle_zero)
+	end
+	self.PHDefaultPose = nil
+	self:SetSurroundingBoundsType(BOUNDS_COLLISION)
+	self:SetPlaybackRate(1)
+end
+
 function ENT:SetDefaultModel()
-	self:SetModel("models/player/kleiner.mdl")
-	-- Sequence zero is a ragdoll. Wait for the model change before putting
-	-- the server's hitboxes in the standing pose, including after a reset.
+	if self.PHDefaultPose then self:ClearDefaultPose() end
+	self:SetModel(self.PHDefaultModel or "models/player/kleiner.mdl")
+	local pose = {}
+	self.PHDefaultPose = pose
+	local function current()
+		return IsValid(self) and self.PHDefaultPose == pose and not self.PHShape
+	end
+	-- Source caches bone matrices for the tick. Allow the new model to
+	-- settle, then read the frozen animation on a later simulation tick.
 	timer.Simple(0, function()
-		if not IsValid(self) or self.PHShape then return end
+		if not current() then return end
 		self:ResetSequence("idle_all_01")
 		self:SetCycle(0)
+		self:SetPlaybackRate(0)
+		timer.Simple(engine.TickInterval() * 2, function()
+			if current() then poseArms(self, pose) end
+		end)
 	end)
 end
 

@@ -47,7 +47,7 @@ The two-player LAN check is tracked under 1.8.
   - [x] Check a rendered 1920×1080 selector, search, model details, selection, reset and replacement in local Garry's Mod.
   - [ ] Check snapping, keyboard focus and menu responsiveness with LAN latency.
 - [x] 2.13 [Replace the object the player is looking at](docs/disguises.md#replace-an-object).
-- [x] 2.14 [Return to Kleiner without restoring lost health](docs/disguises.md#reset-to-kleiner).
+- [x] 2.14 [Return to the starting model without restoring lost health](docs/disguises.md#reset-to-default).
 - [x] 2.15 [Recover from stuck positions automatically or with !unstuck](docs/disguises.md#unstuck-recovery).
   - [x] Test actual collisions, blocked exits, health and rotation, manual recovery and cooldowns on a dedicated server with bots.
   - [ ] Confirm private chat feedback and camera position after recovery with a human LAN client.
@@ -152,6 +152,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Give badges, trails, death effects and Hunter accessories independent slots and preserve Phase 5.6 purchases.
   - [x] Show Hunter trails and accessories after release. Keep Prop trails visible only to their owner.
   - [x] Check purchases, previews, free switching, respawns and real eliminations on an isolated game.
+- [x] Add [player model selection](README.md#player-models) to F1 and let Props use their Hunter model in a T-pose on spawn and reset.
 - [ ] 5.8 Moving sprays.
 - [ ] Custom chat tags.
 - [ ] Player preference saving.

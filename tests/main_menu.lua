@@ -58,12 +58,21 @@ function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/
 function ui:AddSheet(name,panel)
     panel.parent=self
     self[name]=panel
-    return {Name=name,Panel=panel,Tab=create("DTab",self)}
+    local tab=create("DTab",self)
+    self.active=self.active or tab
+    return {Name=name,Panel=panel,Tab=tab}
+end
+function ui:SetActiveTab(tab)
+    if self.active==tab then return end
+    self:OnActiveTabChanged(self.active,tab)
+    self.active=tab
 end
 local function noop() end
 for method in ("SetTitle SetTextInset SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
     "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding SetFadeTime SetTooltip " ..
-    "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity"):gmatch("%S+") do ui[method]=noop end
+    "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
+    "SetPlaceholderText SetUpdateOnType SetMultiSelect SetSortable SetHideHeaders SetHeaderHeight " ..
+    "SetDataHeight AddColumn SetChecked"):gmatch("%S+") do ui[method]=noop end
 
 local function clock(t) return ("%02d:%02d"):format(math.floor(t/60),math.floor(t%60)) end
 local function newClient()
@@ -88,7 +97,8 @@ local function newClient()
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
-        CurTime=function() return now end,net={Receive=noop},concommand={Add=noop},
+        CurTime=function() return now end,net={Receive=noop,Start=record,SendToServer=noop},
+        concommand={Add=noop},timer={Simple=noop},
         GetGlobalInt=function(k) assert(k=="RoundNumber") return round end,
         GetGlobalFloat=function(k) assert(k=="RoundStartTime") return start end,
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
@@ -98,6 +108,7 @@ local function newClient()
             return {GetBool=function() return voting end}
         end,
         CreateClientConVar=function(k,default)
+            if k=="ph_prop_use_hunter_model" then return {GetBool=function() return false end} end
             if k=="ph_propselector_p_bind" then
                 return {GetBool=function() return pKey end,SetBool=function(_,v) pKey=v end}
             elseif k=="ulx_tauntmenu_c_bind" then
@@ -127,6 +138,7 @@ local function newClient()
     assert(loadfile(root.."cl_dice.lua","t",env))()
     assert(loadfile(root.."sh_shop.lua","t",env))()
     assert(loadfile(root.."cl_shop.lua","t",env))()
+    assert(loadfile(root.."cl_player_models.lua","t",env))()
     assert(loadfile(root.."cl_main_menu.lua","t",env))()
     assert(loadfile(root.."cl_team_picker.lua","t",env))()
     local show=gm.ShowTeam
@@ -149,6 +161,7 @@ local function refresh(gm,dt)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
     checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
+    checkRow(f,f.host,f.modelsButton)
     checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.taunts,f.teams,f.cancel)
     return f
 end
@@ -162,7 +175,8 @@ for _,close in ipairs({true,false}) do
     gm:ShowHelp()
     assert(refresh(gm)==f and f.joining and f.teams:GetText()=="Choose Team")
     gm:OpenPointsShop()
-    assert(gm.PHMainMenu==f and not f.shop)
+    gm:OpenPlayerModels()
+    assert(gm.PHMainMenu==f and not f.shop and not f.models and not f.modelsButton)
     assert(not visible(f.vote) and not visible(f.cancel) and not visible(f.taunts) and not f.dice)
     expect("")
     if close then f:Close() else f.teams:DoClick() end
@@ -176,6 +190,12 @@ for _,close in ipairs({true,false}) do
     assert(f.tabs["Points Shop"]==f.shop and #f.shop.rows==6 and not f.shop.requested)
     assert(#f.shop.categories==4 and f.shop.categories[1].icon=="icon16/tick.png" and f.shop.category.slot=="badge")
     assert(#f.dice.rows==0 and not f.dice.roll:IsEnabled())
+    assert(f.models==f.tabs.Controls.children[1] and not f.models.pending)
+    f.modelsButton:DoClick()
+    f.tabs.Controls.scroll=120
+    gm:OpenPlayerModels()
+    assert(f.tabs.active==f.models.tab and f.tabs.Controls.scroll==0 and f.models.pending)
+    expect("PH_RequestModels")
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))
     expect(close and "" or "teams")
@@ -192,6 +212,7 @@ join:InitPostEntity()
 flags.InGamemodeVote=true
 join.PHMainMenu:Think()
 join:OpenPointsShop()
+join:OpenPlayerModels()
 join:ShowHelp()
 join:ShowTeam()
 assert(not valid(join.PHMainMenu) and not valid(join.PHTeamPicker))
@@ -327,6 +348,9 @@ gm:ShowHelp()
 f=refresh(gm)
 local settings=assert(f.settings)
 assert(valid(f.tauntAccess) and valid(f.dice) and valid(f.shop))
+f.modelsButton:DoClick()
+assert(f.tabs.active==f.models.tab and f.models.pending)
+expect("PH_RequestModels")
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0).settings==settings and valid(settings))

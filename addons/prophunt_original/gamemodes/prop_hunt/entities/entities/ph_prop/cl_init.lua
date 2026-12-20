@@ -5,7 +5,9 @@ include("shared.lua")
 -- Predict translation only. Turns and rotation locks still use the server's yaw.
 local function predictedOrigin(prop, pl)
 	local feet = pl:GetPos()
-	if prop:GetModel() == "models/player/kleiner.mdl" then return feet end
+	-- Starting player models share a foot origin. Only copied props have a
+	-- resized hull and need the bottom-centre offset.
+	if not pl.PHHullHeight then return feet end
 	local offset = prop:OBBCenter()
 	offset.z = prop:OBBMins().z
 	offset:Rotate(Angle(0, prop:GetAngles().y, 0))

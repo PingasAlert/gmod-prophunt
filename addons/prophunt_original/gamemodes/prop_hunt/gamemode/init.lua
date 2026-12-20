@@ -19,6 +19,7 @@ AddCSLuaFile("cl_settings_requests.lua")
 AddCSLuaFile("cl_server_settings.lua")
 AddCSLuaFile("cl_taunt_access.lua")
 AddCSLuaFile("cl_main_menu.lua")
+AddCSLuaFile("cl_player_models.lua")
 AddCSLuaFile("cl_map_vote.lua")
 AddCSLuaFile("cl_taunts.lua")
 AddCSLuaFile("cl_prop_health.lua")
@@ -39,6 +40,7 @@ end
 
 -- Include the required lua files
 include("sh_init.lua")
+include("sv_player_models.lua")
 include("sh_dice.lua")
 include("sv_dice_effects.lua")
 include("sv_dice.lua")
@@ -130,42 +132,13 @@ function GM:PlayerCanPickupWeapon(pl, ent)
 	return true
 end
 
--- Make a variable for custom 3 combines.
-local playerModels = {}
-local function addModel(model)
-	local t = {}
-	t.model = model
-	table.insert(playerModels, t)
-end
-
--- delivered from stock Gmod's player manager
-addModel("combine")
-addModel("combineprison")
-addModel("combineelite")
-addModel("police")
-
 function GM:PlayerSetModel(pl)
-	-- set antlion gib small for Prop model. Do not change into others because this might purposed as a hitbox.
-	local player_model = "models/Gibs/Antlion_gib_small_3.mdl"
-
-	-- set 3 combine models based cl_playermodel info.
-	local cl_playermodel = pl:GetInfo ( "cl_playermodel" )
-	
-	-- make it random selection
-	local customModel = table.Random(playerModels)
-	cl_playermodel = customModel.model
-	
-	-- translate it
-	local modelname = player_manager.TranslatePlayerModel( cl_playermodel )
-	
-	-- for Hunter only
-    if pl:Team() == TEAM_HUNTERS then
-				player_model = modelname
-    end
-	
-	-- Precache it
-	util.PrecacheModel(player_model)
-	pl:SetModel(player_model)
+    -- Only the visible ph_prop gets a starting model. Its hidden owner
+    -- keeps the tiny model used by the disguise collision code.
+    local model = "models/Gibs/Antlion_gib_small_3.mdl"
+    if pl:Team() == TEAM_HUNTERS then model = self:ChooseHunterModel(pl) end
+    util.PrecacheModel(model)
+    pl:SetModel(model)
 end
 	
 -- Called when a player tries to use an object
@@ -246,32 +219,7 @@ function PlayerSpawn(pl)
 	pl.PHNextCopyHint = nil
 	pl:SetNWFloat("RespawnTime", 0)
 
-	local oldhands = pl:GetHands()
-	if ( IsValid( oldhands ) ) then oldhands:Remove() end
-
-	local hands = ents.Create( "gmod_hands" )
-	if ( IsValid( hands ) ) then
-		pl:SetHands( hands )
-		hands:SetOwner( pl )
-
-		-- Which hands should we use?
-		local cl_playermodel = pl:GetInfo( "cl_playermodel" )
-		local info = player_manager.TranslatePlayerHands( cl_playermodel )
-		if ( info ) then
-			hands:SetModel( info.model )
-			hands:SetSkin( info.skin )
-			hands:SetBodyGroups( info.body )
-		end
-
-		-- Attach them to the viewmodel
-		local vm = pl:GetViewModel( 0 )
-		hands:AttachToViewmodel( vm )
-
-		vm:DeleteOnRemove( hands )
-		pl:DeleteOnRemove( hands )
-
-		hands:Spawn()
- 	end
+	-- Fretta calls SetupHands after PlayerSetModel, using the selected model.
 
 	GAMEMODE:ReleaseHunter(pl)
 	pl:RemoveProp()

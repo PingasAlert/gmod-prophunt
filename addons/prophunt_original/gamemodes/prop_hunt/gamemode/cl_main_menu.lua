@@ -144,8 +144,9 @@ local function addShortcuts(frame, controls)
     message()
 end
 
-local function addControls(frame, tabs)
-    local controls = page(tabs, "Controls", "keyboard")
+local function addControls(frame, tabs, gm)
+    local controls, tab = page(tabs, "Controls", "keyboard")
+    if not frame.joining then gm:AddPlayerModels(frame, controls, tab) end
     local function control(title, key)
         row(controls, title, 20):SetText(key)
     end
@@ -178,7 +179,7 @@ local function addPages(frame, gm)
     heading(guide, "Flashlight")
     frame.light = paragraph(guide, "")
 
-    addControls(frame, tabs)
+    addControls(frame, tabs, gm)
     local rules, rulesTab = page(tabs, "Server rules", "server")
     frame.rulesTab = rulesTab
     heading(rules, "Round timing and taunts")
@@ -188,7 +189,7 @@ local function addPages(frame, gm)
     frame.manualDelay = row(rules, "Manual taunt cooldown", 20)
     frame.autoDelay = row(rules, "Auto taunt interval for Props", 20)
     heading(rules, "Disguises", TEAM_PROPS)
-    paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to Kleiner uses one change. Copying an object with Use is free.")
+    paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to your starting model uses one change. Copying an object with Use is free.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
     if not frame.joining then
@@ -252,6 +253,11 @@ local function canVote(pl)
 end
 
 local function addActions(frame, gm)
+    if frame.models then
+        frame.modelsButton = button(frame, "Player model", "user_suit", function()
+            if gm.PHMainMenu == frame then gm:OpenPlayerModels() end
+        end)
+    end
     frame.teams = button(frame, frame.joining and "Choose Team" or "Change Team", "group", function()
         frame:Close()
         if not frame.joining then gm:ShowTeam() end
@@ -293,7 +299,8 @@ local function layout(frame)
     local h = math.min(458, frame.screenH-20)
     frame:SetSize(w, h)
     frame:Center()
-    place(frame.host, 14, 27, w-28, 34)
+    place(frame.host, 14, 27, frame.modelsButton and w-168 or w-28, 34)
+    if frame.modelsButton then place(frame.modelsButton, w-144, 30, 132, 28) end
     place(frame.mapIcon, 14, 66, 16, 16)
     place(frame.map, 36, 64, w-344, 20)
     place(frame.playerIcon, w-295, 66, 16, 16)
