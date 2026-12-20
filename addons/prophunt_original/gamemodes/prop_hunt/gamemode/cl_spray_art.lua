@@ -133,22 +133,38 @@ hook.Add("PostRender", "PH_SprayStencils", function()
     end
 end)
 
+-- A whole pixel on the 3D2D canvas can span several screen pixels up close.
+-- DrawPoly preserves fractional positions. Reuse the corners for every draw.
+local quad = {{u=0,v=0}, {u=1,v=0}, {u=1,v=1}, {u=0,v=1}}
+local function drawQuad(x, y, side, rotation)
+    local half = side * 0.5
+    local dx, dy = half, half
+    if rotation then
+        local cosine, sine = half * math.cos(rotation), half * math.sin(rotation)
+        dx, dy = cosine + sine, cosine - sine
+    end
+    quad[1].x, quad[1].y = x - dx, y - dy
+    quad[2].x, quad[2].y = x + dy, y - dx
+    quad[3].x, quad[3].y = x + dx, y + dy
+    quad[4].x, quad[4].y = x - dy, y + dx
+    surface.DrawPoly(quad)
+end
+
 -- The placement trace checks one square. Leave space inside it for travel
 -- and, for a full spin, for the diagonal at 45 degrees.
 local function drawMotion(motion, x, y, size, t)
     local name = s.Motions[motion or s.DefaultMotion]
-    local side = size
+    local side, rotation = size
     if name == "Spin" then
         side = size * 0.70
-        surface.DrawTexturedRectRotated(x, y, side, side, (t * 60) % 360)
-        return
+        rotation = math.rad(60) * t
     elseif name == "Sway" then
         side = size * 0.84
-        surface.DrawTexturedRectRotated(x, y, side, side, 10 * math.sin(t * 2.4))
-        return
+        rotation = math.rad(10) * math.sin(t * 2.4)
     elseif name == "Bounce" then
-        local phase = (t * 0.85) % 1
-        y = y + size * 0.1 * (1 - 8 * phase * (1 - phase))
+        -- Ease through the landing while keeping a longer hang at the top.
+        local wave = math.cos(t * 0.85 * 2 * math.pi)
+        y = y + size * 0.1 * (wave - 0.35 * (1 - wave * wave))
         side = size * 0.80
     elseif name == "Slide" then
         x = x + size * 0.1 * math.sin(t * 2)
@@ -160,7 +176,7 @@ local function drawMotion(motion, x, y, size, t)
     elseif name == "Pulse" then
         side = size * (0.95 + 0.05 * math.cos(t * 3))
     end
-    surface.DrawTexturedRect(x-side/2, y-side/2, side, side)
+    drawQuad(x, y, side, rotation)
 end
 
 function s.Draw(index, cx, cy, size, time, tint, owner, motion)

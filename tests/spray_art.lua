@@ -55,6 +55,28 @@ local function wrap(name,shader,params)
 end
 local draw,side,tint=nil,nil,{r=19,g=114,b=255,a=13}
 local postrender, baking, blend, alpha
+local x,y,angle
+local extent=100
+local function near(a,b) return math.abs(a-b)<0.00001 end
+
+-- Measure the vertices sent to the engine, including their winding and UVs.
+-- No corner may leave the square the server checked at placement.
+local function quad(points)
+    assert(not baking and not side and #points==4)
+    local a,b,c,d=table.unpack(points)
+    assert(a.u==0 and a.v==0 and b.u==1 and b.v==0 and c.u==1 and c.v==1 and d.u==0 and d.v==1)
+    for _,p in ipairs(points) do
+        assert(math.max(math.abs(p.x-52),math.abs(p.y+26))<=extent/2+0.00001)
+    end
+    local dx,dy=b.x-a.x,b.y-a.y
+    assert(near(d.x-a.x,-dy) and near(d.y-a.y,dx))
+    assert(near(c.x-d.x,dx) and near(c.y-d.y,dy))
+    side=math.sqrt(dx*dx+dy*dy)
+    assert(side>0)
+    x,y=(a.x+c.x)/2-52,(a.y+c.y)/2+26
+    angle=math.deg(math.atan(-dy,dx))
+end
+
 local env=setmetatable({
     GM=gm,CLIENT=true,net={Receive=function() end},file=fs,CreateMaterial=wrap,
     hook={Add=function(event,_,fn)
@@ -91,11 +113,9 @@ local env=setmetatable({
             assert(r==19 and g==114 and b==255 and a==13)
         end,
         DrawTexturedRect=function(x,y,w,h)
-            if baking then assert(blend and alpha and w==128 and h==128) return end
-            assert(w==h and w>=90 and w<=100)
-            assert(math.abs(x+w/2-52)<1e-6 and math.abs(y+h/2+26)<1e-6)
-            side=w
-        end
+            assert(baking and blend and alpha and x==0 and y==0 and w==128 and h==128)
+        end,
+        DrawPoly=quad
     }
 },{__index=_G})
 for _,name in ipairs({"sh_sprays","cl_spray_art"}) do assert(loadfile(root..name..".lua","t",env))() end
@@ -104,6 +124,7 @@ local function render(index,time,pl)
     draw,side=nil,nil
     s.Draw(index,52,-26,100,time,tint,pl)
     assert((draw==nil)==(side==nil))
+    if side then assert(side>=90 and side<=100 and near(x,0) and near(y,0)) end
     return draw
 end
 
@@ -174,41 +195,64 @@ cvars.cl_allowdownload=false
 files["materials/temp/23456789.vtf"]=true
 assert(render(1,0).path=="temp/23456789")
 
--- Sample a full revolution. A rotated corner must never reach a surface
--- outside the square verified by the placement traces.
-local x,y,width,angle
-function env.surface.DrawTexturedRectRotated(cx,cy,w,h,rotation)
-    assert(w==h and w>0)
-    x,y,width,angle=cx-52,cy+26,w,rotation
-    local a=math.rad(rotation)
-    local half=w/2*(math.abs(math.sin(a))+math.abs(math.cos(a)))
-    assert(math.max(math.abs(x),math.abs(y))+half<=50.00001)
+local function sample(id,time,size)
+    side,extent=nil,size or 100
+    s.Draw(2,52,-26,extent,time,tint,nil,id)
+    assert(side)
 end
-function env.surface.DrawTexturedRect(left,top,w,h)
-    env.surface.DrawTexturedRectRotated(left+w/2,top+h/2,w,h,0)
-end
-local function near(a,b) return math.abs(a-b)<0.00001 end
+local ids={}
 assert(#s.Motions==7 and s.Motions[s.DefaultMotion]=="Pulse")
 for id,name in ipairs(s.Motions) do
+    ids[name]=id
     local positions={}
     for tick=0,360 do
-        width=nil
-        s.Draw(2,52,-26,100,tick/60,tint,nil,id)
-        assert(width)
-        if name=="Still" then assert(width==100 and x==0 and y==0 and angle==0)
-        elseif name=="Pulse" then assert(near(x,0) and near(y,0) and angle==0 and width>=90)
-        elseif name=="Spin" then assert(x==0 and y==0 and near(angle,tick%360))
-        elseif name=="Sway" then assert(x==0 and y==0 and math.abs(angle)<=10)
-        elseif name=="Bounce" then assert(near(x,0) and angle==0)
-        elseif name=="Slide" then assert(near(y,0) and angle==0)
-        elseif name=="Orbit" then assert(near(x*x+y*y,100) and angle==0)
+        sample(id,tick/60)
+        if name=="Still" then assert(side==100 and x==0 and y==0 and angle==0)
+        elseif name=="Pulse" then assert(near(x,0) and near(y,0) and angle==0 and side>=90)
+        elseif name=="Spin" then
+            assert(near(x,0) and near(y,0) and near(side,70))
+            assert(near((angle-tick+180)%360-180,0))
+        elseif name=="Sway" then assert(near(x,0) and near(y,0) and near(side,84) and math.abs(angle)<=10.00001)
+        elseif name=="Bounce" then assert(near(x,0) and near(side,80) and angle==0)
+        elseif name=="Slide" then assert(near(y,0) and near(side,80) and angle==0)
+        elseif name=="Orbit" then assert(near(x*x+y*y,100) and near(side,80) and angle==0)
         else error(name) end
-        positions[("%.2f/%.2f/%.2f/%.2f"):format(x,y,width,angle)]=true
+        positions[("%.2f/%.2f/%.2f/%.2f"):format(x,y,side,angle)]=true
     end
     local count=0
     for _ in pairs(positions) do count=count+1 end
     assert(name=="Still" and count==1 or name~="Still" and count>100,name)
 end
+
+-- At 144 Hz even the fastest part of a slide moves less than one pixel per
+-- frame, both in a small menu preview and on the 256-unit world canvas.
+for _,size in ipairs({80,256}) do
+    sample(ids.Slide,0,size)
+    local maxStep=size*0.2/144
+    local minStep=maxStep*math.cos(2*16/144)
+    for tick=1,16 do
+        local previous=x
+        sample(ids.Slide,tick/144,size)
+        local step=x-previous
+        assert(step>minStep and step<maxStep and near(y,0),"slide snapped to a pixel")
+    end
+end
+
+-- Bounce must slow into each turnaround, including the end-to-start seam.
+-- At 60 Hz the maximum allowed change in step is 0.2 px on a 100 px canvas.
+-- A sharp reversal changes it by over 2 px. Scale the tolerance with dt².
+local period=1/0.85
+for _,fps in ipairs({60,144}) do
+    for _,t in ipairs({period/2,period}) do
+        sample(ids.Bounce,t-1/fps)
+        local before=y
+        sample(ids.Bounce,t)
+        local peak=y
+        sample(ids.Bounce,t+1/fps)
+        assert(near(peak,t==period and 10 or -10))
+        assert(math.abs(before-2*peak+y)<0.2*(60/fps)^2,"bounce reversed abruptly")
+    end
+end
 shutdown()
 assert(not files[temp] and deletes==2)
-print("PASS personal spray privacy, Source cache checks, temporary VTF cleanup, depth, frame and tint playback")
+print("PASS spray privacy, Source cache, VTF cleanup, depth, frames, tint, quad bounds, subpixel motion and bounce easing")
