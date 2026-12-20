@@ -46,12 +46,14 @@ local function update(panel, message, failed)
     local values, changed, problem
     if ready then values, changed, problem = draft(panel) end
     panel.apply:SetEnabled(values ~= nil and changed)
+    panel.saveMap:SetEnabled(values ~= nil and not changed)
     panel.revert:SetEnabled(ready and changed)
     panel.defaults:SetEnabled(ready)
     panel.reload:SetEnabled(not panel.pending)
     for _, input in pairs(panel.inputs) do input:SetEnabled(ready) end
 
-    local hint = changed and "Unsaved changes. Apply to update this map." or "Changes apply to this map only."
+    local hint = changed and "Apply your edits before using Save for map."
+        or "Apply is temporary. Save for map keeps the applied settings for future visits."
     panel.status:SetText(problem or (message and message ~= "" and message) or hint)
     panel.status:SetTextColor((problem or failed) and Color(140, 28, 24) or Color(36, 36, 36))
 end
@@ -64,11 +66,12 @@ local function fill(panel, values)
     panel.filling = false
 end
 
-local function request(panel, values)
+local function request(panel, values, saveMap)
     if panel.pending then return end
     panel.pending = true
-    update(panel, values and "Applying changes..." or "Loading server settings...")
-    if not GAMEMODE:RequestServerSettings(panel, values, values and panel.version) then
+    update(panel, saveMap and "Saving map settings..." or values and "Applying changes..." or "Loading server settings...")
+    local version = (values or saveMap) and panel.version
+    if not GAMEMODE:RequestServerSettings(panel, values, version, saveMap) then
         panel:SettingsResult(false, "Cannot access server settings. Check your permissions and reload.")
     end
 end
@@ -115,6 +118,7 @@ function GM:AddServerSettingsTab(frame)
         "Set the interval to 0 to turn off auto-taunts.")
     local queued = group(panel, "Next round or break", {"hunterHealth", "hunterGrenades", "duration", "hide", "pause"})
     panel.status = label(panel, "")
+    panel.status:SetWrap(true)
     panel.defaults = button(panel, "Defaults", "arrow_refresh", "Preview the original game defaults", function()
         if panel.pending or panel.version == nil then return end
         fill(panel, rules.defaults())
@@ -128,19 +132,25 @@ function GM:AddServerSettingsTab(frame)
     panel.reload = button(panel, "Reload", "arrow_rotate_clockwise", "Discard edits and fetch the latest server values", function()
         request(panel)
     end)
-    panel.apply = button(panel, "Apply to map", "accept", "Apply these settings for the current map only", function()
+    panel.apply = button(panel, "Apply", "accept", "Apply these edits until the map changes or restarts", function()
         if panel.pending or panel.version == nil then return end
         local values, changed = draft(panel)
         if values and changed then request(panel, values) end
     end)
+    panel.saveMap = button(panel, "Save for map", "disk", "Keep applied and queued settings for future loads of this map", function()
+        if panel.pending or panel.version == nil then return end
+        local values, changed = draft(panel)
+        if values and not changed then request(panel, nil, true) end
+    end)
 
     function panel:SettingsResult(ok, message, values, version)
+        local stale = self.version ~= nil and self.version ~= version
         self.pending = false
         self.version = version
         if values then
             self.saved = values
             fill(self, values)
-            if not ok then message = message .. " Server values reloaded." end
+            if not ok and stale then message = message .. " Server values reloaded." end
         end
         update(self, message, not ok)
     end
@@ -151,8 +161,9 @@ function GM:AddServerSettingsTab(frame)
         place(self.status, 12, h-70, w-24, 30)
         place(self.defaults, 8, h-36, 104, 28)
         place(self.revert, 118, h-36, 90, 28)
-        place(self.reload, w-238, h-36, 94, 28)
-        place(self.apply, w-138, h-36, 130, 28)
+        place(self.reload, 214, h-36, 94, 28)
+        place(self.apply, w-238, h-36, 94, 28)
+        place(self.saveMap, w-138, h-36, 130, 28)
     end
     update(panel)
     panel.tab = tabs:AddSheet("Server settings", panel, "icon16/cog.png").Tab

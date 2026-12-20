@@ -11,6 +11,7 @@ end
 local function noop() end
 local env = setmetatable({
     SERVER=true, GM=gm, GAMEMODE=gm, RealTime=function() return now end,
+    game={GetMap=function() return "gm_construct" end},
     print=function(text) logs[#logs+1]=text end,
     IsValid=function(p) return p and not p.invalid end,
     table=setmetatable({Copy=copy}, {__index=table}),
@@ -43,7 +44,7 @@ rules.activate(gm,rules.defaults())
 for _,file in ipairs({"sv_config.lua","sv_server_settings.lua"}) do
     assert(loadfile(root.."gamemodes/prop_hunt/gamemode/"..file,"t",env))()
 end
-assert(channels.PH_SettingsOpen and channels.PH_SettingsApply and channels.PH_SettingsResult)
+assert(channels.PH_SettingsOpen and channels.PH_SettingsApply and channels.PH_SettingsSaveMap and channels.PH_SettingsResult)
 local config=gm.PHConfig
 logs={}
 
@@ -66,6 +67,9 @@ local function request(pl,version,values,bits)
         input[2]=version
         for _,value in ipairs(values) do input[#input+1]=value end
         receivers.PH_SettingsApply(bits or 208,pl)
+    elseif version~=nil then
+        input[2]=version
+        receivers.PH_SettingsSaveMap(bits or 64,pl)
     else
         receivers.PH_SettingsOpen(bits or 32,pl)
     end
@@ -83,16 +87,17 @@ local invalid=actor(45,"superadmin")
 invalid.invalid=true
 env.PHDevMenu={grants={[admin]=true}}
 for _,pl in ipairs({admin,actor(43,"bot"),actor(44,"entity"),invalid}) do
-    assert(not request(pl) and not request(pl,0,edited),"unauthorized access")
+    assert(not request(pl) and not request(pl,0,edited) and not request(pl,0),"unauthorized access")
 end
 env.PHDevMenu=nil
 for _,bits in ipairs({0,31,33,64}) do assert(not request(owner,nil,nil,bits)) end
+for _,bits in ipairs({0,32,63,65,208}) do assert(not request(owner,0,nil,bits)) end
 for _,bits in ipairs({0,176,192,207,209,224}) do assert(not request(owner,0,edited,bits)) end
 assert(request(owner)) result(true,0,initial)
 assert(not request(owner),"repeated open")
 assert(request(host)) result(true,0,initial)
 host.role="admin"
-assert(not request(host,0,edited),"role revoked after opening")
+assert(not request(host,0,edited) and not request(host,0),"role revoked after opening")
 host.role="host"
 assert(request(owner,0,initial)) result(true,0,initial)
 assert(not request(owner,0,edited),"repeated apply")
@@ -126,4 +131,40 @@ assert(request(host,1,initial)) result(true,2,initial)
 assert(logs[2]:find("User 41"))
 commands.ph_config_reload(nil)
 assert(request(owner,2,edited)) result(false,3,initial)
-print("PASS server settings permissions, wire format, private replies, throttling, stale edits and round timing")
+assert(request(owner,2)) result(false,3,initial)
+assert(not request(owner,3),"repeated save")
+config.startRound(gm)
+
+-- Only an explicit Save for map may write to disk. Exercise the real save
+-- with an in-memory file and track the values passed to the JSON encoder.
+local path,files,records,serial="prop_hunt/maps/gm_construct.json",{},{},0
+env.file.CreateDir=noop
+function env.file.Exists(name) return files[name]~=nil end
+function env.file.Read(name) return files[name] end
+function env.file.Write(name,raw)
+    assert(name==path,"map save wrote outside the current map profile")
+    files[name]=raw
+    return true
+end
+function env.util.TableToJSON(t)
+    serial=serial+1
+    local key="{"..serial.."}"
+    records[key]=copy(t)
+    return key
+end
+function env.util.JSONToTable(key) return records[key] and copy(records[key]) end
+now=now+1
+assert(request(owner,3,edited)) result(true,4,edited)
+assert(request(host,3)) result(false,4,edited)
+assert(not files[path],"temporary apply or stale save wrote a profile")
+assert(request(owner,4)) result(true,4,edited)
+assert(not request(owner,4),"duplicate save")
+local saved=assert(records[files[path]],"map settings not written")
+assert(saved.hunterHealth==155 and saved.duration==180 and saved.autoTaunt==0)
+assert(config.active.hunterHealth==100 and gm.RoundLength==300,"save started queued changes early")
+assert(logs[#logs]:find("User 40") and logs[#logs]:find("gm_construct"))
+now=now+1
+files[path]="{manual edit}"
+assert(request(host,4)) result(false,4,edited)
+assert(files[path]=="{manual edit}" and output[3]:find("ph_config_reload",1,true))
+print("PASS settings access, private replies, throttling, stale edits, map persistence and round timing")

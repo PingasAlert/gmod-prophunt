@@ -11,20 +11,21 @@ local function currentPanel()
     if IsValid(frame) and IsValid(frame.settings) then return frame.settings end
 end
 
-function GM:RequestServerSettings(panel, values, version)
+function GM:RequestServerSettings(panel, values, version, saveMap)
     if not IsValid(panel) or panel ~= currentPanel() or panel.requestID or not self:CanEditServerSettings() then
         return false
     end
-    if values and (not version or not rules.validate(values)) then return false end
+    if (values or saveMap) and not version then return false end
+    if values and (saveMap or not rules.validate(values)) then return false end
 
     -- A reply can arrive after closing F1, reopening it, or retrying a timeout.
     local id = ((self.PHSettingsRequestID or 0) + 1) % 4294967296
     self.PHSettingsRequestID = id
     panel.requestID = id
-    net.Start(values and "PH_SettingsApply" or "PH_SettingsOpen")
+    net.Start(saveMap and "PH_SettingsSaveMap" or values and "PH_SettingsApply" or "PH_SettingsOpen")
     net.WriteUInt(id, 32)
+    if values or saveMap then net.WriteUInt(version, 32) end
     if values then
-        net.WriteUInt(version, 32)
         for _, field in ipairs(rules.fields) do net.WriteUInt(values[field.key], 16) end
     end
     net.SendToServer()

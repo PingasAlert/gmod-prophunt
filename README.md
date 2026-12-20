@@ -167,7 +167,7 @@ Open **`!phdev` → Hunter loadout** to set **Hunter health** (1–200 HP, defau
 
 Every Hunter starts with the same health and grenade count for the whole round, including respawns. Changing the loadout cannot refill a living Hunter's health or ammo. The health setting also caps healing from eliminations. Players switching to Props start as Kleiner with 100 HP and no grenades.
 
-To keep your settings across maps, run `ph_config_save` in the server console. See [server configuration](#server-configuration) for profile keys and reload behavior.
+To keep a loadout on this map, use **F1 → Server settings → Save for map**. See [persistent settings](#persistent-settings) to share a loadout across maps.
 
 For the [balance test](tests/hunter_balance_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Balance-Test` and map `gm_flatgrass`. Expect 35 passes and `[PH36] DONE` across four rounds. The bots test both limits, respawns, team swaps, healing and changes queued during play.
 
@@ -287,7 +287,7 @@ Play a manual taunt to restart the countdown. Opening the menu or trying to play
 
 Props see their own timer above the bottom HUD, with a separate manual cooldown when needed. Hold **TAB** to hide both timers while the scoreboard is open. Check **F1 → Server rules** for the current settings.
 
-In **!phdev**, set **Auto-taunt interval** and click **Apply**. Use **0** to switch automatic taunts off while keeping manual taunts available. A changed interval restarts the wait for living Props. If an automatic clip is playing, the new interval starts after the clip finishes. Use `ph_config_save` in the server console to keep the change across maps.
+In **!phdev**, set **Auto-taunt interval** and click **Apply**. Use **0** to switch automatic taunts off while keeping manual taunts available. A changed interval restarts the wait for living Props. If an automatic clip is playing, the new interval starts after the clip finishes. The interval can be [saved per map or shared](#persistent-settings).
 
 Run `lua tests/auto_taunts.lua`, `lua tests/round_hud.lua` and `lua tests/phdev.lua` to check the timers, HUD and settings.
 
@@ -327,7 +327,7 @@ The gamemode owns the [shared settings](addons/prophunt_original/lua/prop_hunt/s
 
 After joining, press **F1 → Server settings** as the listen-server host or a superadmin. This tab works on LAN and public servers without ULX or the developer add-on. The server checks access on every request. A temporary `phdev_grant` gives access only to the LAN developer menu.
 
-Edit the numbers and choose **Apply to map**. The tab shows the latest applied values, including changes waiting for the next round. **Server rules** continues to show the active round.
+Edit the numbers and choose **Apply** to try them until the map changes or restarts. Choose **Save for map** to keep the applied values on future visits. This includes changes waiting for the next round. **Server rules** continues to show the active round.
 
 | Setting | When the change takes effect |
 | --- | --- |
@@ -339,7 +339,7 @@ Edit the numbers and choose **Apply to map**. The tab shows the latest applied v
 
 **Defaults** previews the original game values. **Revert** undoes your edits. **Reload** discards your draft and fetches the latest server values. If another admin changes the settings first, the server rejects the outdated edit and displays the newer values for review.
 
-Changes last until the next map load or restart. Saving the shared profile still requires the [server console](#persistent-settings). The [LAN developer menu](#lan-developer-menu) keeps the round clock and movement bounds tools.
+**Save for map** becomes available once you apply or revert your edits. It saves the server's current settings for [this map](#map-specific-settings), including changes made in the [LAN developer menu](#lan-developer-menu). Saving the shared profile still requires the server console.
 
 Run `lua tests/main_menu.lua`, `lua tests/server_settings_client.lua`, `lua tests/settings_requests.lua` and `lua tests/server_settings.lua` from the repository root with Lua 5.4. To check both menus in game, keep F1 open while another admin applies a change in `!phdev`. Try applying the older draft and verify that F1 shows the newer settings.
 
@@ -373,17 +373,37 @@ The server uses the original defaults unless a map script or a server profile ov
 | `hunterHealth` | 1–200 | Hunter starting and maximum HP |
 | `hunterGrenades` | 0–3 | SMG grenades per Hunter spawn |
 
-Leave at least five seconds for hunting. Invalid profiles fall back to the map defaults at startup. Invalid reloads leave current and queued values intact.
+Leave at least five seconds for hunting. Each profile must be a JSON object of at most 4,096 bytes. At startup the server skips invalid profiles and logs the reason. If either profile fails validation during a reload, the server keeps the current and queued settings.
 
 Use these commands in the **dedicated server console**. The LAN and public launchers share the same profile when they use the same server directory.
 
 | Command | Effect |
 | --- | --- |
-| `ph_config_show` | Print active values and the values queued for the next round. |
-| `ph_config_save` | Persist all applied settings, including queued changes, for future maps and restarts. Keep the last different profile in `settings_previous.json`. |
-| `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing and loadout changes follow the same rules as Apply. Use **Reload** in F1 or reopen the LAN developer menu to see updated values. |
+| `ph_config_show` | Print profile sources, active values and values queued for the next round. |
+| `ph_config_save_map` | Save only this map's differences from its inherited settings. Equivalent to **Save for map** in F1. |
+| `ph_config_save` | Save all applied and queued values to the shared profile. The previous version goes to `settings_previous.json`. This command is blocked while a map profile is present to avoid copying local overrides to every map. |
+| `ph_config_reload` | Read both profiles from disk. Timing and loadout changes follow the same rules as **Apply**. Use **Reload** in F1 or reopen the LAN developer menu to see updated values. |
 
-The profile stays outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
+Both profiles stay outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
+
+### Map-specific settings
+
+The server starts with the gamemode and map script defaults, then applies `garrysmod/data/prop_hunt/settings.json`, then `garrysmod/data/prop_hunt/maps/<map>.json`. Use the lowercase map name without `.bsp`. Omitted keys inherit the previous layer.
+
+For example, put the following in `garrysmod/data/prop_hunt/maps/gm_construct.json` to allow 20 seconds of hiding and disable SMG grenades on that map.
+
+```json
+{
+  "hide": 20,
+  "hunterGrenades": 0
+}
+```
+
+Saving records only values that differ from the inherited settings. Future changes to shared defaults still reach every setting you left unchanged. The previous map file is backed up in `prop_hunt/maps/backups/<map>.json` under the server's data folder.
+
+After editing either file by hand, run `ph_config_reload` in the server console. The map save button refuses to overwrite unreviewed file changes. To remove a map's overrides, move its profile out of the maps folder and run `ph_config_reload`.
+
+Run `lua tests/map_settings.lua` for profile checks. For the [dedicated test](tests/map_settings_server.lua), use a disposable server with the three data files listed in the test header. Load the test in `garrysmod/lua/autorun/server/` and start on `gm_construct` with `-ip 127.0.0.1 -port 27184 -strictportbind +sv_lan 1 +sv_hibernate_think 1 +hostname PH-MapConfig-Test +gamemode prop_hunt`. Expect 13 passes and `[PH53] DONE` after a trip to `gm_flatgrass` and back.
 
 ## LAN developer menu
 

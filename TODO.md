@@ -132,8 +132,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Show each map's local preview or a stock map icon when artwork is missing.
   - [x] Take early requests through F1 and wait until the round ends. Keep Prop Hunt active after the change.
   - [x] Show live counts, allow vote changes and handle ties, disconnects and empty ballots.
-- [ ] 5.3 Map-specific configurations.
-- [ ] Custom taunt support.
+- [x] 5.3 [Map-specific configurations](README.md#map-specific-settings).
+  - [x] Load map overrides after shared settings and keep other values inherited.
+  - [x] Separate temporary edits from **Save for map** in F1. Keep shared saves in the server console.
+  - [x] Back up changed profiles and verify reloads, queued values and two level changes.
+- [ ] 5.4 Custom taunt support.
 - [ ] Roll the Dice.
 - [ ] Pingas Points shop.
 - [ ] Cosmetics and trails.

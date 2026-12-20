@@ -11,6 +11,7 @@ for method in ("SetDark SetFont SetContentAlignment SetTextColor SetIcon SetTool
     ui[method]=noop
 end
 function ui:SetText(text) self.text=tostring(text) end
+function ui:SetWrap(wrap) self.wrap=wrap end
 function ui:GetText() return self.text or "" end
 function ui:SetEnabled(v) self.enabled=v end
 function ui:IsEnabled() return self.enabled~=false end
@@ -70,10 +71,10 @@ local tabs=create("DPropertySheet",frame)
 frame.tabs=tabs
 local guide=tabs:AddSheet("How to play",create("DPanel",tabs)).Tab
 local request,denied
-function gm:RequestServerSettings(panel,draft,version)
+function gm:RequestServerSettings(panel,draft,version,saveMap)
     assert(panel==frame.settings and not request,"wrong panel or duplicate request")
     if denied then return false end
-    request={values=draft,version=version}
+    request={values=draft,version=version,saveMap=saveMap}
     return true
 end
 gm:AddServerSettingsTab(frame)
@@ -94,26 +95,31 @@ end
 assert(not request,"loading F1 should not fetch private settings")
 tabs:SetActiveTab(p.tab)
 assert(request and not request.values and not p.apply:IsEnabled() and not p.inputs.duration:IsEnabled())
+assert(not p.saveMap:IsEnabled() and not request.saveMap)
+p.saveMap:DoClick()
 p.reload:DoClick()
 p.apply:DoClick()
 local saved=rules.defaults()
 saved.duration=180
 reply(true,"Loaded",saved,7)
 checkFields(saved)
-assert(not p.apply:IsEnabled())
+assert(not p.apply:IsEnabled() and p.saveMap:IsEnabled())
 p.apply:DoClick()
 assert(not request,"unchanged settings sent")
 
 p.defaults:DoClick()
 checkFields(rules.defaults())
-assert(p.apply:IsEnabled() and not request)
+assert(p.apply:IsEnabled() and not p.saveMap:IsEnabled() and not request)
+p.saveMap:DoClick()
+assert(not request,"save must wait for applied edits")
 p.revert:DoClick()
 checkFields(saved)
 local inputs=p.inputs
 for _,text in ipairs({"","1.5","601","-1"}) do
     typeInto(inputs.autoTaunt,text)
-    assert(not p.apply:IsEnabled(),"accepted invalid text "..text)
+    assert(not p.apply:IsEnabled() and not p.saveMap:IsEnabled(),"accepted invalid text "..text)
     p.apply:DoClick()
+    p.saveMap:DoClick()
     assert(not request)
 end
 typeInto(inputs.autoTaunt,"0")
@@ -129,16 +135,24 @@ layout(p,688,280)
 assert(not request and inputs.autoTaunt:GetText()=="0" and inputs.hide:GetValue()==25,"lost draft")
 
 p.apply:DoClick()
-assert(request.version==7 and request.values.autoTaunt==0 and request.values.hide==25)
+assert(request.version==7 and request.values.autoTaunt==0 and request.values.hide==25 and not request.saveMap)
 assert(rules.validate(request.values))
-assert(not p.apply:IsEnabled() and not p.revert:IsEnabled() and not p.defaults:IsEnabled())
+assert(not p.apply:IsEnabled() and not p.saveMap:IsEnabled() and not p.revert:IsEnabled() and not p.defaults:IsEnabled())
 p.apply:DoClick()
+p.saveMap:DoClick()
 p.reload:DoClick()
 p.defaults:DoClick()
 p.revert:DoClick()
 assert(inputs.hide:GetValue()==25 and not inputs.hide:IsEnabled(),"pending draft changed")
 reply(true,"Applied",request.values,8)
-assert(not p.apply:IsEnabled() and p.version==8)
+assert(not p.apply:IsEnabled() and p.saveMap:IsEnabled() and p.version==8)
+p.saveMap:DoClick()
+assert(request.saveMap and request.version==8 and not request.values)
+assert(not p.saveMap:IsEnabled() and not p.reload:IsEnabled() and not inputs.reward:IsEnabled())
+p.saveMap:DoClick()
+p.reload:DoClick()
+reply(true,"Map settings saved.",p.saved,8)
+assert(p.status:GetText()=="Map settings saved." and p.saveMap:IsEnabled())
 inputs.penalty:SetValue(10)
 p.apply:DoClick()
 assert(request.version==8 and request.values.penalty==10)
@@ -147,20 +161,34 @@ reply(false,"Settings changed. Review values.",saved,9)
 assert(p.version==9 and not p.apply:IsEnabled() and p.status:GetText():find("Settings changed",1,true))
 checkFields(saved)
 
+p.saveMap:DoClick()
+assert(request.saveMap and request.version==9)
+saved.duration=210
+reply(false,"Settings changed. Review values.",saved,10)
+assert(p.status:GetText():find("Server values reloaded.",1,true) and p.version==10)
+checkFields(saved)
+p.saveMap:DoClick()
+local diskError="Check the profiles and run ph_config_reload in the server console."
+reply(false,diskError,saved,10)
+assert(p.status.wrap and p.status:GetText()==diskError,"file error suggested the server reloaded")
 inputs.reward:SetValue(1)
 p.apply:DoClick()
-assert(request.version==9)
+assert(request.version==10)
 reply(false,"Timed out")
 assert(not p.apply:IsEnabled() and p.reload:IsEnabled() and inputs.reward:GetValue()==1)
 p.apply:DoClick()
+p.saveMap:DoClick()
 assert(not request,"retry must first confirm the server state")
 denied=true
 p.reload:DoClick()
 assert(not request and not p.pending,"failed request left the panel waiting")
 denied=false
 p.reload:DoClick()
-assert(request and not request.values)
+assert(request and not request.values and not request.saveMap)
 reply(true,"Reloaded",saved,10)
 checkFields(saved)
 assert(p.version==10 and not p.apply:IsEnabled())
-print("PASS server settings tab, lazy fetch, numeric edits, revert, stale revisions and timeout recovery")
+p.saveMap:DoClick()
+reply(false,"Timed out")
+assert(not p.saveMap:IsEnabled() and p.reload:IsEnabled())
+print("PASS server settings tab, numeric edits, temporary apply, map save, stale revisions and timeout recovery")

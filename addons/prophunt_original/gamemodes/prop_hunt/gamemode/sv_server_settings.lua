@@ -4,6 +4,7 @@ local cooldown = {}
 
 util.AddNetworkString("PH_SettingsOpen")
 util.AddNetworkString("PH_SettingsApply")
+util.AddNetworkString("PH_SettingsSaveMap")
 util.AddNetworkString("PH_SettingsResult")
 
 hook.Add("PlayerDisconnected", "PH_SettingsCleanup", function(pl)
@@ -37,6 +38,23 @@ net.Receive("PH_SettingsOpen", function(bits, pl)
     if bits ~= 32 then return end
     local config = accept(pl, "open")
     if config then reply(pl, net.ReadUInt(32), true, "", config) end
+end)
+
+-- Only identify the reviewed revision. The server owns the map name and values.
+net.Receive("PH_SettingsSaveMap", function(bits, pl)
+    if bits ~= 64 then return end
+    local config = accept(pl, "saveMap")
+    if not config then return end
+    local request, version = net.ReadUInt(32), net.ReadUInt(32)
+    if not config.saveMap then
+        reply(pl, request, false, "Map settings are updating. Try again shortly.", config)
+        return
+    end
+    local ok, message = config.saveMap(version)
+    if ok then
+        print("[PH Config] User " .. pl:UserID() .. " saved map settings for " .. game.GetMap())
+    end
+    reply(pl, request, ok, message, config)
 end)
 
 net.Receive("PH_SettingsApply", function(bits, pl)
