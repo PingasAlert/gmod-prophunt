@@ -76,7 +76,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 4.1 [Modernize HUD notices](README.md#in-game-hud).
   - [x] Center the team name, round number and timer vertically in the bottom info bar. Keep both ends equally padded and the three groups evenly spaced.
   - [x] Extend the native health HUD with a [rotation lock indicator](docs/disguises.md#rotation-lock) for living Props.
-  - [x] Use default Derma for the release countdown and orbit hint. Keep TAB and native ammo clear of the original bar.
+  - [x] Use default Derma for the release countdown and orbit hint. Preserve the original info bar and its 32-pixel bottom margin on both teams.
 - [ ] 4.2 Redesign the scoreboard.
   - [ ] Give player names more room at 640×480 and keep the column headings readable.
   - [ ] Use “1 Player” for a team with one player.

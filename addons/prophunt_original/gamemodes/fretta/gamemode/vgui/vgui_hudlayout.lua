@@ -94,10 +94,6 @@ function PANEL:PositionItem( item )
 	if ( item.HUDPos == 1 || item.HUDPos == 2 || item.HUDPos == 3 ) then
 		if ( IsValid( item.HUDrelative ) ) then
 			item:MoveBelow( item.HUDrelative, SPACING )
-		elseif ( item.HUDPos == 2 && GAMEMODE.GetRoundBarOffset ) then
-			item:AlignBottom( GAMEMODE:GetRoundBarOffset( item:GetWide() ) )
-			self.BottomSpace = ScrH() - self:GetY() - item:GetY()
-			self.BottomWidth = item:GetWide()
 		else
 			item:AlignBottom()
 		end

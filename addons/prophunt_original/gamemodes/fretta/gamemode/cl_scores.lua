@@ -82,8 +82,7 @@ function GM:PositionScoreboard( ScoreBoard )
 
 	if ( GAMEMODE.TeamBased ) then
 		-- Leave the team, round and time bar visible above the HUD's 32px inset.
-		local occupied = IsValid( g_FrettaHUD ) and g_FrettaHUD.BottomSpace or 0
-		local top, bottom = 25, math.max( 96, occupied + 10 )
+		local top, bottom = 25, 96
 		ScoreBoard:SetSize( math.min( 1024, ScrW() ), ScrH() - top - bottom )
 		ScoreBoard:SetPos( (ScrW() - ScoreBoard:GetWide()) * 0.5, top )
 	else

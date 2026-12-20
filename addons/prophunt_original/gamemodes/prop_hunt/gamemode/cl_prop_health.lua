@@ -48,18 +48,18 @@ end
 -- The stock health panel spans x=16..118 and y=432..468 in the
 -- 480-high Source HUD. Leave the health text and damage effects intact.
 local layout
-local function measure(w, h, barWidth)
+local function measure(w, h)
     local scale = h / 480
     local size = math.Round(36 * scale)
     local x = math.Round(120 * scale)
     local y = h - math.Round(48 * scale)
-    -- Use the width of the original bar, including the current round digits.
-    if x + size > (w - barWidth)/2 - 8 then
+    -- Keep the indicator clear of the centered round bar on narrow displays.
+    if x + size > w/2 - 190 then
         x = math.Round(118 * scale) - size
         y = y - size - math.Round(2 * scale)
     end
     local cx, cy = x + size/2, y + size/2
-    return {w=w, h=h, barWidth=barWidth, x=x, y=y, size=size,
+    return {w=w, h=h, x=x, y=y, size=size,
         open=makeIcon(cx,cy,size*0.68,false), closed=makeIcon(cx,cy,size*0.68,true)}
 end
 
@@ -69,10 +69,7 @@ hook.Add("HUDPaint", "PH_RotationHUD", function()
     if not pl:Alive() or pl:IsObserver() or not hook.Run("HUDShouldDraw", "CHudHealth") then return end
 
     local w, h = ScrW(), ScrH()
-    local barWidth = IsValid(g_FrettaHUD) and g_FrettaHUD.BottomWidth or 364
-    if not layout or layout.w ~= w or layout.h ~= h or layout.barWidth ~= barWidth then
-        layout = measure(w,h,barWidth)
-    end
+    if not layout or layout.w ~= w or layout.h ~= h then layout = measure(w,h) end
     draw.RoundedBox(8, layout.x, layout.y, layout.size, layout.size, background)
     draw.NoTexture()
     local locked = pl.PHRotationLocked

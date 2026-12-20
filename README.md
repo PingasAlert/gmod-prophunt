@@ -155,11 +155,11 @@ Run `lua tests/rounds.lua` for the round and permission checks and `lua tests/hu
 
 ## In-game HUD
 
-The bottom bar keeps Fretta's original team colors, yellow labels, white numbers and translucent background. On narrow screens it moves up only when needed to clear health or SMG ammo. TAB leaves room for the bar. The rotation lock stays beside the native health display when space permits.
+Fretta centers the original team, round and time bar 32 pixels above the bottom edge for both teams. Opening TAB, switching teams or equipping the SMG keeps the bar in place. The scoreboard ends 96 pixels above the bottom edge.
 
 The Hunter release countdown and the orbit shortcut use Garry's Mod's default Derma skin. Both hide while TAB is open. The orbit hint follows the player's secondary attack binding. These two panels use [DPanel](https://wiki.facepunch.com/gmod/DPanel), DLabel and DImage. They are created on initialization and replaced on Lua refresh, following [Facepunch's Derma guide](https://wiki.facepunch.com/gmod/Derma_Basic_Guide).
 
-Run `lua tests/round_hud.lua` and `lua tests/rotation_hud.lua` from the repository root. In Garry's Mod, test orbit while hiding, open and close TAB, then equip the SMG as a Hunter with a grenade in reserve. Check that both team names, the round and the timer stay readable at 640×480 and 1920×1080.
+Run `lua tests/round_hud.lua` and `lua tests/rotation_hud.lua` from the repository root. In Garry's Mod, test orbit while hiding, open and close TAB, then equip the SMG as a Hunter with a grenade in reserve. At 640×480 and 1920×1080, check that the bar stays centered at the same height for Props and Hunters.
 
 ## Round timing
 

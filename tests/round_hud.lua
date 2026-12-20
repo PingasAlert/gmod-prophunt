@@ -1,4 +1,4 @@
--- Lua 5.4. Exercise the client notices and the clearance below Fretta's round bar.
+-- Lua 5.4. Exercise the notices without changing Fretta's info bar.
 local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_round_hud.lua"
 local gm, hooks, panels = {}, {}, {}
 local pl = {team=1, alive=true}
@@ -47,28 +47,9 @@ local env=setmetatable({
 },{__index=_G})
 local function reload()
     assert(loadfile(file,"t",env))()
-    assert(not gm.UpdateHUD_Alive,"keep Fretta's original bar")
+    assert(not gm.UpdateHUD_Alive and not gm.GetRoundBarOffset,"keep Fretta's original bar and placement")
 end
 reload()
-assert(gm:GetRoundBarOffset(330)==0)
-w,h=1920,1080
-assert(gm:GetRoundBarOffset(330)==0)
-w,h=640,480
-assert(32+gm:GetRoundBarOffset(330)>=48+4,"Hunter bar clears native SMG ammo")
-pl.team=2
-assert(gm:GetRoundBarOffset(240)==0,"no lift for a short Prop bar")
-for _,res in ipairs({{640,480},{800,600},{1024,768},{1280,1024},{1280,720},{1920,1080},{3440,1440},{3840,2160}}) do
-    w,h=table.unpack(res)
-    for id=1,2 do
-        pl.team=id
-        for _,barWidth in ipairs({240,330,364}) do
-            local inset=32+gm:GetRoundBarOffset(barWidth)
-            local side=math.ceil((id==1 and 250 or 118)*h/480)
-            assert((w-barWidth)/2>=side+8 or inset>=math.ceil(h/10)+6, "native HUD overlap")
-        end
-    end
-end
-w,h=640,480
 
 local function check(at,...)
     now=at
@@ -96,7 +77,10 @@ local function check(at,...)
                 assert(image.x+image.w<label.x and label.x+label.w<=p.w and label.h<=p.h,"clipped label")
                 if label.text:find("to exit orbit",1,true) then
                     assert(math.abs(p.x*2+p.w-w)<=1,"orbit hint off center")
-                    assert(p.y+p.h<h-env.g_FrettaHUD.BottomSpace,"orbit hint overlaps lifted bar")
+                    assert(p.y+p.h/2==h-106,"orbit hint moved")
+                    assert(p.y+p.h<h-32-48,"orbit hint overlaps original bar")
+                else
+                    assert(p.x==20 and p.y==20,"release notice moved")
                 end
                 expected[label.text]=nil
             end
@@ -117,9 +101,12 @@ check(51)
 inRound=false
 check(43.75)
 inRound=true
-env.g_FrettaHUD={BottomSpace=110}
+pl.team=2
 pl.PHOrbit={}
-check(43.75,last,orbit)
+for _,res in ipairs({{640,480},{800,600},{1024,768},{1280,1024},{1280,720},{1920,1080},{3440,1440},{3840,2160}}) do
+    w,h=table.unpack(res)
+    check(43.75,last,orbit)
+end
 env.g_ScoreBoard={IsVisible=function() return true end}
 check(43.75)
 env.g_ScoreBoard=nil
@@ -145,4 +132,4 @@ hooks.OnReloaded()
 check(51,"K to exit orbit")
 hooks.InitPostEntity()
 check(51,"K to exit orbit")
-print("PASS Fretta round bar clearance, stock Derma notices, release, TAB, orbit and reload")
+print("PASS original info bar, stock Derma notices, release, TAB, orbit and reload")

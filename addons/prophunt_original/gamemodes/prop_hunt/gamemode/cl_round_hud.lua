@@ -1,12 +1,5 @@
--- Fretta owns the original DHudBar. Only raise it if the native health or
--- secondary ammo strip would intersect it. Source uses a 480-unit HUD.
-function GM:GetRoundBarOffset(width)
-    local units = LocalPlayer():Team() == TEAM_HUNTERS and 250 or 118
-    local side = math.ceil(units * ScrH() / 480)
-    if (ScrW() - width) / 2 >= side + 8 then return 0 end
-    return math.max(0, math.ceil(ScrH() / 10) + 6 - 32)
-end
-
+-- These notices are independent of Fretta's bottom info bar.
+local noticeHeight = 32
 local function makeNotice()
     local panel = vgui.Create("DPanel")
     panel:SetSkin("Default")
@@ -17,7 +10,7 @@ local function makeNotice()
 
     panel.icon = vgui.Create("DImage", panel)
     panel.icon:SetSize(16, 16)
-    panel.icon:SetPos(12, 8)
+    panel.icon:SetPos(12, (noticeHeight - 16) / 2)
     panel.label = vgui.Create("DLabel", panel)
     panel.label:SetDark(true)
     panel.label:SetFont("DermaDefaultBold")
@@ -50,8 +43,8 @@ local function show(panel, image, message, x, y)
         panel.message = message
         panel.label:SetText(message)
         panel.label:SizeToContentsX()
-        panel.label:SetTall(32)
-        panel:SetSize(panel.label:GetWide() + 48, 32)
+        panel.label:SetTall(noticeHeight)
+        panel:SetSize(panel.label:GetWide() + 48, noticeHeight)
     end
     x = x or math.floor((ScrW() - panel:GetWide()) / 2)
     if panel.x ~= x or panel.y ~= y then panel:SetPos(x, y) end
@@ -89,8 +82,7 @@ local function updateOrbit(panel, pl)
         local action = string.lower(key) == "mouse2" and "Right-click" or string.upper(key)
         panel.hint = action .. " to exit orbit"
     end
-    local bottom = IsValid(g_FrettaHUD) and g_FrettaHUD.BottomSpace or 0
-    show(panel, "icon16/arrow_rotate_clockwise.png", panel.hint, nil, ScrH() - math.max(121, bottom + 42))
+    show(panel, "icon16/arrow_rotate_clockwise.png", panel.hint, nil, ScrH() - 106 - noticeHeight / 2)
 end
 
 hook.Add("Think", "PH_HUDNotices", function()
