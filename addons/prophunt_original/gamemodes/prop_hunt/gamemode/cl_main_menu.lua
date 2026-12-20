@@ -101,14 +101,20 @@ local function addPages(frame, gm)
 
     frame.selectorKey, frame.tauntKey = addControls(tabs)
     local rules = page(tabs, "Server rules", "server")
-    heading(rules, "Round timing")
-    frame.duration = row(rules, "Total round time")
-    frame.hide = row(rules, "Hiding time")
-    frame.pause = row(rules, "Between rounds")
+    heading(rules, "Round timing and taunts")
+    frame.duration = row(rules, "Total round time", 20)
+    frame.hide = row(rules, "Hiding time", 20)
+    frame.pause = row(rules, "Between rounds", 20)
+    frame.manualDelay = row(rules, "Manual taunt cooldown", 20)
+    frame.autoDelay = row(rules, "Auto taunt interval for Props", 20)
     heading(rules, "Disguises", TEAM_PROPS)
     paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to Kleiner uses one change. Copying an object with Use is free.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
+end
+
+local function secondsText(n)
+    return n == 1 and "1 second" or n .. " seconds"
 end
 
 local function updateGuide(frame, gm)
@@ -119,8 +125,10 @@ local function updateGuide(frame, gm)
         frame.props:SetText(guide.props)
         frame.light:SetText(guide.light)
         frame.duration:SetText(util.ToMinutesSeconds(gm.RoundLength))
-        frame.hide:SetText(HUNTER_BLINDLOCK_TIME .. " seconds")
-        frame.pause:SetText(gm.RoundPostLength .. " seconds")
+        frame.hide:SetText(secondsText(HUNTER_BLINDLOCK_TIME))
+        frame.pause:SetText(secondsText(gm.RoundPostLength))
+        frame.manualDelay:SetText(secondsText(TAUNT_DELAY))
+        frame.autoDelay:SetText(AUTO_TAUNT_DELAY == 0 and "Off" or secondsText(AUTO_TAUNT_DELAY))
     end
     local key = GetConVar("ph_propselector_p_bind")
     frame.selectorKey:SetText(key and key:GetBool() and "P or !propselector" or "!propselector")

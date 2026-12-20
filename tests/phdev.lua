@@ -96,12 +96,15 @@ c.surface = {CreateFont = noop, SetDrawColor = noop, DrawRect = noop}
 c.TEXT_ALIGN_LEFT, c.TEXT_ALIGN_CENTER, c.TEXT_ALIGN_RIGHT = 0, 1, 2
 c.math = setmetatable({Clamp = function(v, low, high) return math.max(low, math.min(v, high)) end,
     Round = function(n) return math.floor(n + 0.5) end}, {__index = math})
-local painting, clockText, roundText
+local painting, clockText, roundText, autoText
 c.draw = { RoundedBox = noop, SimpleText = function(text, font)
     if font == "PHDev.Clock" then clockText = text end
     if font == "PHDev.Key" and text:match("^ROUND %d") then roundText = text end
     if painting.kind == "DButton" then buttons[text] = painting end
     if text == "+" then painting.parent.addButton = painting end
+    if text == "-" then painting.parent.subtractButton = painting end
+    if text == "Auto-taunt interval" then painting.auto = true
+    elseif painting.auto then autoText = text end
 end }
 local widget = {
     SetMouseInputEnabled = noop, SetCursor = noop, MouseCapture = noop, SetTitle = noop,
@@ -133,8 +136,9 @@ c.include("autorun/phdev_boot.lua")
 local D, ui = s.PHDevMenu, c.PHDevMenu
 local config = s.GAMEMODE.PHConfig
 assert(s.HUNTER_KILL_BONUS == 100 and config.values.reward == 100)
-assert(#D.fields == 8 and D.fields[6].key == "reward" and D.fields[7].key == "hunterHealth"
-    and D.fields[8].key == "hunterGrenades", "append loadout fields after the legacy settings")
+assert(s.AUTO_TAUNT_DELAY == 45 and config.values.autoTaunt == 45)
+assert(#D.fields == 9 and D.fields[6].key == "reward" and D.fields[7].key == "hunterHealth"
+    and D.fields[8].key == "hunterGrenades" and D.fields[9].key == "autoTaunt", "retain the wire order")
 assert(D.allowed(owner) and not D.allowed(guest))
 lan = false
 assert(not D.allowed(owner))
@@ -144,20 +148,20 @@ lan = true
 -- During a live upgrade either menu or the map's settings can be stale.
 local function legacyFields(fields)
     local old = copy(fields)
-    old[7], old[8] = nil, nil
+    old[9] = nil
     return old
 end
 local currentFields = D.fields
 D.fields = legacyFields(D.fields)
 s.commands.phdev(owner)
-assert(#messages == 0, "do not send a six-field state on the new channel")
+assert(#messages == 0, "do not send an eight-field state on the new channel")
 D.fields = currentFields
 for _, values in ipairs({config.values, config.initial}) do
-    local grenades = values.hunterGrenades
-    values.hunterGrenades = nil
+    local interval = values.autoTaunt
+    values.autoTaunt = nil
     s.commands.phdev(owner)
     assert(#messages == 0, "both state arrays must be ready before sending")
-    values.hunterGrenades = grenades
+    values.autoTaunt = interval
 end
 currentFields = ui.fields
 ui.fields = legacyFields(ui.fields)
@@ -166,7 +170,7 @@ c.deliver()
 assert(not ui.frame, "a stale client must not decode the expanded state")
 ui.fields = currentFields
 s.commands.phdev(owner)
-messages[1].bits = 32 + 32 * 6 + 8
+messages[1].bits = 32 + 32 * 8 + 8
 c.deliver()
 assert(not ui.frame, "reject truncated state")
 s.commands.phdev_grant(guest, "phdev_grant", {"5"})
@@ -179,11 +183,12 @@ c.deliver()
 assert(not D.allowed(guest) and ui.frame.removed)
 nodes = {}
 s.commands.phdev(owner)
-assert(messages[1].name == "PHDev.Open3", "old clients must not read an eight-field snapshot")
+assert(messages[1].name == "PHDev.Open4", "old clients must not read a nine-field snapshot")
 c.deliver()
 paint()
 assert(ui.model.draft.hide == 30 and ui.model.draft.reward == 100 and not buttons.Apply:IsEnabled())
 assert(ui.model.draft.hunterHealth == 100 and ui.model.draft.hunterGrenades == 1)
+assert(ui.model.draft.autoTaunt == 45 and autoText == "45 s")
 -- Match Fretta's DHudCountdown with fractional time remaining and during pre-start.
 local oldFloat, oldBool = c.GetGlobalFloat, c.GetGlobalBool
 now = 10.25
@@ -202,7 +207,7 @@ assert(clockText == "04:21" and roundText:find("HUNTING") and buttons["-30 s"]:I
 local function checkLayout(scrolling)
     local bars = {}
     for _,p in ipairs(nodes) do if p.OnCursorMoved then bars[#bars+1] = p end end
-    assert(#bars == 8, "show both Hunter settings and the live taunt cooldown")
+    assert(#bars == 9, "show both Hunter settings and both taunt controls")
     -- Wire order and visual order differ. Exercise controls in top-to-bottom order.
     table.sort(bars, function(a,b) return a.parent.y < b.parent.y end)
     local body = bars[1].parent.parent
@@ -229,24 +234,33 @@ local function slide(i, fraction)
     bar:OnMouseReleased()
     paint()
 end
-sliders[8].parent.addButton:DoClick()
+sliders[9].parent.addButton:DoClick()
 assert(ui.model.draft.pause == 9)
 slide(3, 0)
 assert(ui.model.draft.taunt == 1)
 slide(3, 1)
 sliders[3].parent.addButton:DoClick()
 assert(ui.model.draft.taunt == 30, "cap taunt cooldown at 30 seconds")
+slide(4, 1)
+sliders[4].parent.addButton:DoClick()
+assert(ui.model.draft.autoTaunt == 600 and autoText == "600 s")
 slide(4, 0)
-slide(5, 1)
+sliders[4].parent.subtractButton:DoClick()
+assert(ui.model.draft.autoTaunt == 0 and autoText == "Off")
+sliders[4].parent.addButton:DoClick()
+paint()
+assert(ui.model.draft.autoTaunt == 1 and autoText == "1 s")
+slide(5, 0)
+slide(6, 1)
 assert(ui.model.draft.hunterHealth == 1 and ui.model.draft.hunterGrenades == 3)
-sliders[5].parent.addButton:DoClick()
+sliders[6].parent.addButton:DoClick()
 assert(ui.model.draft.hunterGrenades == 3, "cap grenade stepper")
 slide(2, 0.37)
 assert(ui.model.draft.reward == 37 and buttons.Apply:IsEnabled())
 buttons.Revert:DoClick()
 assert(ui.model.draft.pause == 8 and ui.model.draft.reward == 100)
 assert(ui.model.draft.hunterHealth == 100 and ui.model.draft.hunterGrenades == 1)
-assert(ui.model.draft.taunt == 2)
+assert(ui.model.draft.taunt == 2 and ui.model.draft.autoTaunt == 45)
 sliders[3].parent.addButton:DoClick()
 paint()
 assert(ui.model.draft.taunt == 3 and buttons.Apply:IsEnabled())
@@ -254,21 +268,22 @@ slide(1, 0.2)
 assert(ui.model.draft.penalty == 10)
 slide(2, 0)
 assert(ui.model.draft.reward == 0)
-slide(4, 1)
-slide(5, 0)
-assert(ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
+slide(4, 0)
+slide(5, 1)
 slide(6, 0)
-assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
+assert(ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
 slide(7, 0)
+assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
+slide(8, 0)
 assert(buttons.Apply:IsEnabled())
 buttons.Apply:DoClick()
-assert(messages[1].name == "PHDev.Apply" and messages[1].bits == 160)
-assert(table.concat(messages[1].items, ",") == "0,10,3,30,3,8,0,200,0", "Apply wire order")
+assert(messages[1].name == "PHDev.Apply" and messages[1].bits == 176)
+assert(table.concat(messages[1].items, ",") == "0,10,3,30,3,8,0,200,0,0", "Apply wire order")
 s.deliver(guest)
 assert(#messages == 0 and config.version == 0)
 -- Even authorized clients must send the complete current layout.
 for _, items in ipairs({{0,10,2,30,3,8}, {0,10,2,30,3,8,0}, {0,10,2,30,3,8,0,100},
-        {0,10,2,30,3,8,0,100,1,1}}) do
+        {0,10,2,30,3,8,0,100,1}, {0,10,2,30,3,8,0,100,1,45,1}}) do
     messages[1] = {name = "PHDev.Apply", bits = 32 + 16 * (#items - 1), items = items}
     s.deliver(owner)
     assert(#messages == 0 and config.version == 0 and config.active.reward == 100)
@@ -276,14 +291,15 @@ for _, items in ipairs({{0,10,2,30,3,8}, {0,10,2,30,3,8,0}, {0,10,2,30,3,8,0,100
 end
 -- A complete packet can still contain invalid values. Reject the entire
 -- draft, including live penalty and reward changes, and return fresh state.
-for _, items in ipairs({{0,10,2,30,3,8,0,0,1}, {0,10,2,30,3,8,0,201,1}, {0,10,2,30,3,8,0,100,4},
-        {0,10,0,30,3,8,0,100,1}, {0,10,31,30,3,8,0,100,1}}) do
-    messages[1] = {name = "PHDev.Apply", bits = 160, items = items}
+for _, items in ipairs({{0,10,2,30,3,8,0,0,1,45}, {0,10,2,30,3,8,0,201,1,45}, {0,10,2,30,3,8,0,100,4,45},
+        {0,10,0,30,3,8,0,100,1,45}, {0,10,31,30,3,8,0,100,1,45}, {0,10,3,30,3,8,0,100,1,601}}) do
+    messages[1] = {name = "PHDev.Apply", bits = 176, items = items}
     s.deliver(owner)
     local response = table.remove(messages, 1)
-    assert(response.name == "PHDev.Result3" and response.items[1] == 0)
+    assert(response.name == "PHDev.Result4" and response.items[1] == 0)
     assert(config.version == 0 and config.active.reward == 100 and config.active.penalty == 5)
     assert(config.active.taunt == 2 and s.TAUNT_DELAY == 2)
+    assert(config.active.autoTaunt == 45 and s.AUTO_TAUNT_DELAY == 45)
     assert(config.values.hunterHealth == 100 and config.values.hunterGrenades == 1)
     now = now + 1
 end
@@ -291,32 +307,39 @@ now = now + 3
 paint()
 buttons.Apply:DoClick()
 s.deliver(owner)
-assert(messages[1].name == "PHDev.Result3")
+assert(messages[1].name == "PHDev.Result4")
 c.deliver()
 assert(ui.model.version == 1 and config.values.duration == 30)
 assert(ui.model.saved.reward == 0 and ui.model.initial.reward == 100)
 assert(ui.model.saved.taunt == 3 and config.active.taunt == 3 and s.TAUNT_DELAY == 3, "taunt delay is live")
+assert(ui.model.saved.autoTaunt == 0 and config.active.autoTaunt == 0 and s.AUTO_TAUNT_DELAY == 0)
 assert(ui.model.saved.hunterHealth == 200 and ui.model.saved.hunterGrenades == 0)
 assert(config.values.hunterHealth == 200 and config.values.hunterGrenades == 0)
 assert(config.active.hunterHealth == 100 and config.active.hunterGrenades == 1, "loadout staged until next round")
 assert(s.HUNTER_KILL_BONUS == 0 and config.active.reward == 0 and s.HUNTER_FIRE_PENALTY == 10)
 assert(s.GAMEMODE.RoundLength == 300 and s.HUNTER_BLINDLOCK_TIME == 30)
-local active = records[replicated["PHConfig.Active3"]]
+local active = records[replicated["PHConfig.Active4"]]
 assert(active.hide == 30 and active.reward == 0 and active.hunterHealth == 100 and active.hunterGrenades == 1)
+assert(active.autoTaunt == 0, "replicate Off to late joiners")
+local manualOnly = records[replicated["PHConfig.Active3"]]
+assert(manualOnly.autoTaunt == nil and manualOnly.taunt == 3 and manualOnly.hunterGrenades == 1)
 local oldClient = records[replicated["PHConfig.Active"]]
 assert(oldClient.reward == 0 and oldClient.penalty == 10 and oldClient.hide == 30)
 assert(active.taunt == 3 and oldClient.taunt == 3)
 assert(oldClient.hunterHealth == nil and oldClient.hunterGrenades == nil, "keep six-field clients in sync")
+assert(oldClient.autoTaunt == nil)
 local late = realm(false)
 late.include("prop_hunt/settings.lua").bindClient()
 late.hooks["PHConfig.Active"]()
 assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300 and late.HUNTER_KILL_BONUS == 0)
-assert(late.TAUNT_DELAY == 3)
+assert(late.TAUNT_DELAY == 3 and late.AUTO_TAUNT_DELAY == 0)
 assert(late.HUNTER_START_HEALTH == 100 and late.HUNTER_SMG_GRENADES == 1)
 assert(not D.apply(config.initial, 0))
 assert(config.active.reward == 0 and config.version == 1, "stale edits cannot re-enable rewards")
+assert(config.active.autoTaunt == 0, "stale edits cannot re-enable automatic taunts")
 config.startRound(s.GAMEMODE)
 assert(s.GAMEMODE.RoundLength == 30 and records[replicated["PHConfig.Active3"]].hide == 3)
+assert(s.AUTO_TAUNT_DELAY == 0 and records[replicated["PHConfig.Active4"]].hide == 3)
 assert(s.HUNTER_START_HEALTH == 200 and s.HUNTER_SMG_GRENADES == 0)
 late.hooks["PHConfig.Active"]()
 assert(late.HUNTER_BLINDLOCK_TIME == 3 and late.GAMEMODE.RoundLength == 30 and late.HUNTER_KILL_BONUS == 0)
@@ -330,10 +353,11 @@ s.hooks["PHConfig.Restore"]()
 assert(s.HUNTER_BLINDLOCK_TIME == 3)
 buttons.Defaults:DoClick()
 assert(ui.model.draft.taunt == 2 and s.TAUNT_DELAY == 3, "defaults only stage the starting cooldown")
+assert(ui.model.draft.autoTaunt == 45 and s.AUTO_TAUNT_DELAY == 0)
 assert(ui.model.draft.hide == 30 and ui.model.draft.duration == 300 and ui.model.draft.reward == 100)
 assert(ui.model.draft.hunterHealth == 100 and ui.model.draft.hunterGrenades == 1)
 buttons.Revert:DoClick()
-assert(ui.model.draft.taunt == 3)
+assert(ui.model.draft.taunt == 3 and ui.model.draft.autoTaunt == 0)
 assert(ui.model.draft.reward == 0 and ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
 buttons["+30 s"]:DoClick()
 assert(messages[1].bits == 17)
@@ -347,6 +371,7 @@ for _, size in ipairs({{800,600}, {640,480}}) do
     paint()
     checkLayout(true)
     assert(ui.model.draft.taunt == 3 and not buttons.Apply:IsEnabled())
+    assert(ui.model.draft.autoTaunt == 0 and autoText == "Off")
 end
 local profile = "prop_hunt/settings.json"
 assert(not next(s.files), "Apply should never write to disk")
@@ -361,16 +386,19 @@ local settings = fresh.GAMEMODE.PHConfig
 assert(settings.version == 0 and fresh.ROUND_TIME == 30 and fresh.HUNTER_BLINDLOCK_TIME == 3)
 assert(settings.initial.reward == 0 and fresh.HUNTER_KILL_BONUS == 0)
 assert(settings.initial.taunt == 3 and fresh.TAUNT_DELAY == 3)
+assert(records[saved].autoTaunt == 0 and settings.initial.autoTaunt == 0 and fresh.AUTO_TAUNT_DELAY == 0)
 assert(fresh.HUNTER_START_HEALTH == 200 and fresh.HUNTER_SMG_GRENADES == 0)
 for _, bad in ipairs({"broken", "{bad}", encode({oops = 1}), encode({penalty = -1}),
     encode({hunterHealth = 0}), encode({hunterHealth = 201}), encode({hunterHealth = 1.5}),
     encode({hunterGrenades = -1}), encode({hunterGrenades = 4}), encode({hunterGrenades = "1"}),
     encode({duration = 30, hide = 26}), encode({taunt = 1.5}), encode({hide = "10"}),
+    encode({autoTaunt = -1}), encode({autoTaunt = 601}), encode({autoTaunt = 1.5}), encode({autoTaunt = "0"}),
     encode({reward = -1}), encode({reward = 101}), encode({reward = 1.5}), encode({reward = "5"})}) do
     s.files[profile] = bad
     fresh.commands.ph_config_reload(nil)
     assert(settings.version == 0 and fresh.ROUND_TIME == 30 and fresh.HUNTER_KILL_BONUS == 0)
     assert(settings.values.hunterHealth == 200 and settings.active.hunterGrenades == 0)
+    assert(fresh.AUTO_TAUNT_DELAY == 0)
 end
 assert(realm(true, s.files).ROUND_TIME == 300)
 s.files[profile] = encode({penalty = 8, duration = 120})
@@ -381,6 +409,7 @@ assert(fresh.HUNTER_FIRE_PENALTY == 8 and fresh.ROUND_TIME == 30 and settings.va
 assert(settings.values.hunterHealth == 100 and settings.values.hunterGrenades == 1)
 assert(fresh.HUNTER_START_HEALTH == 200 and fresh.HUNTER_SMG_GRENADES == 0, "reload must wait for round start")
 assert(fresh.HUNTER_KILL_BONUS == 100, "partial profiles inherit the map's default bonus")
+assert(fresh.AUTO_TAUNT_DELAY == 45, "partial profiles inherit the default interval")
 fresh.hooks["PHConfig.Restore"]()
 assert(fresh.HUNTER_BLINDLOCK_TIME == 3)
 settings.startRound(fresh.GAMEMODE)
@@ -390,22 +419,38 @@ s.files[profile] = saved
 fresh.commands.ph_config_save(nil)
 assert(s.files["prop_hunt/settings_previous.json"] == saved)
 
+-- The gamemode works without the optional LAN add-on or ULX. The original
+-- menu used to silently replace 30 and 600 with its default interval.
+for _, interval in ipairs({0, 1, 30, 600}) do
+    local server = realm(true, {[profile] = encode({autoTaunt = interval})})
+    assert(server.AUTO_TAUNT_DELAY == interval and server.GAMEMODE.PHConfig.active.autoTaunt == interval)
+    late.hooks["PHConfig.Active"]()
+    assert(late.AUTO_TAUNT_DELAY == interval)
+end
+
 -- A five-field profile and an old server snapshot must still load after a client refresh.
 local legacyJSON = encode({penalty = 7, taunt = 4, duration = 250, hide = 15, pause = 7})
 local legacy = realm(true, {[profile] = legacyJSON})
 local current = legacy.GAMEMODE.PHConfig
 assert(legacy.HUNTER_KILL_BONUS == 100 and legacy.HUNTER_FIRE_PENALTY == 7 and legacy.ROUND_TIME == 250)
+assert(legacy.AUTO_TAUNT_DELAY == 45)
+replicated["PHConfig.Active4"] = nil
+replicated["PHConfig.Active3"] = encode(manualOnly)
+late.hooks["PHConfig.Active"]()
+assert(late.AUTO_TAUNT_DELAY == 0 and late.TAUNT_DELAY == 3 and late.HUNTER_KILL_BONUS == 0)
 replicated["PHConfig.Active3"] = nil
 replicated["PHConfig.Active"] = legacyJSON
 late.hooks["PHConfig.Active"]()
 assert(late.HUNTER_KILL_BONUS == 100 and late.HUNTER_FIRE_PENALTY == 7 and late.ROUND_TIME == 250)
 assert(legacy.TAUNT_DELAY == 4 and late.TAUNT_DELAY == 4)
+assert(late.AUTO_TAUNT_DELAY == 0, "earlier servers have no automatic playback")
 assert(late.HUNTER_START_HEALTH == 100 and late.HUNTER_SMG_GRENADES == 1)
 
 -- Simulate a running map with queued times and the old in-memory storage format.
 local tables = {"base", "initial", "values", "active"}
 for _, key in ipairs(tables) do
     current[key].reward, current[key].hunterHealth, current[key].hunterGrenades = nil, nil, nil
+    current[key].autoTaunt = nil
 end
 current.values.duration, current.values.hide, current.version = 180, 10, 7
 legacy.HUNTER_KILL_BONUS = nil
@@ -417,6 +462,7 @@ legacy.GAMEMODE, legacy.GM = legacy.GM, nil
 assert(current.version == 8 and legacy.HUNTER_KILL_BONUS == 100)
 for _, key in ipairs(tables) do
     assert(current[key].reward == 100 and current[key].hunterHealth == 100 and current[key].hunterGrenades == 1)
+    assert(current[key].autoTaunt == 45)
 end
 assert(current.values.duration == 180 and current.values.hide == 10)
 assert(legacy.ROUND_TIME == 250 and legacy.HUNTER_BLINDLOCK_TIME == 15)
@@ -448,4 +494,17 @@ assert(current.version == 11 and current.values.hunterGrenades == 0 and current.
 assert(legacy.HUNTER_START_HEALTH == 100 and legacy.ROUND_TIME == 180)
 current.startRound(legacy.GAMEMODE)
 assert(legacy.HUNTER_START_HEALTH == 120 and legacy.HUNTER_SMG_GRENADES == 0 and legacy.ROUND_TIME == 220)
-print("PASS permissions, menu layout, packet validation, live taunt cooldown, Hunter loadouts, persistence, reload and round transitions")
+
+-- On an eight-field map, retain queued Hunter changes and reject old drafts.
+for _, key in ipairs(tables) do current[key].autoTaunt = nil end
+current.values.hunterHealth = 150
+assert(loadfile(mode .. "sv_config.lua", "t", legacy))()
+assert(current.version == 12 and legacy.AUTO_TAUNT_DELAY == 45)
+assert(current.values.hunterHealth == 150 and legacy.HUNTER_START_HEALTH == 120)
+changed = copy(current.values)
+changed.autoTaunt = 600
+assert(not current.apply(changed, 11) and current.apply(changed, 12))
+assert(legacy.AUTO_TAUNT_DELAY == 600 and legacy.HUNTER_START_HEALTH == 120)
+assert(loadfile(mode .. "sv_config.lua", "t", legacy))()
+assert(current.version == 13 and legacy.AUTO_TAUNT_DELAY == 600)
+print("PASS permissions, menu layout, packet validation, live taunt settings, Hunter loadouts, persistence, reload and round transitions")

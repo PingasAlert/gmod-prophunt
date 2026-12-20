@@ -94,7 +94,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Support C, F1, chat and optional ULX targeting for living Hunters and Props.
   - [x] Load the server's custom Ogg sounds with sortable durations, pitch controls and a pinned list.
   - [x] Enforce the manual cooldown on the server and expose it in the LAN developer menu.
-- [ ] 4.6 Add automatic taunt settings.
+- [x] 4.6 Add [automatic taunt settings](README.md#automatic-taunts).
+  - [x] Schedule shuffled sounds on the server for living Props and bots. Restart the timer on successful manual taunts.
+  - [x] Show private countdowns above the original HUD and hide them while TAB is held.
+  - [x] Set the interval live in the developer menu, with a 45-second default and 0 for Off.
 - [ ] 4.7 Add taunt favorites and search.
 - [ ] 4.8 Improve the spectator interface.
 - [ ] 4.9 Improve round-start and victory screens.

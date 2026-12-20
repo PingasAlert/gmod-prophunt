@@ -31,7 +31,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
 - **Controls** shows your current bindings and chat commands. If you turn off the **P** shortcut in the Prop Selector, the menu still shows **!propselector**.
-- **Server rules** shows round timing, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
+- **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 
 From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
@@ -219,11 +219,23 @@ Select a sound and click **Play selected**, or double-click its row. Click **Len
 
 **Keep on screen** returns control to the game with the list visible. Press **C** to use the list again. You can disable the C shortcut in the menu. This preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
 
+### Automatic taunts
+
+The server starts a **45-second countdown** for each living Prop, including bots, as soon as the round is active. This includes hiding time. Hunters and spectators never taunt automatically. Each Prop gets a freshly shuffled list of sounds on spawn. During that life, automatic taunts use each track once before the list reshuffles. An empty sound pack disables automatic playback.
+
+Play a manual taunt to restart the countdown. Opening the menu or trying to play during a cooldown leaves the timer alone. Automatic taunts have no effect on the manual cooldown. The next automatic interval starts when the current automatic clip finishes. Death, team changes and round end cancel the countdown.
+
+Props see their own timer above the bottom HUD, with a separate manual cooldown when needed. Hold **TAB** to hide both timers while the scoreboard is open. Check **F1 → Server rules** for the current settings.
+
+In **!phdev**, set **Auto-taunt interval** and click **Apply**. Use **0** to switch automatic taunts off while keeping manual taunts available. A changed interval restarts the wait for living Props. If an automatic clip is playing, the new interval starts after the clip finishes. Use `ph_config_save` in the server console to keep the change across maps.
+
+Run `lua tests/auto_taunts.lua`, `lua tests/round_hud.lua` and `lua tests/phdev.lua` to check the timers, HUD and settings.
+
 ### Installing the sound pack
 
 Place the server's custom Ogg Vorbis files under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. The audio stays outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
 
-The gamemode includes the manual controls from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
+The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
 
 Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua` and `lua tests/taunt_client.lua` with Lua 5.4 to check sound discovery, playback rules and the menu.
 
@@ -237,6 +249,7 @@ The server uses the original defaults unless a map script or a server profile ov
 {
   "penalty": 5,
   "taunt": 2,
+  "autoTaunt": 45,
   "duration": 300,
   "hide": 30,
   "pause": 8,
@@ -250,6 +263,7 @@ The server uses the original defaults unless a map script or a server profile ov
 | --- | --- | --- |
 | `penalty` | 0–50 | HP |
 | `taunt` | 1–30 | seconds between manual taunts |
+| `autoTaunt` | 0–600 | seconds before a Prop taunts automatically. Set to 0 to disable. |
 | `duration` | 30–900 | seconds, including hiding |
 | `hide` | 3–120 | seconds |
 | `pause` | 3–30 | seconds |
@@ -281,6 +295,7 @@ Install both add-ons from this checkout together and start the LAN server. Join 
 | Wrong prop penalty | On **Apply** |
 | Hunter kill bonus | On **Apply**. Set to 0 to disable healing. |
 | Taunt cooldown | The next taunt played after **Apply**. A running cooldown keeps its original duration. |
+| Auto-taunt interval | On **Apply**. A changed value starts a new countdown. Set to 0 for **Off**. |
 | Hunter health and SMG grenades | Next round after **Apply**. The menu shows the queued values. |
 | Total round time and hiding time | Next round after **Apply**. The hiding period counts toward the total. |
 | Between rounds | Next break after **Apply** |

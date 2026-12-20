@@ -23,13 +23,23 @@ end
 hook.Remove("HUDPaint", "PH_HUDPaint")
 hook.Remove("HUDPaint", "PH_OrbitHint")
 
+-- Check the round when drawing since deadlines can arrive before RoundNumber.
+net.Receive("PH_TauntClock", function()
+    local round = net.ReadUInt(16)
+    local auto, manual = net.ReadFloat(), net.ReadFloat()
+    GAMEMODE.PHTauntClock = {round=round, auto=auto, manual=manual}
+end)
+
 local function setup()
     local previous = GAMEMODE.PHHUDNotices
     if previous then
-        if IsValid(previous.release) then previous.release:Remove() end
-        if IsValid(previous.orbit) then previous.orbit:Remove() end
+        for _, panel in pairs(previous) do
+            if IsValid(panel) then panel:Remove() end
+        end
     end
-    GAMEMODE.PHHUDNotices = {release=makeNotice(), orbit=makeNotice()}
+    GAMEMODE.PHHUDNotices = {
+        release=makeNotice(), orbit=makeNotice(), auto=makeNotice(), manual=makeNotice()
+    }
 end
 hook.Add("InitPostEntity", "PH_HUDNotices", setup)
 hook.Add("OnReloaded", "PH_HUDNotices", setup)
@@ -46,6 +56,7 @@ local function show(panel, image, message, x, y)
         panel.label:SetTall(noticeHeight)
         panel:SetSize(panel.label:GetWide() + 48, noticeHeight)
     end
+    if x == "right" then x = ScrW() - panel:GetWide() - 20 end
     x = x or math.floor((ScrW() - panel:GetWide()) / 2)
     if panel.x ~= x or panel.y ~= y then panel:SetPos(x, y) end
     if not panel:IsVisible() then panel:SetVisible(true) end
@@ -85,16 +96,47 @@ local function updateOrbit(panel, pl)
     show(panel, "icon16/arrow_rotate_clockwise.png", panel.hint, nil, ScrH() - 106 - noticeHeight / 2)
 end
 
+local function tauntCountdown(panel, deadline, icon, prefix, y)
+    local seconds = math.ceil(deadline - CurTime())
+    if seconds <= 0 then
+        hide(panel)
+        return y
+    end
+    if panel.seconds ~= seconds then
+        panel.seconds = seconds
+        panel.countdown = prefix .. util.ToMinutesSeconds(seconds)
+    end
+    show(panel, icon, panel.countdown, "right", y)
+    return y - noticeHeight - 6
+end
+
+local function updateTaunts(notices, pl)
+    local clock = GAMEMODE.PHTauntClock
+    if not clock or clock.round ~= GetGlobalInt("RoundNumber", 0)
+        or pl:Team() ~= TEAM_PROPS or not pl:Alive() or pl:IsObserver() then
+        hide(notices.auto)
+        hide(notices.manual)
+        return
+    end
+    -- Keep both rows above the orbit hint even at 640x480.
+    local y = tauntCountdown(notices.manual, clock.manual, "icon16/sound.png", "Manual taunt in ", ScrH() - 160)
+    tauntCountdown(notices.auto, clock.auto, "icon16/time.png", "Auto taunt in ", y)
+end
+
 hook.Add("Think", "PH_HUDNotices", function()
     local notices = GAMEMODE.PHHUDNotices
-    if not notices or not IsValid(notices.release) or not IsValid(notices.orbit) then return end
+    if not notices or not IsValid(notices.release) or not IsValid(notices.orbit)
+        or not IsValid(notices.auto) or not IsValid(notices.manual) then return end
     local pl = LocalPlayer()
     if not IsValid(pl) or not GetGlobalBool("InRound", false) or GAMEMODE.ScoreboardVisible
         or (IsValid(g_ScoreBoard) and g_ScoreBoard:IsVisible()) then
         hide(notices.release)
         hide(notices.orbit)
+        hide(notices.auto)
+        hide(notices.manual)
         return
     end
     updateRelease(notices.release)
     updateOrbit(notices.orbit, pl)
+    updateTaunts(notices, pl)
 end)

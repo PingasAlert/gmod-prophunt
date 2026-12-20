@@ -22,6 +22,7 @@ HUNTER_KILL_BONUS = settings.reward
 HUNTER_START_HEALTH = settings.hunterHealth
 HUNTER_SMG_GRENADES = settings.hunterGrenades
 TAUNT_DELAY = settings.taunt
+AUTO_TAUNT_DELAY = settings.autoTaunt
 ROUND_TIME = settings.duration
 ROUND_POST_TIME = settings.pause
 

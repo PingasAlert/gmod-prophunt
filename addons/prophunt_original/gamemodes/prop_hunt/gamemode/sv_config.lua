@@ -22,13 +22,16 @@ local function readProfile()
     return values
 end
 
--- Late joiners get only this round's settings. Older clients reject extra
--- keys, so keep their six-field snapshot valid during a live upgrade.
+-- Older clients reject extra keys. Preserve both earlier snapshot formats.
 local function publish(mode)
     rules.activate(mode, config.active)
     local legacy = table.Copy(config.active)
+    if legacy.autoTaunt ~= nil then
+        SetGlobalString("PHConfig.Active4", util.TableToJSON(config.active))
+        legacy.autoTaunt = nil
+    end
     if legacy.hunterHealth and legacy.hunterGrenades then
-        SetGlobalString("PHConfig.Active3", util.TableToJSON(config.active))
+        SetGlobalString("PHConfig.Active3", util.TableToJSON(legacy))
         legacy.hunterHealth, legacy.hunterGrenades = nil, nil
     end
     SetGlobalString("PHConfig.Active", util.TableToJSON(legacy))
@@ -48,7 +51,7 @@ function config.apply(values, version)
     local active = config.active
     -- Round times and Hunter loadouts stay fixed through mid-round respawns.
     active.penalty, active.taunt, active.pause = values.penalty, values.taunt, values.pause
-    active.reward = values.reward
+    active.reward, active.autoTaunt = values.reward, values.autoTaunt
     publish(GAMEMODE)
     return true, "Saved for this map."
 end
@@ -57,7 +60,8 @@ if not config.active then
     config.base = {
         penalty = HUNTER_FIRE_PENALTY, taunt = TAUNT_DELAY, duration = gm.RoundLength,
         hide = HUNTER_BLINDLOCK_TIME, pause = gm.RoundPostLength, reward = HUNTER_KILL_BONUS,
-        hunterHealth = HUNTER_START_HEALTH, hunterGrenades = HUNTER_SMG_GRENADES
+        hunterHealth = HUNTER_START_HEALTH, hunterGrenades = HUNTER_SMG_GRENADES,
+        autoTaunt = AUTO_TAUNT_DELAY
     }
     local valid, reason = rules.validate(config.base)
     if not valid then

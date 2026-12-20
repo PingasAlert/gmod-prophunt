@@ -1,6 +1,8 @@
 -- Manual playback for the project's custom Taunt Menu. Only the server
 -- selects the actual sound path and the player who emits it.
 local catalog = include("sv_taunt_catalog.lua")
+local installAutoTaunts = include("sv_auto_taunts.lua")
+local manualPlayed = installAutoTaunts(catalog)
 
 util.AddNetworkString("PH_TauntOpen")
 util.AddNetworkString("PH_TauntList")
@@ -61,6 +63,7 @@ net.Receive("PH_TauntPlay", function(bits, pl)
     if remaining(pl) == 0 then
         pl.PHNextTaunt = now + TAUNT_DELAY
         pl:EmitSound(sound.path, 100, pitch, 1, CHAN_AUTO)
+        manualPlayed(pl)
     else
         -- Bound replies to repeated requests without delaying a ready taunt.
         if now < (pl.PHNextTauntReply or 0) then return end

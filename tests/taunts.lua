@@ -26,7 +26,17 @@ local packet, input
 local function write(value) packet[#packet+1] = value end
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, TEAM_PROPS=2, TEAM_HUNTERS=1, CHAN_AUTO=0, TAUNT_DELAY=2,
-    include=function(name) assert(name == "sv_taunt_catalog.lua") return catalog end,
+    include=function(name)
+        if name == "sv_auto_taunts.lua" then
+            -- Integration with the automatic clock is covered in auto_taunts.lua.
+            return function(sounds)
+                assert(sounds == catalog)
+                return function() end
+            end
+        end
+        assert(name == "sv_taunt_catalog.lua")
+        return catalog
+    end,
     IsValid=function(p) return p and not p.removed end,
     CurTime=function() return now end,
     math=setmetatable({Clamp=function(v,a,b) return math.max(a,math.min(b,v)) end},{__index=math}),

@@ -48,8 +48,8 @@ hook.Add("PostDrawTranslucentRenderables", "PHDev.OwnHull", function(depth, sky)
     render.DrawWireframeBox(ply:GetPos(), angle_zero, mins, maxs, mint, false)
 end)
 
--- Keep all eight settings and the hull toggle visible at 720p.
-local rowHeight = 40
+-- Keep all nine settings and the hull toggle visible at 720p.
+local rowHeight = 36
 local function makeSlider(parent, y, f, model)
     local row = create("DPanel", parent, 0, y, parent:GetWide(), rowHeight)
     local center = math.floor(rowHeight / 2)
@@ -58,7 +58,9 @@ local function makeSlider(parent, y, f, model)
     row.Paint = function(_, width)
         local changed = model.draft[f.key] ~= model.saved[f.key]
         label(f.label, "Body", 2, center, changed and mint or ink)
-        label(model.draft[f.key] .. suffix, "Body", width - 66, center, ink, TEXT_ALIGN_CENTER)
+        local value = model.draft[f.key]
+        local text = f.key == "autoTaunt" and value == 0 and "Off" or value .. suffix
+        label(text, "Body", width - 66, center, ink, TEXT_ALIGN_CENTER)
         surface.SetDrawColor(line)
         surface.DrawRect(0, rowHeight - 1, width, 1)
     end
@@ -68,7 +70,7 @@ local function makeSlider(parent, y, f, model)
     end
     button(row, w - 132, center - 15, 30, 30, "-", function() set(model.draft[f.key] - 1) end)
     button(row, w - 30, center - 15, 30, 30, "+", function() set(model.draft[f.key] + 1) end)
-    local bar = create("DPanel", row, 179, center - 20, w - 326, 40)
+    local bar = create("DPanel", row, 179, 0, w - 326, rowHeight)
     bar:SetMouseInputEnabled(true)
     bar:SetCursor("hand")
     local function slide(self)
@@ -88,9 +90,9 @@ local function makeSlider(parent, y, f, model)
     end
     bar.Paint = function(self, width)
         local pos = 8 + (width - 16) * (model.draft[f.key] - f.min) / (f.max - f.min)
-        draw.RoundedBox(2, 8, 18, width - 16, 4, line)
-        draw.RoundedBox(2, 8, 18, math.max(1, pos - 8), 4, mint)
-        draw.RoundedBox(7, pos - 7, 13, 14, 14, self.drag and hover or ink)
+        draw.RoundedBox(2, 8, center - 2, width - 16, 4, line)
+        draw.RoundedBox(2, 8, center - 2, math.max(1, pos - 8), 4, mint)
+        draw.RoundedBox(7, pos - 7, center - 7, 14, 14, self.drag and hover or ink)
     end
 end
 
@@ -107,11 +109,11 @@ local function show(model)
     D.frame = frame
     -- Display order is independent of the wire format.
     local sections = {
-        { title = "LIVE", note = "Takes effect on Apply", keys = {"penalty", "reward", "taunt"} },
+        { title = "LIVE", note = "Takes effect on Apply", keys = {"penalty", "reward", "taunt", "autoTaunt"} },
         { title = "HUNTER LOADOUT", note = "Starting next round", keys = {"hunterHealth", "hunterGrenades"} },
         { title = "ROUND TIMING", note = "Starting with the next round or break", keys = {"duration", "hide", "pause"} }
     }
-    local headerHeight, y = 34, 0
+    local headerHeight, y = 32, 0
     for _, section in ipairs(sections) do
         section.y = y
         y = y + headerHeight + #section.keys * rowHeight
@@ -162,8 +164,8 @@ local function show(model)
     local body = create("DPanel", scroll:GetCanvas(), 0, 0, w - (h < fullHeight and 61 or 40), bodyHeight)
     body.Paint = function()
         for _, section in ipairs(sections) do
-            label(section.title, "Key", 2, section.y + 17, mint)
-            label(section.note, "Small", 151, section.y + 17, muted)
+            label(section.title, "Key", 2, section.y + headerHeight / 2, mint)
+            label(section.note, "Small", 151, section.y + headerHeight / 2, muted)
         end
     end
     local fields = {}
@@ -230,13 +232,13 @@ local function readState(bits)
     return { version = version, saved = saved, draft = table.Copy(saved), initial = initial, note = net.ReadString() }
 end
 
-net.Receive("PHDev.Open3", function(bits)
+net.Receive("PHDev.Open4", function(bits)
     local m = readState(bits)
     if not m then return end
     D.model = m
     show(m)
 end)
-net.Receive("PHDev.Result3", function(bits)
+net.Receive("PHDev.Result4", function(bits)
     local m = readState(bits)
     if not m or not IsValid(D.frame) then return end
     D.model.pending = nil

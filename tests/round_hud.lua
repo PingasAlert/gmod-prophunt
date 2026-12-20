@@ -7,6 +7,13 @@ function pl:Alive() return self.alive end
 function pl:IsObserver() return self.observer end
 local w,h,now = 1280,720,0
 local inRound,binding = true,"mouse2"
+local round,receive,packet = 3
+local function sendClock(id,auto,manual)
+    packet={id,auto,manual}
+    receive()
+    assert(#packet==0 and gm.PHTauntClock.round==id)
+    assert(gm.PHTauntClock.auto==auto and gm.PHTauntClock.manual==manual)
+end
 
 local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
 local ui = {}
@@ -36,7 +43,13 @@ local env=setmetatable({
     GM=gm, GAMEMODE=gm, CLIENT=true, TEAM_HUNTERS=1, TEAM_PROPS=2, HUNTER_BLINDLOCK_TIME=30,
     LocalPlayer=function() return pl end, IsValid=valid, vgui={Create=create},
     ScrW=function() return w end, ScrH=function() return h end, CurTime=function() return now end,
+    net={
+        Receive=function(name,fn) assert(name=="PH_TauntClock") receive=fn end,
+        ReadUInt=function(bits) assert(bits==16 and #packet==3) return table.remove(packet,1) end,
+        ReadFloat=function() assert(#packet==2 or #packet==1) return table.remove(packet,1) end
+    },
     GetGlobalBool=function(key) assert(key=="InRound") return inRound end,
+    GetGlobalInt=function(key) assert(key=="RoundNumber") return round end,
     GetGlobalFloat=function(key) assert(key=="RoundStartTime") return 14 end,
     util={ToMinutesSeconds=function(s) return ("%02d:%02d"):format(math.floor(s/60),math.floor(s)%60) end},
     input={LookupBinding=function(command) assert(command=="+attack2") return binding end},
@@ -56,7 +69,7 @@ local function check(at,...)
     local before=#panels
     hooks.Think()
     assert(#panels==before,"reuse notices between frames")
-    local expected,live={},0
+    local expected,live,visible={},0,{}
     for _,s in ipairs({...}) do expected[s]=true end
     for _,p in ipairs(panels) do
         if valid(p) and p.class=="DPanel" then
@@ -75,10 +88,18 @@ local function check(at,...)
                 assert(image.image and label:IsVisible() and image:IsVisible())
                 assert(p.x>=0 and p.y>=0 and p.x+p.w<=w and p.y+p.h<=h,"notice off screen")
                 assert(image.x+image.w<label.x and label.x+label.w<=p.w and label.h<=p.h,"clipped label")
+                for _,q in ipairs(visible) do
+                    assert(p.x+p.w<=q.x or q.x+q.w<=p.x or p.y+p.h<=q.y or q.y+q.h<=p.y,"notices overlap")
+                end
+                visible[#visible+1]=p
                 if label.text:find("to exit orbit",1,true) then
                     assert(math.abs(p.x*2+p.w-w)<=1,"orbit hint off center")
                     assert(p.y+p.h/2==h-106,"orbit hint moved")
                     assert(p.y+p.h<h-32-48,"orbit hint overlaps original bar")
+                elseif p==gm.PHHUDNotices.auto or p==gm.PHHUDNotices.manual then
+                    assert(p.x+p.w==w-20 and p.y>h/2,"taunt notice outside lower right")
+                    assert(p.y+p.h<h-32-48,"taunt notice overlaps original bar")
+                    assert(label.text:find(p==gm.PHHUDNotices.auto and "Auto taunt" or "Manual taunt",1,true))
                 else
                     assert(p.x==20 and p.y==20,"release notice moved")
                 end
@@ -86,7 +107,7 @@ local function check(at,...)
             end
         end
     end
-    assert(live==2,"missing or duplicate HUD panels")
+    assert(live==4,"missing or duplicate HUD panels")
     assert(not next(expected),"missing notice "..tostring(next(expected)))
 end
 
@@ -103,9 +124,16 @@ check(43.75)
 inRound=true
 pl.team=2
 pl.PHOrbit={}
+local auto,manual="Auto taunt in 00:45","Manual taunt in 00:02"
+-- An early packet must survive until the global round changes.
+sendClock(4,88.5,45.5)
+check(43.75,last,orbit)
+round=4
 for _,res in ipairs({{640,480},{800,600},{1024,768},{1280,1024},{1280,720},{1920,1080},{3440,1440},{3840,2160}}) do
     w,h=table.unpack(res)
-    check(43.75,last,orbit)
+    check(43.75,last,orbit,auto,manual)
+    local notices=gm.PHHUDNotices
+    assert(notices.auto.y+notices.auto.h<notices.manual.y)
 end
 env.g_ScoreBoard={IsVisible=function() return true end}
 check(43.75)
@@ -113,7 +141,26 @@ env.g_ScoreBoard=nil
 gm.ScoreboardVisible=true
 check(43.75)
 gm.ScoreboardVisible=false
-check(43.75,last,orbit)
+check(43.75,last,orbit,auto,manual)
+local lower=gm.PHHUDNotices.manual.y
+check(45.49,ready,orbit,"Auto taunt in 00:44","Manual taunt in 00:01")
+check(45.5,ready,orbit,"Auto taunt in 00:43")
+assert(gm.PHHUDNotices.auto.y==lower,"expired cooldown left an empty row")
+check(88.5,orbit)
+sendClock(4,0,53)
+check(51,orbit,manual)
+sendClock(4,96,0)
+check(51,orbit,auto)
+sendClock(4,0,0)
+check(51,orbit)
+sendClock(4,651,53)
+check(51,orbit,"Auto taunt in 10:00",manual)
+round=5
+check(51,orbit)
+sendClock(5,96,53)
+pl.removed=true
+check(51)
+pl.removed=false
 pl.alive=false
 check(51)
 pl.alive,pl.observer=true,true
@@ -121,7 +168,7 @@ check(51)
 pl.observer,pl.team=false,1
 check(51)
 pl.team,binding=2,"k"
-check(51,"K to exit orbit")
+check(51,"K to exit orbit",auto,manual)
 inRound=false
 check(43.75)
 inRound=true
@@ -129,7 +176,9 @@ inRound=true
 -- Refreshing Lua can happen without InitPostEntity being called again.
 reload()
 hooks.OnReloaded()
-check(51,"K to exit orbit")
+check(51,"K to exit orbit",auto,manual)
 hooks.InitPostEntity()
+check(51,"K to exit orbit",auto,manual)
+sendClock(5,0,0)
 check(51,"K to exit orbit")
-print("PASS original info bar, stock Derma notices, release, TAB, orbit and reload")
+print("PASS original info bar, Derma notices, release, TAB, orbit, taunt deadlines, eligibility and reload")

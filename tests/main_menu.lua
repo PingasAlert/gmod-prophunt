@@ -74,7 +74,7 @@ local function newClient()
             GetName=function(id) return id==H and "Hunters" or "Props" end,NumPlayers=function() return 0 end},
         Vector=noop,player_manager={TranslatePlayerModel=noop},
         HUNTER_BLINDLOCK_TIME=30,HUNTER_START_HEALTH=100,HUNTER_SMG_GRENADES=1,
-        HUNTER_FIRE_PENALTY=5,HUNTER_KILL_BONUS=10,
+        HUNTER_FIRE_PENALTY=5,HUNTER_KILL_BONUS=10,TAUNT_DELAY=2,AUTO_TAUNT_DELAY=45,
         Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
         input={LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2"})[k] end},
         surface={PlaySound=noop},util={ToMinutesSeconds=clock},
@@ -84,7 +84,7 @@ local function newClient()
     assert(loadfile(root.."cl_team_picker.lua","t",env))()
     local show=gm.ShowTeam
     function gm:ShowTeam() record("teams") show(self) end
-    return gm
+    return gm,env
 end
 local function checkRow(f,...)
     local edge=0
@@ -144,16 +144,19 @@ expect("seensplash")
 flags.InGamemodeVote=false
 
 -- -1 seconds remaining on a timed map is different from an unlimited map.
-local gm=newClient()
+local gm,env=newClient()
 gm:ShowHelp()
 local f=refresh(gm)
+assert(f.autoDelay:GetText()=="45 seconds" and f.manualDelay:GetText()=="2 seconds")
 assert(f.clock:GetText()=="02:05 left")
 assert(f.hunters:GetText()==gm.PHGuide.hunters and f.selectorKey:GetText():find("P"))
 gm.PHGuide={hunters="Lose 9 HP.",props="Hide for 25 seconds.",light="Light"}
+env.AUTO_TAUNT_DELAY,env.TAUNT_DELAY=0,1
 assert(f.tauntKey:GetText()=="C or !tauntmenu")
 pKey,cKey=false,false
 w,h,left=1920,1080,-1
 assert(refresh(gm).clock:GetText()=="Ends after this round")
+assert(f.autoDelay:GetText()=="Off" and f.manualDelay:GetText()=="1 second")
 assert(f.hunters:GetText()==gm.PHGuide.hunters and f.props:GetText()==gm.PHGuide.props)
 assert(f.selectorKey:GetText()=="!propselector")
 assert(f.tauntKey:GetText()=="!tauntmenu")

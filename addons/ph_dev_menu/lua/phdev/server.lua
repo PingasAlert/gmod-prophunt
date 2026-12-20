@@ -7,7 +7,7 @@ end
 
 -- State messages contain two positional arrays. Use new channels whenever
 -- their layout changes so old clients cannot misread the second array.
-for _, name in ipairs({"Open3", "Apply", "Clock", "Result3", "Close"}) do
+for _, name in ipairs({"Open4", "Apply", "Clock", "Result4", "Close"}) do
     util.AddNetworkString("PHDev." .. name)
 end
 
@@ -71,7 +71,7 @@ local function open(ply)
     if not IsValid(ply) then
         print(tag .. "Use phdev_grant to list connected players.")
     elseif D.allowed(ply) then
-        if ready(ply) then sendState(ply, "Open3") end
+        if ready(ply) then sendState(ply, "Open4") end
     elseif enabled() then
         ply:ChatPrint(tag .. "Ask the host to run phdev_grant " .. ply:UserID() .. " in the server console.")
     else
@@ -127,7 +127,7 @@ net.Receive("PHDev.Apply", function(bits, ply)
     local version = net.ReadUInt(32)
     local ok, note = D.apply(D.read(), version)
     if ok then print(tag .. "User " .. ply:UserID() .. " applied settings " .. state().version) end
-    sendState(ply, "Result3", note)
+    sendState(ply, "Result4", note)
 end)
 
 net.Receive("PHDev.Clock", function(bits, ply)
