@@ -1,4 +1,6 @@
 -- Prop Hunt's welcome screen and F1 menu share the same stock Derma controls.
+local keys = GM.PHKeys
+
 local function label(parent, text, font, alignment)
     local lbl = vgui.Create("DLabel", parent)
     lbl:SetDark(true)
@@ -34,6 +36,7 @@ local function heading(parent, title, id)
     local text = label(panel, title, "DermaDefaultBold")
     text:Dock(FILL)
     text:DockMargin(10, 0, 10, 0)
+    return panel
 end
 
 local function paragraph(parent, text)
@@ -65,31 +68,103 @@ local function bind(command)
     return key:upper()
 end
 
-local function addControls(tabs)
+local function updateBindings(frame)
+    for id, binder in pairs(frame.binders) do
+        if not binder.Trapping then
+            local text, code = keys.Label(id)
+            binder.savedCode = code
+            if binder:GetValue() ~= code then
+                -- DBinder also calls OnChange when updated from a saved preference.
+                binder.syncing = true
+                binder:SetValue(code)
+                binder.syncing = false
+            end
+            if binder:GetText() ~= text then binder:SetText(text) end
+        end
+    end
+end
+
+local function addShortcuts(frame, controls)
+    frame.binders = {}
+    local header = heading(controls, "Prop Hunt shortcuts")
+    local feedback
+    local help = "Click a key to change it. Press Esc to cancel. Right-click for options."
+    local function message(text)
+        feedback:SetText(text or help)
+        feedback:SetFont(text and "DermaDefaultBold" or "DermaDefault")
+        feedback:SetTextColor(text and Color(96, 12, 8) or Color(28, 28, 28))
+    end
+    local reset = button(header, "Restore defaults", "arrow_refresh", function()
+        keys.Reset()
+        updateBindings(frame)
+        message()
+    end)
+    reset:Dock(RIGHT)
+    reset:DockMargin(0, 2, 8, 2)
+    reset:SetWide(132)
+    frame.resetKeys = reset
+    local function shortcut(id, hint)
+        local line = vgui.Create("Panel", controls)
+        line:Dock(TOP)
+        line:DockMargin(12, 4, 12, 0)
+        line:SetTall(24)
+        local binder = vgui.Create("DBinder", line)
+        binder:Dock(RIGHT)
+        binder:SetWide(124)
+        binder:SetDefaultNumber(keys.Default(id))
+        frame.binders[id] = binder
+        -- Validate before writing anything. SetConVar would save a conflicting key first.
+        function binder:OnChange(code)
+            if self.syncing then return end
+            -- Escape sends the previous value, including zero for a key in conflict.
+            if self.Trapping and code == self.savedCode then
+                message()
+            else
+                local _, problem = keys.Set(id, code)
+                message(problem)
+            end
+            self.Trapping = false
+            updateBindings(frame)
+        end
+        local fallback = label(line, hint, "DermaDefault", 6)
+        fallback:Dock(RIGHT)
+        fallback:DockMargin(0, 0, 14, 0)
+        fallback:SetWide(160)
+        label(line, keys.Title(id)):Dock(FILL)
+    end
+    shortcut("selector", "!propselector")
+    shortcut("taunts", "!tauntmenu")
+    shortcut("previous", "Hold " .. bind("+showscores"))
+    shortcut("next", "Hold " .. bind("+showscores"))
+    feedback = label(controls, "")
+    feedback:Dock(TOP)
+    feedback:DockMargin(12, 2, 12, 0)
+    feedback:SetTall(24)
+    frame.keyHelp = feedback
+    message()
+end
+
+local function addControls(frame, tabs)
     local controls = page(tabs, "Controls", "keyboard")
     local function control(title, key)
-        local value = row(controls, title, 20)
-        if key then value:SetText(key) end
-        return value
+        row(controls, title, 20):SetText(key)
     end
+    addShortcuts(frame, controls)
     heading(controls, "Everyone")
     control("Main menu", bind("gm_showhelp"))
     control("Change team", bind("gm_showteam"))
     control("Hold for scoreboard", bind("+showscores"))
     control("Toggle flashlight", bind("impulse 100"))
-    local tauntKey = control("Open the Taunt Menu")
     control("Request an unstuck check in chat", "!unstuck")
     heading(controls, "Props", TEAM_PROPS)
     control("Copy the object in your sights", bind("+use"))
     control("Lock or unlock rotation", bind("+reload"))
     control("Toggle orbit camera", bind("+attack2"))
     control("Replace the object in your sights", bind("+walk") .. " + " .. bind("+use"))
-    local selectorKey = control("Open the Prop Selector")
     heading(controls, "Spectating")
     control("Cycle camera mode", bind("+jump"))
     control("Next player", bind("+attack"))
     control("Previous player", bind("+attack2"))
-    return selectorKey, tauntKey
 end
 
 local function addPages(frame, gm)
@@ -103,7 +178,7 @@ local function addPages(frame, gm)
     heading(guide, "Flashlight")
     frame.light = paragraph(guide, "")
 
-    frame.selectorKey, frame.tauntKey = addControls(tabs)
+    addControls(frame, tabs)
     local rules = page(tabs, "Server rules", "server")
     heading(rules, "Round timing and taunts")
     frame.duration = row(rules, "Total round time", 20)
@@ -134,10 +209,7 @@ local function updateGuide(frame, gm)
         frame.manualDelay:SetText(secondsText(TAUNT_DELAY))
         frame.autoDelay:SetText(AUTO_TAUNT_DELAY == 0 and "Off" or secondsText(AUTO_TAUNT_DELAY))
     end
-    local key = GetConVar("ph_propselector_p_bind")
-    frame.selectorKey:SetText(key and key:GetBool() and "P or !propselector" or "!propselector")
-    local shortcut = GetConVar("ulx_tauntmenu_c_bind")
-    frame.tauntKey:SetText(shortcut and shortcut:GetBool() and "C or !tauntmenu" or "!tauntmenu")
+    updateBindings(frame)
 end
 
 local function timeLeft(gm)

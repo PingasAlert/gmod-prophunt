@@ -58,12 +58,21 @@ local function noop() end
 for method in ("SetAlpha SetDark SetFont SetContentAlignment SetBackgroundColor SetPaintBackground"):gmatch("%S+") do
     ui[method]=noop
 end
-local pressed={}
+local keys,pressed,held={},{},{}
+local bindings={previous="Page Up",next="Page Down"}
+function keys.Name(id) return assert(bindings[id]) end
+keys.Label=keys.Name
+function keys.Sync(id) held[id]=pressed[keys.Name(id)] end
+function keys.Pressed(id)
+    local old=held[id]
+    keys.Sync(id)
+    return held[id] and not old
+end
+gm.PHKeys=keys
 local me=add("Hunter Nickname",H,-3,12,125)
 local env=setmetatable({
     CLIENT=true, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S,
     TEAM_UNASSIGNED=U, TEAM_CONNECTING=C, team=team, LocalPlayer=function() return me end,
-    input={IsKeyDown=function(key) return pressed[key]==true end}, KEY_PAGEUP=11, KEY_PAGEDOWN=12,
     color_white={r=255,g=255,b=255}, Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end, game={GetMap=function() return "gm_construct" end},
     vgui={Create=create}, IsValid=valid, GetHostName=function() return "LAN Test" end,
     ScrW=function() return w end, ScrH=function() return h end,
@@ -209,9 +218,32 @@ local function press(key)
     pressed[key]=nil
     refresh()
 end
-press(env.KEY_PAGEDOWN)
+one("Page Up 1 / 3 Page Down")
+press("Page Down")
 assert(#labels(first)==0,"Page Down did not advance")
-press(env.KEY_PAGEUP)
+press("Page Up")
+one(first)
+
+-- Remapping updates both the paging hints and the controls while TAB is open.
+bindings.previous,bindings.next="Home","End"
+press("Page Down")
+one("Home 1 / 3 End")
+gm:ScoreboardHide()
+pressed.End=true
+gm:ScoreboardShow()
+refresh()
+one("Home 1 / 3 End")
+pressed.End=nil
+refresh()
+pressed.End=true
+refresh()
+refresh()
+one("Home 2 / 3 End")
+pressed.End=nil
+refresh()
+press("Page Up")
+one("Home 2 / 3 End")
+press("Home")
 one(first)
 
 -- Two full teams should fit without paging even at the smallest resolution.
@@ -232,8 +264,8 @@ local watchers={}
 for i=1,3 do watchers[i]=add(("Observer%02d"):format(i)..string.rep("x",20),S) end
 refresh()
 one("Spectator "..watchers[1].name..", "..watchers[2].name)
-press(env.KEY_PAGEDOWN)
+press("End")
 one("Spectator "..watchers[3].name)
 one(me.name)
 gm:ScoreboardHide()
-print("PASS TAB scoreboard, HUD clearance, narrow and wide layouts, paging, live stats, ties, role swaps and observers")
+print("PASS TAB scoreboard, HUD clearance, narrow and wide layouts, remapped paging, live stats, ties, role swaps and observers")

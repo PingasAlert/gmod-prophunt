@@ -111,7 +111,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Show both team scores for wins and draws. Skip rounds without a result.
   - [x] Keep the original info bar and hide announcements behind TAB and menus.
   - [x] Center icons and names inside each [kill feed](README.md#kill-feed) box and check stacked eliminations on small screens.
-- [ ] 4.10 Add configurable keybinds.
+- [x] 4.10 Add configurable [keyboard shortcuts](README.md#keyboard-shortcuts) to F1 → Controls.
+  - [x] Save keys for the Prop Selector, Taunt Menu and both scoreboard page directions.
+  - [x] Check for conflicts, preserve existing menu preferences and allow restoring the defaults.
+  - [x] Update menu hints and the scoreboard footer when keys change. Ignore shortcuts while typing.
 - [ ] 4.11 Support different resolutions and aspect ratios.
 
 ## Phase 5 — Customization and administration

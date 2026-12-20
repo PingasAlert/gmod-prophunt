@@ -1,5 +1,7 @@
 -- The Fretta HUD watches g_ScoreBoard. Keep TAB read-only so the player can
 -- still move and the native HUD and original round bar remain visible.
+local keys = GM.PHKeys
+
 local function place(panel, x, y, w, h)
     panel:SetPos(x, y)
     panel:SetSize(w, h)
@@ -205,7 +207,8 @@ local function refresh(board)
     end
     board.paging:SetVisible(paginate)
     if paginate then
-        board.paging:SetText("Page Up     " .. board.page .. " / " .. pages .. "     Page Down")
+        board.paging:SetText(keys.Label("previous") .. "     " .. board.page .. " / " .. pages
+            .. "     " .. keys.Label("next"))
         place(board.paging, pad, height-pad-24, w-2*pad, 24)
     end
     board.nextUpdate = RealTime()+0.25
@@ -213,12 +216,9 @@ end
 
 local function think(board)
     if not board:IsVisible() then return end
-    local up = input.IsKeyDown(KEY_PAGEUP)
-    local down = input.IsKeyDown(KEY_PAGEDOWN)
     local old = board.page
-    if up and not board.up then board.page = board.page-1 end
-    if down and not board.down then board.page = board.page+1 end
-    board.up, board.down = up, down
+    if keys.Pressed("previous") then board.page = board.page-1 end
+    if keys.Pressed("next") then board.page = board.page+1 end
     if old ~= board.page or board.screenW ~= ScrW() or board.screenH ~= ScrH()
         or RealTime() >= board.nextUpdate then
         refresh(board)
@@ -258,6 +258,9 @@ end
 
 function GM:ScoreboardShow()
     local board = self:GetScoreboard()
+    -- Opening TAB with a paging key already held should still show page one.
+    keys.Sync("previous")
+    keys.Sync("next")
     board.page = 1
     refresh(board)
     board:SetVisible(true)

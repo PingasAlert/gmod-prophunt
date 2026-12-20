@@ -1,5 +1,5 @@
 -- Manual controls from the custom ULX Taunt Menu, using stock Derma.
-local shortcut = CreateClientConVar("ulx_tauntmenu_c_bind", "1", true, false, "Open the Taunt Menu with C")
+local keys = GM.PHKeys
 local nextOpen = 0
 
 local function eligible(pl)
@@ -19,12 +19,22 @@ local function lengthText(tenths)
     return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
+local function updateShortcut(frame)
+    local key = keys.Name("taunts")
+    if frame.shortcutName ~= key then
+        frame.shortcutName = key
+        frame.shortcut:SetText("Open this menu with " .. key)
+        frame.pin:SetTooltip("Return to play with the list visible. Press " .. key .. " to use it again.")
+    end
+    frame:SetTitle(frame.pinned and "Taunt Menu  -  Press " .. key .. " to return" or "Taunt Menu")
+end
+
 local function setPinned(frame, pinned)
     frame.pinned = pinned
     frame:SetMouseInputEnabled(not pinned)
     frame:SetKeyboardInputEnabled(not pinned)
     frame:SetZPos(pinned and 32767 or 0)
-    frame:SetTitle(pinned and "Taunt Menu  -  Press C to return" or "Taunt Menu")
+    updateShortcut(frame)
     if not pinned then frame:MakePopup() end
 end
 
@@ -33,7 +43,7 @@ local function update(frame)
     local ready = remaining <= 0 and CurTime() >= frame.pendingUntil
     local selected = IsValid(frame.selected) and frame.selected:IsVisible()
     frame.play:SetEnabled(selected and ready)
-    frame.pin:SetEnabled(shortcut:GetBool())
+    frame.pin:SetEnabled(keys.Enabled("taunts"))
     local status
     if frame.empty then
         status = "No taunts available."
@@ -255,12 +265,10 @@ local function open(token, wait, count)
     frame.reset = button(frame, "Reset pitch", "arrow_refresh", function() frame.pitch:SetValue(100) end)
 
     frame.shortcut = vgui.Create("DCheckBoxLabel", frame)
-    frame.shortcut:SetText("Open this menu with C")
     frame.shortcut:SetConVar("ulx_tauntmenu_c_bind")
     frame.pin = button(frame, "Keep on screen", "application_double", function()
-        if shortcut:GetBool() then setPinned(frame, true) end
+        if keys.Enabled("taunts") then setPinned(frame, true) end
     end)
-    frame.pin:SetTooltip("Return to play with the list visible. Press C to use it again.")
     frame.status = vgui.Create("DLabel", frame)
     frame.status:SetBright(true)
     frame.play = button(frame, "Play selected", "control_play_blue", function() play(frame, frame.selected) end)
@@ -282,29 +290,28 @@ net.Receive("PH_TauntWait", function()
     update(frame)
 end)
 
-local wasDown = false
 hook.Add("Think", "PH_TauntKey", function()
-    local down = input.IsKeyDown(KEY_C)
-    local pressed = down and not wasDown
-    wasDown = down
+    local pressed = keys.Pressed("taunts")
     local frame = GAMEMODE.PHTauntMenu
     if IsValid(frame) then
         if not current(frame) then frame:Close() return end
         if frame.sw ~= ScrW() or frame.sh ~= ScrH() then layout(frame) end
-        if frame.pinned and not shortcut:GetBool() then setPinned(frame, false) end
+        if frame.shortcutName ~= keys.Name("taunts") then updateShortcut(frame) end
+        if frame.pinned then
+            -- A pinned list sits above other windows. Let F1 own the screen and keyboard.
+            local show = not IsValid(GAMEMODE.PHMainMenu)
+            if frame:IsVisible() ~= show then frame:SetVisible(show) end
+            if not keys.Enabled("taunts") then
+                if not show then frame:Close() return end
+                setPinned(frame, false)
+            end
+        end
         if CurTime() >= (frame.nextUpdate or 0) then
             update(frame)
             frame.nextUpdate = CurTime() + 0.1
         end
     end
-    if not pressed or not shortcut:GetBool() or gui.IsGameUIVisible() or gui.IsConsoleVisible() then return end
-    if chat.IsOpen and chat.IsOpen() then return end
-    local focus = vgui.GetKeyboardFocus()
-    if IsValid(focus) then
-        if IsValid(frame) and focus == frame.search then return end
-        local class = focus:GetClassName()
-        if class == "TextEntry" or class == "DTextEntry" then return end
-    end
+    if not pressed or (IsValid(frame) and vgui.GetKeyboardFocus() == frame.search) then return end
     if IsValid(frame) then
         if frame.pinned then setPinned(frame, false) else frame:Close() end
     elseif eligible(LocalPlayer()) and not vgui.CursorVisible() and CurTime() >= nextOpen then

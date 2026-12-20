@@ -30,12 +30,27 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hi
 The welcome screen opens when you join. Select **Choose Team** or close the window to continue to team selection. Press **F1** during play to reopen the menu. Closing it now returns you to the game.
 
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
-- **Controls** shows your current bindings and chat commands. If you turn off the **P** shortcut in the Prop Selector, the menu still shows **!propselector**.
+- **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and shows your current Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 
 From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
 Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
+
+### Keyboard shortcuts
+
+Open **F1 → Controls**. Click a key and press a new keyboard key, or press **Esc** to cancel. Changes take effect immediately and are saved on your computer. The menu explains conflicts and keeps the previous key.
+
+| Action | Default | How to use it |
+| --- | --- | --- |
+| Prop Selector | **P** | As a living Prop, press the key or type **!propselector** |
+| Taunt Menu | **C** | While alive, press the key or type **!tauntmenu** |
+| Previous scoreboard page | **Page Up** | Hold the scoreboard key while paging |
+| Next scoreboard page | **Page Down** | Hold the scoreboard key while paging |
+
+Right-click a menu shortcut and select **Clear** to disable it. Its checkbox in the corresponding menu can turn it back on. Scoreboard paging needs a key in each direction. **Restore defaults** resets all four keys and enables both menu shortcuts.
+
+Use Garry's Mod's keyboard options to change native actions such as Use, Reload and Show Scores. Prop Hunt leaves those bindings alone. Run `lua tests/keybinds.lua` to check saved preferences, conflicts and input focus.
 
 ## Team selection and balancing
 
@@ -55,7 +70,7 @@ Run `lua tests/teams.lua` from the repository root with Lua 5.4 to check rosters
 
 Hold **TAB** to compare Hunters and Props while you play. Your row is highlighted in your team's color. The controller icon marks bots and the green check marks players who requested a vote. Each team lists the most kills first, then fewer deaths, then names in alphabetical order.
 
-The scoreboard leaves the original team, round and time bar visible. If the roster needs more than one page, hold **TAB** and use **Page Up** or **Page Down**. Opening the scoreboard again returns to the first page.
+The scoreboard leaves the original team, round and time bar visible. If the roster needs more than one page, hold **TAB** and use the keys shown at the bottom of the scoreboard. The defaults are **Page Up** and **Page Down**. Opening the scoreboard again returns to the first page.
 
 Run `lua tests/scoreboard.lua` with Lua 5.4 to check live roster changes, sorting, small-screen column widths, paging and HUD clearance.
 
@@ -77,7 +92,7 @@ The [disguise measurements and test instructions](docs/disguises.md) cover the m
 
 ## Prop Selector
 
-As a living Prop, press **P** or type **!propselector**. Search by name, material or model path. Filter by material or sort by name or maximum HP. Right-click a prop for a larger preview and details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
+As a living Prop, press the Prop Selector key (**P** by default) or type **!propselector**. Search by name, material or model path. Filter by material or sort by name or maximum HP. Right-click a prop for a larger preview and details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
 
 Aim at a nearby stationary object and use **Replace aimed prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
 
@@ -241,11 +256,11 @@ The test uses bots to check late joins, spectator targets, disguise health, elim
 
 ## Taunts
 
-Living Hunters and Props can press **C**, type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
+Living Hunters and Props can press the Taunt Menu key (**C** by default), type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
 
 Select a sound and click **Play selected**, or double-click its row. Click **Length** to sort by duration. The pitch slider ranges from 50 to 255 and resets to 100. The server plays the sound from your player and enforces the cooldown, which defaults to two seconds. Reopening the menu keeps the remaining wait.
 
-**Keep on screen** returns control to the game with the list visible. Press **C** to use the list again. You can disable the C shortcut in the menu. This preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
+**Keep on screen** returns control to the game with the list visible. Press the key shown in the title to use the list again. The shortcut checkbox preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
 
 ### Taunt favorites and search
 

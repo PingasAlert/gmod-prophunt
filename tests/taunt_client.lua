@@ -70,6 +70,8 @@ end
 function ui:GetClassName() return self.class end
 function ui:Close() self.removed=true if self.OnClose then self:OnClose() end end
 function ui:SetSkin(s) self.skin=s end
+function ui:SetTitle(s) self.title=s end
+function ui:SetTooltip(s) self.tooltip=s end
 function ui:SetText(text) self.text=text end
 function ui:GetText() return self.text or "" end
 function ui:SetValue(value)
@@ -129,17 +131,28 @@ function ui:SelectItem(row)
     row.selected=true
     self:OnRowSelected(row.id,row)
 end
-for name in ("SetTitle SetIcon SetScreenLock SetTooltip SetBright SetMin SetMax SetDecimals " ..
+for name in ("SetIcon SetScreenLock SetBright SetMin SetMax SetDecimals " ..
     "SetDefaultValue SetMultiSelect SetFixedWidth SetZPos SetPlaceholderText SetDirty InvalidateLayout " ..
     "SetImage SetStretchToFit SetColor SetDataHeight SetName SetDark SetContentAlignment"):gmatch("%S+") do
     ui[name]=noop
 end
 
 local now,round,playing=10,1,true
-local down,enabled=false,true
+local down,enabled,held,binding=nil,true,false,"C"
 local blocked={}
+local keys={}
+function keys.Name(id) assert(id=="taunts") return binding end
+function keys.Enabled(id) assert(id=="taunts") return enabled end
+function keys.Pressed(id)
+    local old=held
+    held=down==keys.Name(id)
+    if not held or old or not enabled or blocked.game or blocked.console or blocked.chat then return false end
+    if valid(gm.PHMainMenu) then return false end
+    return not valid(focus) or (focus.class~="TextEntry" and focus.class~="DTextEntry")
+end
+gm.PHKeys=keys
 local env=setmetatable({
-    GM=gm,GAMEMODE=gm,CLIENT=true,TEAM_HUNTERS=1,TEAM_PROPS=2,KEY_C=13,net=net,
+    GM=gm,GAMEMODE=gm,CLIENT=true,TEAM_HUNTERS=1,TEAM_PROPS=2,net=net,
     cookie=cookie,util=util,Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
     IsValid=valid,LocalPlayer=function() return me end,
     ScrW=function() return w end,ScrH=function() return h end,
@@ -149,13 +162,6 @@ local env=setmetatable({
     math=setmetatable({Clamp=function(n,a,b) return math.min(math.max(n,a),b) end,
         Round=function(n) return math.floor(n+0.5) end},{__index=math}),
     hook={Add=function(_,name,fn) hooks[name]=fn end},
-    CreateClientConVar=function(name)
-        assert(name=="ulx_tauntmenu_c_bind")
-        return {GetBool=function() return enabled end}
-    end,
-    gui={IsGameUIVisible=function() return blocked.game end,IsConsoleVisible=function() return blocked.console end},
-    chat={IsOpen=function() return blocked.chat end},
-    input={IsKeyDown=function(key) assert(key==13) return down end},
     vgui={Create=create,GetKeyboardFocus=function() return focus end,CursorVisible=function() return blocked.cursor end}
 },{__index=_G})
 assert(loadfile(path,"t",env))()
@@ -164,10 +170,10 @@ local function tick(delta)
     now=now+(delta or 0)
     hooks.PH_TauntKey()
 end
-local function press()
-    down=true tick(1)
-    tick(1) -- Holding C must not issue a second request.
-    down=false tick()
+local function press(key)
+    down=key or binding tick(1)
+    tick(1) -- Holding the shortcut must not issue a second request.
+    down=nil tick()
 end
 local function open(token,seconds,empty)
     input={{16,token},{"float",seconds},{10,empty and 0 or 2}}
@@ -199,9 +205,9 @@ end
 enabled=false press() enabled=true
 for _,name in ipairs({"game","console","chat","cursor"}) do
     blocked[name]=true
-    down=true tick(1)
+    down=binding tick(1)
     blocked[name]=false tick(1)
-    down=false tick()
+    down=nil tick()
 end
 for _,class in ipairs({"DTextEntry","TextEntry"}) do focus=create(class) press() end
 focus=nil
@@ -217,6 +223,7 @@ local f=open(50,0)
 assert(valid(f) and f.skin=="Default" and #input==0)
 checkLayout(f)
 assert(f.shortcut.convar=="ulx_tauntmenu_c_bind")
+assert(f.shortcut:GetText()=="Open this menu with C")
 assert(f.pitch:GetValue()==100 and not f.play:IsEnabled())
 assert(f.list.Lines[1].columns[1]=="example sound" and f.list.Lines[1].columns[2]=="1:23")
 f.list:SortByColumn(2,false)
@@ -240,20 +247,44 @@ assert(f.play:IsEnabled())
 
 f.pin:DoClick()
 assert(not f.mouse and not f.keyboard)
+assert(f.title:find("Press C") and f.pin.tooltip:find("Press C"))
 blocked.chat=true press() blocked.chat=false
 focus=create("TextEntry") press() focus=nil
 assert(valid(f) and not f.mouse and not f.keyboard,"typing C must not activate the pinned menu")
 press()
 assert(valid(f) and f.mouse and f.keyboard and #sent==0,"C returns to the pinned window")
 f.pin:DoClick()
+gm.PHMainMenu=create("DFrame")
+binding="BACKSPACE"
+tick(1)
+assert(not f:IsVisible() and not f.mouse and not f.keyboard,"pin covered the Controls tab")
+gm.PHMainMenu=nil
+press("C")
+assert(f:IsVisible() and f.pinned and f.title:find("Press BACKSPACE"),"stale pinned key")
+assert(f.pin.tooltip:find("Press BACKSPACE") and f.shortcut:GetText()=="Open this menu with BACKSPACE")
+checkLayout(f)
+press("BACKSPACE")
+assert(f.mouse and f.keyboard and not f.pinned and f.title=="Taunt Menu","remapped key did not restore input")
+f.pin:DoClick()
 enabled=false tick(1)
-assert(f.mouse and f.keyboard and not f.pin:IsEnabled(),"disabling C releases a pinned menu")
+assert(f.mouse and f.keyboard and not f.pin:IsEnabled(),"disabling the shortcut releases a pinned menu")
 enabled=true
 w,h=1920,1080
 tick(1)
 checkLayout(f)
-press()
-assert(not valid(f) and #sent==0,"C closes the open menu")
+press("BACKSPACE")
+assert(not valid(f) and #sent==0,"remapped key closes the open menu")
+press("C")
+assert(#sent==0,"old key reopened the menu")
+press("BACKSPACE")
+expect("PH_TauntOpen")
+f=open(61,0)
+f.pin:DoClick()
+gm.PHMainMenu=create("DFrame")
+enabled=false tick(1)
+assert(not valid(f) and not f.mouse and not f.keyboard,"disabling the pin stole focus from F1")
+gm.PHMainMenu=nil
+enabled,binding=true,"C"
 
 me.side=1
 press()
@@ -404,4 +435,4 @@ first,second=f.list.Lines[1],f.list.Lines[2]
 f.favorites:SetValue(true)
 visible(false,false)
 assert(writes==3 and #sent==0,"invalid saved data should be ignored on load")
-print("PASS Taunt Menu layout, input, sorted playback, cooldown, pinning, search and saved favorites")
+print("PASS Taunt Menu layout, remapped input, sorted playback, cooldown, pinning, search and saved favorites")

@@ -32,6 +32,12 @@ function ui:Think() self.baseThink=true end
 function ui:SetSkin(s) self.skin=s end
 function ui:SetText(s) self.text=s end
 function ui:GetText() return self.text or "" end
+function ui:SetDefaultNumber(code) self.default=code end
+function ui:GetValue() return self.value or 0 end
+function ui:SetValue(code)
+    self.value=code
+    self:OnChange(code)
+end
 function ui:SetEnabled(on) self.disabled=not on end
 function ui:IsEnabled() return not self.disabled end
 function ui:SetVisible(on) self.hidden=not on end
@@ -49,7 +55,7 @@ function ui:AddSheet(name,panel)
     return {Name=name,Panel=panel,Tab=create("DTab",self)}
 end
 local function noop() end
-for method in ("SetTitle SetIcon SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment " ..
+for method in ("SetTitle SetIcon SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
     "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding SetFadeTime SetTooltip " ..
     "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity"):gmatch("%S+") do ui[method]=noop end
 
@@ -66,11 +72,20 @@ local function newClient()
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
-        GetConVar=function(k) return {GetBool=function()
-            if k=="ph_propselector_p_bind" then return pKey end
-            if k=="ulx_tauntmenu_c_bind" then return cKey end
-            assert(k=="fretta_voting_gamemode") return voting
-        end} end,
+        GetConVar=function(k)
+            assert(k=="fretta_voting_gamemode")
+            return {GetBool=function() return voting end}
+        end,
+        CreateClientConVar=function(k,default)
+            if k=="ph_propselector_p_bind" then
+                return {GetBool=function() return pKey end,SetBool=function(_,v) pKey=v end}
+            elseif k=="ulx_tauntmenu_c_bind" then
+                return {GetBool=function() return cKey end,SetBool=function(_,v) cKey=v end}
+            end
+            local code=tonumber(default)
+            return {GetInt=function() return code end,SetInt=function(_,v) code=v end}
+        end,
+        KEY_C=13,KEY_P=26,KEY_PAGEUP=76,KEY_PAGEDOWN=77,KEY_LAST=106,
         game={GetMap=function() return "gm_construct" end,MaxPlayers=function() return 16 end},
         player={GetCount=function() return 1 end},team={GetClass=function() return classes end,
             GetColor=function() return {r=100,g=150,b=250} end,
@@ -79,11 +94,14 @@ local function newClient()
         HUNTER_BLINDLOCK_TIME=30,HUNTER_START_HEALTH=100,HUNTER_SMG_GRENADES=1,
         HUNTER_FIRE_PENALTY=5,HUNTER_KILL_BONUS=10,TAUNT_DELAY=2,AUTO_TAUNT_DELAY=45,
         Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
-        input={LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2",
+        input={GetKeyName=function(k) return ({[26]="p",[13]="c",[20]="j",[76]="pgup",[77]="pgdn"})[k] end,
+            LookupKeyBinding=noop,IsKeyDown=noop,
+            LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2",
             ["+jump"]="j",["+attack"]="pgup",["+attack2"]="pgdn"})[k] end},
         surface={PlaySound=noop},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
+    assert(loadfile(root.."cl_keybinds.lua","t",env))()
     assert(loadfile(root.."cl_main_menu.lua","t",env))()
     assert(loadfile(root.."cl_team_picker.lua","t",env))()
     local show=gm.ShowTeam
@@ -159,17 +177,41 @@ for i,expected in ipairs({{"Cycle camera mode","J"},{"Next player","PGUP"},{"Pre
 end
 assert(f.autoDelay:GetText()=="45 seconds" and f.manualDelay:GetText()=="2 seconds")
 assert(f.clock:GetText()=="02:05 left")
-assert(f.hunters:GetText()==gm.PHGuide.hunters and f.selectorKey:GetText():find("P"))
+assert(f.hunters:GetText()==gm.PHGuide.hunters)
+local b=f.binders
+assert(b.selector:GetText()=="P" and b.taunts:GetText()=="C")
+assert(b.previous:GetText()=="Page Up" and b.next:GetText()=="Page Down")
+assert(b.selector.parent.children[2]:GetText()=="!propselector" and b.taunts.parent.children[2]:GetText()=="!tauntmenu")
+b.selector:SetValue(20)
+assert(b.selector:GetText()=="J" and gm.PHKeys.Code("selector")==20)
+b.taunts:SetValue(20)
+assert(b.taunts:GetValue()==13 and f.keyHelp:GetText():find("already"),"duplicate key not reverted")
+b.taunts:SetValue(0)
+assert(not cKey and b.taunts:GetText()=="Disabled")
+f.resetKeys:DoClick()
+assert(pKey and cKey and b.selector:GetText()=="P" and b.taunts:GetText()=="C")
+b.selector.Trapping=true
+b.selector:SetText("Press a key")
+refresh(gm)
+assert(b.selector:GetText()=="Press a key","capture prompt overwritten")
+b.selector.Trapping=false
+env.input.LookupKeyBinding=function(k) if k==13 then return "+reload" end end
+refresh(gm)
+assert(b.taunts:GetText()=="C (in use)")
+b.taunts.Trapping=true
+b.taunts:SetValue(b.taunts:GetValue())
+assert(cKey,"Escape while resolving a conflict disabled the Taunt Menu shortcut")
+env.input.LookupKeyBinding=noop
+refresh(gm)
+assert(b.taunts:GetText()=="C")
 gm.PHGuide={hunters="Lose 9 HP.",props="Hide for 25 seconds.",light="Light"}
 env.AUTO_TAUNT_DELAY,env.TAUNT_DELAY=0,1
-assert(f.tauntKey:GetText()=="C or !tauntmenu")
 pKey,cKey=false,false
 w,h,left=1920,1080,-1
 assert(refresh(gm).clock:GetText()=="Ends after this round")
 assert(f.autoDelay:GetText()=="Off" and f.manualDelay:GetText()=="1 second")
 assert(f.hunters:GetText()==gm.PHGuide.hunters and f.props:GetText()==gm.PHGuide.props)
-assert(f.selectorKey:GetText()=="!propselector")
-assert(f.tauntKey:GetText()=="!tauntmenu")
+assert(b.selector:GetText()=="Disabled" and b.taunts:GetText()=="Disabled")
 limit=-1
 assert(refresh(gm).clock:GetText()=="No time limit")
 flags.IsEndOfGame=true

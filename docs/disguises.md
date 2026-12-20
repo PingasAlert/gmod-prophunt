@@ -18,7 +18,7 @@ Run `lua tests/hulls.lua` for invalid source data and state preservation. For th
 
 ## Prop Selector
 
-The native selector adapts the project's custom menu, model descriptions and filters. It runs without ULX or an external gamemode. Open with **P**, `!propselector`, the legacy `!phepropselector` chat alias or `ph_propselector` in the console. The P shortcut can be disabled in the window. The interface reuses a pool of preview panels and snaps windows to a 24-pixel grid or each other.
+The native selector adapts the project's custom menu, model descriptions and filters. It runs without ULX or an external gamemode. Open with the selector key (**P** by default), `!propselector`, the legacy `!phepropselector` chat alias or `ph_propselector` in the console. Change the shortcut in [F1 → Controls](../README.md#keyboard-shortcuts) or disable it in the selector. The interface reuses a pool of preview panels and snaps windows to a 24-pixel grid or each other.
 
 Hover over a prop to rotate it. The map icon marks props found on the current map. Narrow the list with search and the material filter, then sort by name or maximum HP. **Catalog order** returns to the server's original order. Right-click a prop for a larger preview, weight, material, description and model path. **Choose prop** and a left-click on the grid both use one change on success. Once you run out of changes, clicking a prop only opens its details.
 

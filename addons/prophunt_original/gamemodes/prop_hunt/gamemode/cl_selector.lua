@@ -1,6 +1,6 @@
 -- Adapted from the project's custom Prop Selector. Model IDs and the number
 -- of changes left come from the server. A card never sends a model path.
-local bind = CreateClientConVar("ph_propselector_p_bind", "1", true, false)
+local keys = GM.PHKeys
 local selector, details
 local nextRequest = 0
 
@@ -436,9 +436,16 @@ local function footer(frame, usesLeft)
     hint:SetText(usesLeft > 0 and "Click to choose. Right-click for details." or "Click a prop to see its details.")
     hint:SizeToContents()
     local toggle = vgui.Create("DCheckBoxLabel", row)
-    toggle:SetText("P shortcut")
     toggle:SetConVar("ph_propselector_p_bind")
-    toggle:SizeToContents()
+    function frame:UpdateShortcut()
+        local key = keys.Name("selector")
+        if self.shortcutName == key then return end
+        self.shortcutName = key
+        toggle:SetText(key .. " shortcut")
+        toggle:SizeToContents()
+        row:InvalidateLayout()
+    end
+    frame:UpdateShortcut()
 
     local replace = button(row, "Replace aimed prop", "arrow_switch", function() send("PH_SelectorReplace") end)
     replace:SetTooltip("Take the place of the prop in your sights. Costs one change.")
@@ -498,23 +505,16 @@ local function toggleMenu()
 end
 concommand.Add("ph_propselector_menu", toggleMenu)
 
-local wasDown = false
 hook.Add("Think", "PH_SelectorKey", function()
-    local down = input.IsKeyDown(KEY_P)
-    local pressed = down and not wasDown
-    wasDown = down
-    if IsValid(selector) and (not canOpen() or selector.round ~= GetGlobalInt("RoundNumber", 0)) then
-        selector:Close()
-        return
+    local pressed = keys.Pressed("selector")
+    if IsValid(selector) then
+        if not canOpen() or selector.round ~= GetGlobalInt("RoundNumber", 0) then
+            selector:Close()
+            return
+        end
+        selector:UpdateShortcut()
     end
-    if not pressed or not bind:GetBool() or gui.IsGameUIVisible() then return end
-    if chat.IsOpen and chat.IsOpen() then return end
-    local focus = vgui.GetKeyboardFocus()
-    if IsValid(focus) then
-        if IsValid(selector) and focus == selector.search then return end
-        local class = focus:GetClassName()
-        if class == "TextEntry" or class == "DTextEntry" then return end
-    end
+    if not pressed or (IsValid(selector) and vgui.GetKeyboardFocus() == selector.search) then return end
     if not IsValid(selector) and vgui.CursorVisible() then return end
     toggleMenu()
 end)

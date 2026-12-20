@@ -38,6 +38,7 @@ function ui:SetModel(path) self.model=path end
 function ui:RequestFocus() focus=self end
 function ui:GetText() return self.text or "" end
 function ui:SetText(s) self.text=s end
+function ui:SetConVar(name) self.convar=name end
 function ui:SizeToContents() self:SetSize(#self:GetText()*8,14) end
 function ui:SetSize(width,height) self.w,self.h=width,height end
 function ui:SetWide(width) self.w=width end
@@ -69,7 +70,7 @@ function ui:GetSelected() return self.Choices[self.selected],self.Data[self.sele
 function ui:SetSortItems(v) self.sorted=v end
 -- The harness exercises input, filtering and actions, skipping paint and preview rendering.
 for name in ("SetTitle SetMinWidth SetMinHeight SetSizable SetScreenLock MakePopup Think OnMouseReleased " ..
-    "Dock DockMargin DockPadding SetFont SetConVar SetPlaceholderText SetUpdateOnType " ..
+    "Dock DockMargin DockPadding SetFont SetPlaceholderText SetUpdateOnType " ..
     "SetContentAlignment SetMouseInputEnabled SetFOV SetTooltip GetEntity SetWrap SetAutoStretchVertical " ..
     "SetIcon SetImage SetDark SetBright SetKeyboardInputEnabled InvalidateLayout"):gmatch("%S+") do
     ui[name]=noop
@@ -89,9 +90,15 @@ local function find(class, id)
         end
     end
 end
-local down, enabled, now = false, true, 0
+local keys, binding, down, held, enabled, now = {}, "P", nil, false, true, 0
+function keys.Name(id) assert(id=="selector") return binding end
+function keys.Pressed(id)
+    local old=held
+    held=down==keys.Name(id)
+    return held and not old and enabled
+end
 local env=setmetatable({
-    CLIENT=true, TEAM_PROPS=2, KEY_P=26, net=net,
+    CLIENT=true, TEAM_PROPS=2, GM={PHKeys=keys}, net=net,
     LocalPlayer=function() return pl end, IsValid=valid,
     GetGlobalBool=function(name) assert(name=="InRound") return inRound end,
     GetGlobalInt=function(name) assert(name=="RoundNumber") return round end,
@@ -102,20 +109,18 @@ local env=setmetatable({
         Round=function(n) return math.floor(n+0.5) end},{__index=math}),
     hook={Add=function(event,_,cb) hooks[event]=cb end},
     concommand={Add=function(name,cb) commands[name]=cb end},
-    CreateClientConVar=function() return {GetBool=function() return enabled end} end,
-    gui={IsGameUIVisible=noop}, chat={IsOpen=noop}, CurTime=function() return now end,
+    CurTime=function() return now end,
     surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*8,14 end},
     vgui={Create=create,CursorVisible=noop,GetKeyboardFocus=function() return valid(focus) and focus end},
-    input={IsKeyDown=function(key) return key==26 and down end},
     util={Decompress=function(s) assert(s=="compressed") return "json" end,
           JSONToTable=function(s) assert(s=="json") return {table.unpack(models)} end},
 },{__index=_G})
 assert(loadfile(file,"t",env))()
-local function press()
+local function press(key)
     now=now+1
-    down=true hooks.Think()
+    down=key or binding hooks.Think()
     now=now+1 hooks.Think() -- Hold beyond the request cooldown.
-    down=false hooks.Think()
+    down=nil hooks.Think()
 end
 local function show(uses)
     open(uses)
@@ -169,13 +174,22 @@ commands.ph_propselector_menu()
 assert(#sent==1 and sent[1][1]=="PH_SelectorRequest", "console command works without P")
 enabled=true
 focus=show(2).search
+local shortcut=assert(find("DCheckBoxLabel"))
+assert(shortcut.convar=="ph_propselector_p_bind" and shortcut:GetText()=="P shortcut")
 press()
 assert(find("DFrame") and #sent==1, "typing P must not close search")
 focus=nil
-press()
-assert(not find("DFrame") and #sent==1, "P closes the selector")
+binding="BACKSPACE"
+press("P")
+assert(find("DFrame") and shortcut:GetText()=="BACKSPACE shortcut", "stale selector shortcut")
+for _,width in ipairs({385,747,748,920}) do checkRow(shortcut:GetParent(),width) end
+press("BACKSPACE")
+assert(not find("DFrame") and #sent==1, "remapped key closes the selector")
+press("P")
+assert(#sent==1, "old key reopened the selector")
 press()
 assert(#sent==2 and sent[2][1]=="PH_SelectorRequest", "one request per key press")
+binding="P"
 local frame=show(2)
 filter(frame,"no matches")
 order()
@@ -277,7 +291,7 @@ inRound=true
 withDetails()
 round=round+1 hooks.Think()
 assert(not find("DFrame") and #sent==before,"new round invalidates the previous offer")
-print("PASS selector shortcut, focus, filters, sorting, details, IDs, zero uses and role/round changes")
+print("PASS remapped selector shortcut, focus, filters, sorting, details, IDs, zero uses and role/round changes")
 
 -- Simulate a large map and a small screen. Only the visible rows and a small
 -- buffer should need previews, regardless of how far we scroll.
