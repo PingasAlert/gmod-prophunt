@@ -74,6 +74,7 @@ local function newClient()
     function gm:AddServerSettingsTab(frame)
         assert(valid(frame.tabs) and not frame.settings)
         frame.settings=create("DPanel",frame.tabs)
+        frame.settings.tab=frame.tabs:AddSheet("Server settings",frame.settings).Tab
     end
     function gm:AddTauntAccessTab(frame)
         assert(me.canEdit and frame.settings and not frame.joining)
@@ -86,7 +87,7 @@ local function newClient()
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
-        CurTime=function() return now end,net={Receive=noop},
+        CurTime=function() return now end,net={Receive=noop},concommand={Add=noop},
         GetGlobalInt=function(k) assert(k=="RoundNumber") return round end,
         GetGlobalFloat=function(k) assert(k=="RoundStartTime") return start end,
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
@@ -123,6 +124,8 @@ local function newClient()
     assert(loadfile(root.."cl_keybinds.lua","t",env))()
     assert(loadfile(root.."sh_dice.lua","t",env))()
     assert(loadfile(root.."cl_dice.lua","t",env))()
+    assert(loadfile(root.."sh_shop.lua","t",env))()
+    assert(loadfile(root.."cl_shop.lua","t",env))()
     assert(loadfile(root.."cl_main_menu.lua","t",env))()
     assert(loadfile(root.."cl_team_picker.lua","t",env))()
     local show=gm.ShowTeam
@@ -157,6 +160,8 @@ for _,close in ipairs({true,false}) do
     local f=refresh(gm)
     gm:ShowHelp()
     assert(refresh(gm)==f and f.joining and f.teams:GetText()=="Choose Team")
+    gm:OpenPointsShop()
+    assert(gm.PHMainMenu==f and not f.shop)
     assert(not visible(f.vote) and not visible(f.cancel) and not visible(f.taunts) and not f.dice)
     expect("")
     if close then f:Close() else f.teams:DoClick() end
@@ -167,6 +172,7 @@ for _,close in ipairs({true,false}) do
     gm:ShowHelp()
     assert(refresh(gm)==f and not f.joining and not f.settings and f.teams:GetText()=="Change Team")
     assert(f.tabs["Roll the Dice"]==f.dice and f.dice.empty:IsVisible())
+    assert(f.tabs["Points Shop"]==f.shop and #f.shop.rows==6 and not f.shop.requested)
     assert(#f.dice.rows==0 and not f.dice.roll:IsEnabled())
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))
@@ -183,6 +189,7 @@ join=newClient()
 join:InitPostEntity()
 flags.InGamemodeVote=true
 join.PHMainMenu:Think()
+join:OpenPointsShop()
 join:ShowHelp()
 join:ShowTeam()
 assert(not valid(join.PHMainMenu) and not valid(join.PHTeamPicker))
@@ -311,16 +318,18 @@ assert(not valid(f))
 me.canEdit=true
 gm:ShowSplash()
 f=refresh(gm)
-assert(f.joining and not f.settings and not f.tauntAccess and not f.dice)
+assert(f.joining and not f.settings and not f.tauntAccess and not f.dice and not f.shop)
 f:Close()
 expect("seensplash,teams")
 gm:ShowHelp()
 f=refresh(gm)
 local settings=assert(f.settings)
-assert(valid(f.tauntAccess) and valid(f.dice))
+assert(valid(f.tauntAccess) and valid(f.dice) and valid(f.shop))
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0).settings==settings and valid(settings))
+    assert(f.rulesTab:GetText()==(w==640 and "Rules" or "Server rules"))
+    assert(settings.tab:GetText()==(w==640 and "Settings" or "Server settings"))
 end
 me.canEdit=false
 f:Think()
@@ -384,4 +393,4 @@ d.roll:DoClick()
 d.roll:DoClick()
 expect("ph_rtd")
 assert(not gm.PHMainMenu)
-print("PASS main menu, welcome, F1, server settings, spectator bindings, voting, selectors and dice")
+print("PASS main menu, welcome, F1, server settings, spectator bindings, voting, selectors, dice and shop")

@@ -144,8 +144,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Replace the old effects with four shared outcomes and two more for each team.
   - [x] Offer private rolls through F1 and chat after Hunter release, with 60 seconds between rolls.
   - [x] Test all eight effects, the countdown and cleanup across deaths, team changes and rounds.
-- [ ] 5.6 Pingas Points shop.
-- [ ] Cosmetics and trails.
+- [x] 5.6 [Points Shop](README.md#points-shop).
+  - [x] Award 10 GPoints for a completed round and 5 more for a win on either team.
+  - [x] Sell six scoreboard badges in F1 with purchase confirmation and free switching.
+  - [x] Save balances, ownership and equipped badges by Steam account on the server.
+- [ ] 5.7 Cosmetics and trails.
 - [ ] Moving sprays.
 - [ ] Custom chat tags.
 - [ ] Player preference saving.

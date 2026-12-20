@@ -79,7 +79,8 @@ local env = setmetatable({
         AddScore=function(id,n) scores[id]=(scores[id] or 0)+n end},
     player={GetAll=function() return roster end},
     player_class={Register=function(name,cls) assert(name=="Hunter") hunterClass=cls end},
-    net={Start=function(name) assert(name=="RoundAddedTime") end, WriteFloat=function(n) delta=n end,
+    net={Start=function(name) assert(name=="RoundAddedTime" or name=="PH_PlayerHull") end,
+        WriteBool=noop, Send=noop, WriteFloat=function(n) delta=n end,
         Broadcast=function() messages[#messages+1]=delta end, Receive=noop},
     PHDevMenu={original=function() return true end}, GetConVar=function() return {GetBool=function() return true end} end,
     concommand={Add=noop}, util={AddNetworkString=noop}, game={GetMap=function() return 'gm_construct' end},
@@ -103,14 +104,21 @@ loadGLua(modes.."prop_hunt/gamemode/player_class/class_hunter.lua")
 loadGLua(modes.."prop_hunt/gamemode/init.lua")
 loadGLua(modes.."prop_hunt/gamemode/sh_dice.lua")
 loadGLua(modes.."prop_hunt/gamemode/sv_dice.lua")
+loadGLua(modes.."prop_hunt/gamemode/sh_shop.lua")
+loadGLua(modes.."prop_hunt/gamemode/sv_shop_rewards.lua")
 loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
+
+function gm:CreditGPoints(pl, amount)
+    assert(not self:InRound() and self.PHRoundRoster, "credit before roster cleanup")
+    pl.points = (pl.points or 0) + amount
+end
 
 local function actor(id)
     local pl = {alive=true, GetHands=noop, RemoveProp=noop, SetColor=noop,
         SetRenderMode=noop, ResetHull=noop, SetCollisionGroup=noop}
     function pl:SetNWFloat(key,value) self[key]=value end
     function pl:Team() return id end
-    function pl:IsBot() return true end
+    function pl:IsBot() return false end
     function pl:Alive() return self.alive end
     function pl:SetHealth(hp) self.hp=hp end
     function pl:SetMaxHealth(hp) self.maxHP=hp end
@@ -231,6 +239,7 @@ advance(0.2)
 assert(not prop:FlashlightIsOn() and not gm:PlayerSwitchFlashlight(prop,true), "dark between rounds")
 assert(not gm:InRound() and scores[P]==1 and not timers.RoundEndTimer and not timers.CheckRoundEnd)
 assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and not scores[H])
+assert(hunter.points==10 and prop.points==15 and not gm.PHRoundRoster, "pay each starter once")
 assert(near(timer.TimeLeft("Fretta.NextRound"),3))
 
 env.HUNTER_START_HEALTH=1
@@ -239,6 +248,7 @@ assert(hunter.hp==1 and hunter.maxHP==1, "minimum Hunter health")
 oldTimeout()
 assert(gm:InRound() and scores[P]==1, "old timeout ignored")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
+assert(hunter.points==10 and prop.points==15, "no credit for aborted round")
 hunterClass:OnSpawn(hunter)
 assert(not hunter.locked and not hunter.PHHunterHiding, "a between-round spawn cannot inherit the last hiding period")
 env.HUNTER_START_HEALTH=200
@@ -280,6 +290,7 @@ die(false)
 fire("RoundEndTimer")
 advance(0.25)
 assert(scores[P]==3 and globals.RoundResult==P, "timeout and delayed death score only once")
+assert(hunter.points==30 and prop.points==45, "timeout and delayed death pay once")
 assert(not gm:AddRoundTime(30) and not clock(4,true))
 fire("Fretta.NextRound")
 assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])

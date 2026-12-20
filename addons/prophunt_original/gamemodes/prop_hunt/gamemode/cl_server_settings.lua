@@ -167,7 +167,9 @@ function GM:AddServerSettingsTab(frame)
     end
     update(panel)
     panel.tab = tabs:AddSheet("Server settings", panel, "icon16/cog.png").Tab
+    local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
+        if previous then previous(self, old, new) end
         if new ~= panel.tab or panel.requested then return end
         panel.requested = true
         request(panel)

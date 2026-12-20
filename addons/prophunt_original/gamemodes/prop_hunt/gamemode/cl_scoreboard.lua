@@ -44,6 +44,7 @@ local function newRow(parent, heading)
     if not heading then
         row.avatar = vgui.Create("AvatarImage", row)
         row.bot = icon(row, "controller")
+        row.badge = vgui.Create("DImage", row)
         row.vote = icon(row, "tick")
     end
     return row
@@ -55,23 +56,38 @@ local function layoutRow(row, y, w, h, board, pl)
     place(row, 0, y, w, h)
     local avatar = board.avatarSize
     local left = avatar + 12
-    local stat = board.compact and 40 or 56
-    local first = w - 3*stat - 14
+    local stat = board.compact and 36 or 56
+    local deaths = board.compact and 42 or 66
+    local first = w - 2*stat - deaths - 4
     place(row.kills, first, 0, stat, h)
-    place(row.deaths, first+stat, 0, stat+10, h)
-    place(row.ping, first+2*stat+10, 0, stat, h)
+    place(row.deaths, first+stat, 0, deaths, h)
+    place(row.ping, first+stat+deaths, 0, stat, h)
     if pl then
         local vote = pl:GetNWBool("WantsVote", false)
         row.vote:SetVisible(vote)
-        place(row.vote, first-18, (h-16)/2, 16, 16)
-        if vote then first = first-20 end
+        place(row.vote, first-17, (h-16)/2, 16, 16)
+        if vote then first = first-18 end
         place(row.avatar, 6, (h-avatar)/2, avatar, avatar)
         place(row.bot, 6+(avatar-16)/2, (h-16)/2, 16, 16)
+        local bot = pl:IsBot()
         if row.player ~= pl then
             row.player = pl
-            row.bot:SetVisible(pl:IsBot())
-            row.avatar:SetVisible(not pl:IsBot())
-            if not pl:IsBot() then row.avatar:SetPlayer(pl, 32) end
+            row.bot:SetVisible(bot)
+            row.avatar:SetVisible(not bot)
+            if not bot then row.avatar:SetPlayer(pl, 32) end
+        end
+        -- Players can change badges while TAB is open. Reuse the row's image
+        -- across refreshes and leave the full name column free when unequipped.
+        local shop = GAMEMODE.PHShop
+        local badge = shop and not bot and shop.badges[pl:GetNWInt("PH_ShopBadge", 0)]
+        row.badge:SetVisible(not not badge)
+        if badge then
+            if row.badgeIcon ~= badge.icon then
+                row.badge:SetImage(badge.icon)
+                row.badgeIcon = badge.icon
+            end
+            place(row.badge, left-2, (h-16)/2, 16, 16)
+            left = left+18
         end
         row:SetAlpha(pl:Alive() and 255 or 165)
         row.name:SetText(pl:Name())

@@ -1,5 +1,5 @@
 -- Run with Lua 5.4. Drive the real TAB callbacks with a changing roster.
-local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_scoreboard.lua"
+local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S, U, C = 1, 2, 1002, 1001, 0
 local roster, team = {}, {}
 local function add(name,id,kills,deaths,ping)
@@ -13,6 +13,10 @@ local function add(name,id,kills,deaths,ping)
     function p:Ping() return self.ping end
     function p:EntIndex() return self.index end
     function p:GetNWBool(key) return key=="WantsVote" and self.vote or false end
+    function p:GetNWInt(key,default)
+        assert(key=="PH_ShopBadge" and default==0)
+        return self.badge or default
+    end
     roster[#roster+1]=p
     return p
 end
@@ -52,7 +56,7 @@ function ui:GetSize() return self.w,self.h end
 function ui:SetText(s) self.text=tostring(s) end
 function ui:SizeToContents() self:SetSize(#self.text*7,14) end
 function ui:GetWide() return self.w end
-function ui:SetImage(path) self.image=path end
+function ui:SetImage(path) self.image=path self.loads=(self.loads or 0)+1 end
 function ui:SetPlayer(p) self.player=p end
 local function noop() end
 for method in ("SetAlpha SetDark SetFont SetContentAlignment SetBackgroundColor SetPaintBackground"):gmatch("%S+") do
@@ -82,7 +86,8 @@ local env=setmetatable({
     surface={SetFont=noop,GetTextSize=function(s) return #s*7,14 end},
     math=setmetatable({Clamp=function(v,a,b) return math.max(a,math.min(b,v)) end},{__index=math}),
 },{__index=_G})
-assert(loadfile(file,"t",env))()
+assert(loadfile(path.."sh_shop.lua","t",env))()
+assert(loadfile(path.."cl_scoreboard.lua","t",env))()
 
 local function refresh()
     now=now+2
@@ -142,6 +147,29 @@ local function checkColumns()
     end
 end
 
+local function checkBadge(pl)
+    local row=one(pl.name).parent
+    local badge=not pl:IsBot() and gm.PHShop.badges[pl.badge]
+    local avatar=pl:IsBot() and row.bot or row.avatar
+    assert(avatar:IsVisible() and row.avatar:IsVisible()~=row.bot:IsVisible())
+    assert(row.badge:IsVisible()==(not not badge),"stale or missing badge")
+    local edge=avatar.x+avatar.w
+    if badge then
+        assert(row.badge.image==badge.icon and row.badge.w==16 and row.badge.h==16)
+        assert(row.badge.x>edge and 2*row.badge.y+16==row.h,"badge overlaps avatar or is off center")
+        edge=row.badge.x+16
+    end
+    assert(row.name.x>edge and row.name.w>0,"icon overlaps name")
+    edge=row.name.x+row.name.w
+    assert(row.vote:IsVisible()==(pl.vote or false))
+    if pl.vote then
+        assert(row.vote.x>edge,"long name overlaps vote check")
+        edge=row.vote.x+row.vote.w
+    end
+    assert(row.kills.x>edge,"name or vote overlaps kills")
+    return row
+end
+
 inVote=true
 gm:ScoreboardShow()
 assert(not valid(env.g_ScoreBoard),"TAB covered map voting")
@@ -154,6 +182,28 @@ checkColumns()
 me.vote=true
 refresh()
 checkColumns()
+local initial=checkBadge(me)
+local fullWidth=initial.name.w
+for id,item in ipairs(gm.PHShop.badges) do
+    me.badge=item.id
+    refresh()
+    checkColumns()
+    assert(checkBadge(me)==initial)
+    refresh()
+    assert(initial.badge.loads==id,"reloaded an unchanged image")
+end
+local normal=me.name
+me.name=string.rep("Long",30)
+refresh()
+checkBadge(me)
+me.name=normal
+for _,id in ipairs({0,999}) do
+    me.badge=id
+    refresh()
+    assert(checkBadge(me).name.w==fullWidth,"missing badge still uses space")
+end
+me.badge=1
+refresh()
 for _,title in ipairs({"Name","Kills","Deaths","Ping"}) do
     assert(#labels(title)==2,"both teams need a readable "..title.." heading")
 end
@@ -161,10 +211,12 @@ end
 -- Hold TAB while a player joins, scores change and teams swap.
 local other=add("Other",H,5,0,90)
 local prop=add("Crate",P,7,4,42)
-other.bot=true
+other.bot,other.badge=true,1
 score[H]=9
 me.ping=212
 refresh()
+assert(checkBadge(other)==initial,"expected a bot to recycle the first player's row")
+checkBadge(me)
 one("Hunters (2 Players)")
 one("Props (1 Player)")
 one("212")
@@ -214,9 +266,11 @@ checkColumns()
 prop.removed,choosing.removed,joining.removed=true,true,true
 local members={}
 for i=1,15 do members[i]=add("Player "..i,P,24-i,0,60) end
+members[1].badge=2
 refresh()
 one("Props (16 Players)")
 local first=members[1].name
+local topRow=checkBadge(members[1])
 assert(#labels(first)==1 and #labels(members[#members].name)==0,"expected the top scorer on the first page")
 local function press(key)
     pressed[key]=true
@@ -227,8 +281,9 @@ end
 one("Page Up 1 / 3 Page Down")
 press("Page Down")
 assert(#labels(first)==0,"Page Down did not advance")
+assert(not topRow.badge:IsVisible(),"badge leaked to the next page")
 press("Page Up")
-one(first)
+checkBadge(members[1])
 
 -- Remapping updates both the paging hints and the controls while TAB is open.
 bindings.previous,bindings.next="Home","End"
@@ -259,7 +314,8 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     refresh()
     one("Hunters (8 Players)")
     one("Props (8 Players)")
-    for _,p in ipairs(members) do one(p.name) end
+    for _,p in ipairs(members) do checkBadge(p) end
+    checkBadge(me)
     checkColumns()
 end
 w,h=640,480
@@ -274,4 +330,4 @@ press("End")
 one("Spectator "..watchers[3].name)
 one(me.name)
 gm:ScoreboardHide()
-print("PASS TAB scoreboard, HUD clearance, narrow and wide layouts, remapped paging, live stats, ties, role swaps and observers")
+print("PASS TAB scoreboard, shop badges, HUD clearance, narrow and wide layouts, remapped paging, live stats, ties, role swaps and observers")

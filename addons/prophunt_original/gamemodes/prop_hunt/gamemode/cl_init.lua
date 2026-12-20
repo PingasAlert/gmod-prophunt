@@ -1,6 +1,8 @@
 include("sh_init.lua")
 include("sh_dice.lua")
 include("cl_dice.lua")
+include("sh_shop.lua")
+include("cl_shop.lua")
 include("sh_hulls.lua")
 include("rotation_lock.lua")
 include("cl_round_hud.lua")

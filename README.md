@@ -33,6 +33,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and shows your current Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
+- **[Points Shop](#points-shop)** shows your GPoints balance and the badges you can wear on the scoreboard.
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
 - **[Taunt access](#taunt-access)** lets the host and superadmins manage manual and automatic sounds across maps.
 
@@ -289,6 +290,25 @@ To test all eight effects with two bots, use a disposable dedicated server with 
 ```
 
 Look for 14 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.log`. The test assigns effects directly to the bots and changes the temporary server's round settings.
+
+## Points Shop
+
+Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Select **Buy & equip** and confirm the price to display a badge beside your name on **TAB**. You can remove a badge or switch between badges you own for free. The shop sells cosmetics only.
+
+Hunters and Props earn **10 GPoints** for completing a scored round and **5 more** for winning. A draw pays 10. You keep your reward if you die. You must start on a team and stay on it through the result. Players waiting to join, spectators and bots earn nothing. Rounds against bots count when both teams start with players. Solo practice and cancelled rounds pay nothing.
+
+| Scoreboard badge | GPoints |
+| --- | ---: |
+| Cardboard Box | 10 |
+| Detective | 25 |
+| Mechanic | 50 |
+| Lightning | 75 |
+| Ruby | 100 |
+| Gold Star | 150 |
+
+The server saves your balance, badges and equipped choice under your Steam account in Garry's Mod player data. They persist across maps and restarts on that server. Only the equipped badge is public. The shop starts with a new balance and leaves data from the old ULX shop untouched. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
+
+Run `lua tests/shop.lua`, `lua tests/shop_rewards.lua` and `lua tests/shop_client.lua` from the repository root. The round, main menu and scoreboard suites cover how the shop fits into play.
 
 ## Taunts
 

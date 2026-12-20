@@ -20,8 +20,8 @@ end
 
 local function page(tabs, name, icon)
     local scroll = vgui.Create("DScrollPanel", tabs)
-    tabs:AddSheet(name, scroll, "icon16/" .. icon .. ".png")
-    return scroll
+    local sheet = tabs:AddSheet(name, scroll, "icon16/" .. icon .. ".png")
+    return scroll, sheet.Tab
 end
 
 local function heading(parent, title, id)
@@ -179,7 +179,8 @@ local function addPages(frame, gm)
     frame.light = paragraph(guide, "")
 
     addControls(frame, tabs)
-    local rules = page(tabs, "Server rules", "server")
+    local rules, rulesTab = page(tabs, "Server rules", "server")
+    frame.rulesTab = rulesTab
     heading(rules, "Round timing and taunts")
     frame.duration = row(rules, "Total round time", 20)
     frame.hide = row(rules, "Hiding time", 20)
@@ -190,7 +191,10 @@ local function addPages(frame, gm)
     paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to Kleiner uses one change. Copying an object with Use is free.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
-    if not frame.joining then gm:AddDiceTab(frame) end
+    if not frame.joining then
+        gm:AddDiceTab(frame)
+        gm:AddShopTab(frame)
+    end
     if not frame.joining and gm:CanEditServerSettings() then
         gm:AddServerSettingsTab(frame)
         gm:AddTauntAccessTab(frame)
@@ -297,6 +301,15 @@ local function layout(frame)
     place(frame.timeIcon, w-153, 66, 16, 16)
     place(frame.clock, w-131, 64, 124, 20)
     place(frame.tabs, 8, 94, w-16, h-138)
+    -- Hosts and superadmins have two extra tabs. Keep all seven visible
+    -- on narrow screens without shortening the public menu for everyone.
+    if frame.settings then
+        local compact = w < 680
+        frame.rulesTab:SetText(compact and "Rules" or "Server rules")
+        frame.rulesTab:SetTooltip("Server rules")
+        frame.settings.tab:SetText(compact and "Settings" or "Server settings")
+        frame.settings.tab:SetTooltip("Server settings")
+    end
     place(frame.shortcut, 12, h-36, w-188, 28)
     place(frame.cancel, w-92, h-36, 84, 28)
     place(frame.teams, frame.joining and w-162 or w-222, h-36, frame.joining and 154 or 124, 28)

@@ -1,0 +1,154 @@
+-- Lua 5.4. Exercise the server's real request reader, private replies and PData writes.
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+local gm, hooks, channels, receivers = {}, {}, {}, {}
+local data, records, reads, writes, now = {}, {}, 0, 0, 50
+local packet, input
+local function copy(t)
+    if type(t) ~= "table" then return t end
+    local result = {}
+    for k,v in pairs(t) do result[k]=copy(v) end
+    return result
+end
+-- As with JSON, decoding a saved value must yield an independent table.
+local function encode(t)
+    records[#records+1]=copy(t)
+    return tostring(#records)
+end
+local env = setmetatable({
+    SERVER=true, GM=gm, GAMEMODE=gm, CurTime=function() return now end,
+    IsValid=function(pl) return pl~=nil end,
+    util={TableToJSON=encode, JSONToTable=function(raw) return copy(records[tonumber(raw)]) end,
+        AddNetworkString=function(name) channels[name]=true end},
+    hook={Add=function(name,_,fn) hooks[name]=fn end},
+    net={
+        Receive=function(name,fn) receivers[name]=fn end,
+        ReadUInt=function(bits)
+            local field=assert(table.remove(input,1))
+            assert(field[1]==bits)
+            return field[2]
+        end,
+        Start=function(name) assert(channels[name]) packet={name=name} end,
+        WriteBool=function(v) assert(type(v)=="boolean") packet[#packet+1]=v end,
+        WriteString=function(v) assert(#packet==1 and type(v)=="string") packet[2]=v end,
+        WriteUInt=function(n,bits)
+            assert(bits==({[2]=32,[3]=32,[4]=8})[#packet] and n>=0 and n<2^bits)
+            packet[#packet+1]=n
+        end,
+        Send=function(pl) assert(not pl.bot) pl.reply,packet=packet,nil end
+    }
+},{__index=_G})
+function string.Trim(s) return s:match("^%s*(.-)%s*$") end
+local function player(id)
+    local pl={id=id}
+    function pl:IsPlayer() return true end
+    function pl:IsBot() return self.bot or false end
+    function pl:SteamID64() return self.id end
+    function pl:ChatPrint(message) self.chat=message end
+    function pl:SetNWInt(key,n) assert(key=="PH_ShopBadge") self.badge=n end
+    function pl:GetPData(key)
+        assert(key=="prop_hunt.shop.v1")
+        reads=reads+1
+        if self.failRead then return false end
+        return data[id]
+    end
+    function pl:SetPData(key,raw)
+        assert(key=="prop_hunt.shop.v1" and records[tonumber(raw)])
+        if self.failWrite then return false end
+        data[id],writes=raw,writes+1
+        return true
+    end
+    return pl
+end
+for _,name in ipairs({"sh_shop","sv_shop"}) do assert(loadfile(root..name..".lua","t",env))() end
+local shop=gm.PHShop
+local function request(pl,action,id,revision,bits)
+    input={{2,action or 0},{8,id or 0},{32,revision or 0}}
+    pl.reply=nil
+    receivers.PH_ShopRequest(bits or 42,pl)
+    if pl.reply then assert(#input==0 and pl.reply.name=="PH_ShopState") end
+    return pl.reply
+end
+local function state(p,revision,balance,equipped,owned)
+    assert(p[1] and #p==5+#shop.badges and p[3]==revision and p[4]==balance and p[5]==equipped)
+    for i in ipairs(shop.badges) do
+        assert(p[5+i]==(owned:find(tostring(i),1,true)~=nil),"wrong badge ownership")
+    end
+end
+local function denied(p)
+    assert(p[1]==false and #p==2 and p[2]~="")
+end
+
+local a,b=player("76561198000000001"),player("76561198000000002")
+hooks.PlayerInitialSpawn(a)
+state(request(a),0,0,0,"")
+state(request(a,1,1),0,0,0,"") -- cannot afford it
+assert(writes==0 and a.badge==0 and not b.reply)
+assert(shop.complete==10 and shop.win==5 and #shop.badges==6)
+assert(gm:CreditGPoints(a,shop.complete+shop.win))
+assert(gm:CreditGPoints(b,shop.complete))
+state(a.reply,1,15,0,"")
+state(b.reply,1,10,0,"")
+state(request(a,1,1,0),1,15,0,"") -- stale after earning
+state(request(a,1,1,1),2,5,1,"1")
+state(request(a,1,1,1),2,5,1,"1") -- replay
+assert(writes==3 and a.badge==1 and b.badge==0)
+
+-- Reconnect to the same account, then switch badges without paying twice.
+a=player(a.id)
+hooks.PlayerAuthed(a)
+assert(a.badge==1)
+state(request(a),2,5,1,"1")
+assert(gm:CreditGPoints(a,20))
+state(request(a,1,1,3),3,25,1,"1") -- already owned
+state(request(a,2,2,3),3,25,1,"1") -- unowned
+state(request(a,1,255,3),3,25,1,"1")
+state(request(a,1,2,3),4,0,2,"12")
+assert(a.badge==2 and writes==5)
+state(request(a,3,2,4),5,0,0,"12")
+assert(a.badge==0 and writes==6)
+local before=reads
+assert(not request(a,2,1,5) and reads==before,"seventh request reached storage")
+state(request(b),1,10,0,"")
+now=now+1
+state(request(a,2,1,5),6,0,1,"12")
+assert(a.badge==1 and writes==7)
+
+local bot=player(b.id)
+bot.bot=true
+before=reads
+assert(not request(a,3,1,6,41) and not request(a,3,1,6,43))
+assert(not request(bot) and not gm:CreditGPoints(bot,15))
+for _,pl in ipairs({player(nil),player("0"),player("not-a-steam-id")}) do
+    denied(request(pl))
+    assert(not gm:CreditGPoints(pl,10))
+end
+assert(reads==before and writes==7)
+local say=hooks.PlayerSay
+assert(say(a,"!shop extra")==nil and say(a,"  !SHOP ")=="" and a.reply.name=="PH_OpenShop")
+a.reply=nil
+assert(say(a,"!shop")=="" and not a.reply)
+now=now+0.5
+assert(say(a,"!shop")=="" and a.reply.name=="PH_OpenShop")
+
+-- Storage failures cannot debit, award, change TAB or overwrite a broken record.
+local saved=data[b.id]
+b.failWrite=true
+denied(request(b,1,1,1))
+assert(not gm:CreditGPoints(b,10) and b.badge==0 and data[b.id]==saved)
+b.failWrite,b.failRead=false,true
+denied(request(b,1,1,1))
+assert(not gm:CreditGPoints(b,10) and data[b.id]==saved)
+b.failRead=false
+local function record(owned,equipped,balance)
+    return encode({revision=1,balance=balance or 10,owned=owned,equipped=equipped or 0})
+end
+for _,raw in ipairs({
+    "broken", record({},0,-1), record({255}), record({},1), record({1,1}),
+    record({1},255), record({bogus=1}), record({[1]=1,[3]=2})
+}) do
+    now=now+1
+    data[b.id]=raw
+    denied(request(b,1,1,1))
+    assert(not gm:CreditGPoints(b,10) and data[b.id]==raw and writes==7)
+end
+print("PASS Points Shop rewards, private accounts, purchases, badge changes, replay limits, chat and storage failures")
