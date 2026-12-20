@@ -117,10 +117,10 @@ local function refresh()
     if IsValid(g_DeathNotify) then
         for _, item in ipairs(g_DeathNotify:GetItems()) do
             if IsValid(item) and item.x < x + 32 + panel:GetWide() then
-                y = math.max(y, g_DeathNotify.y + item.y + item:GetTall() + 16 - 32)
+                y = math.max(y, g_DeathNotify.y + item.y + item:GetTall() + 6 - 32)
             end
         end
-        y = math.min(y, math.floor(ScrH() / 3) - panel:GetTall() - 32)
+        y = math.min(y, math.floor(ScrH() / 2) - panel:GetTall() - 32 - 6)
     end
     if panel.x ~= x or panel.y ~= y then panel:SetPos(x, y) end
     local target

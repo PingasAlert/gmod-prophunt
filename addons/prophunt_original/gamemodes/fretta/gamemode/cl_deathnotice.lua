@@ -21,6 +21,15 @@ end
 
 hook.Add( "InitPostEntity", "CreateDeathNotify", CreateDeathNotify )
 
+hook.Add( "OnScreenSizeChanged", "Fretta.DeathNotify", function()
+	if not IsValid( g_DeathNotify ) then return end
+	g_DeathNotify:SetSize( ScrW() - 25, ScrH() )
+	for _, item in ipairs( g_DeathNotify:GetItems() ) do
+		if IsValid( item ) then item:InvalidateLayout( true ) end
+	end
+	g_DeathNotify:Shuffle()
+end )
+
 local function RecvPlayerKilledByPlayer( length )
 
 	local victim 	= net.ReadEntity()
@@ -30,7 +39,7 @@ local function RecvPlayerKilledByPlayer( length )
 	if ( !IsValid( attacker ) ) then return end
 	if ( !IsValid( victim ) ) then return end
 	
-	GAMEMODE:AddDeathNotice( victim, inflictor, attacker )	
+	GAMEMODE:AddDeathNotice( attacker:Name(), attacker:Team(), inflictor, victim:Name(), victim:Team() )
 end
 	
 net.Receive( "PlayerKilledByPlayer", RecvPlayerKilledByPlayer )
@@ -57,7 +66,7 @@ local function RecvPlayerKilled( length )
 
 	if ( !IsValid( victim ) ) then return end
 			
-	GAMEMODE:AddDeathNotice( victim, inflictor, attacker )
+	GAMEMODE:AddDeathNotice( attacker, -1, inflictor, victim:Name(), victim:Team() )
 
 end
 	
@@ -71,7 +80,7 @@ local function RecvPlayerKilledNPC( length )
 
 	if ( !IsValid( attacker ) ) then return end
 			
-	GAMEMODE:AddDeathNotice( victim, inflictor, attacker )
+	GAMEMODE:AddDeathNotice( attacker:Name(), attacker:Team(), inflictor, victim, -1 )
 
 end
 	
@@ -84,7 +93,7 @@ local function RecvNPCKilledNPC( length )
 	local inflictor	= net.ReadString()
 	local attacker 	= "#" .. net.ReadString()
 		
-	GAMEMODE:AddDeathNotice( victim, inflictor, attacker )
+	GAMEMODE:AddDeathNotice( attacker, -1, inflictor, victim, -1 )
 
 end
 
@@ -92,7 +101,7 @@ net.Receive( "NPCKilledNPC", RecvNPCKilledNPC )
 
 
 /*---------------------------------------------------------
-   Name: gamemode:AddDeathNotice( Victim, Weapon, Attacker )
+   Name: gamemode:AddDeathNotice( attacker, attackerTeam, inflictor, victim, victimTeam )
    Desc: Adds an death notice entry
 ---------------------------------------------------------*/
 function GM:AddDeathNotice( attacker, attackerTeam, inflictor, victim, victimTeam )
@@ -101,10 +110,11 @@ function GM:AddDeathNotice( attacker, attackerTeam, inflictor, victim, victimTea
 
 	local pnl = vgui.Create( "GameNotice", g_DeathNotify )
 	
-	-- Garry is a fucking retard
 	pnl.m_bHighlight = LocalPlayer():Name() == victim or LocalPlayer():Name() == attacker
 	
-	pnl:AddText( attacker or "", GAMEMODE:GetTeamNumColor(attackerTeam) )
+	if attacker and inflictor ~= "suicide" then
+		pnl:AddText( attacker, GAMEMODE:GetTeamNumColor(attackerTeam) )
+	end
 	pnl:AddIcon( inflictor )
 	pnl:AddText( victim or "", GAMEMODE:GetTeamNumColor(victimTeam) )
 	

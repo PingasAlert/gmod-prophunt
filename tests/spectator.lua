@@ -99,16 +99,17 @@ refresh()
 local chase=check(true)
 assert(chase:find("marlo") and chase:find("props") and chase:find("chase") and chase:find("f2"))
 
--- At 640x480 a second elimination can extend into the spectator panel.
+-- A stack of four eliminations must clear the spectator panel at 640x480.
 local feed, notice = create("DNotify"), create("GameNotice")
 feed:SetPos(0,25)
-notice:SetPos(400,23)
-notice:SetSize(215,19)
+notice:SetPos(400,102)
+notice:SetSize(215,30)
 function feed:GetItems() return {false,notice} end
 env.g_DeathNotify=feed
 local normalY=gm.PHSpectatorHUD.y
 check(true)
-assert(gm.PHSpectatorHUD.y+32>=feed.y+notice.y+notice.h,"elimination overlaps spectator controls")
+assert(gm.PHSpectatorHUD.y+32>=feed.y+notice.y+notice.h+6,"elimination overlaps spectator controls")
+assert(gm.PHSpectatorHUD.y+32+gm.PHSpectatorHUD.h<h/2,"spectator controls cover crosshair")
 notice:Remove()
 check(true)
 assert(gm.PHSpectatorHUD.y==normalY,"expired notices left a gap")

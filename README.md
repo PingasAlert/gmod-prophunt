@@ -195,6 +195,12 @@ The Hunter release countdown and the orbit shortcut use Garry's Mod's default De
 
 Run `lua tests/round_hud.lua` and `lua tests/rotation_hud.lua` from the repository root. In Garry's Mod, test orbit while hiding, open and close TAB, then equip the SMG as a Hunter with a grenade in reserve. At 640×480 and 1920×1080, check that the bar stays centered at the same height for Props and Hunters.
 
+### Kill feed
+
+Each box in the upper right centers the weapon or skull icon alongside the player names. Long names end in an ellipsis so both players and the icon fit. Self-eliminations show the player once.
+
+Run `lua tests/kill_feed.lua` to check icon sizes, spacing, long names and changes in resolution. In game, check several eliminations together while the round or spectator panel is visible.
+
 ### Round starts and results
 
 At the start of a round, Hunters and Props see their role, objective and round number for up to four seconds. The Prop prompt uses your current **Use** key. Both prompts disappear by Hunter release. Spectators and players waiting to spawn keep the [spectator HUD](#spectator-hud).

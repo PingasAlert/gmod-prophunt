@@ -25,7 +25,7 @@ function PANEL:AddEntityText( txt )
 
 	if txt == nil then
 		self:AddText( "[Unknown Entity]", GAMEMODE.DeathNoticeDefaultColor )
-		return false
+		return true
 	end
 
 	if ( type( txt ) == "string" ) then return false end
@@ -41,7 +41,7 @@ function PANEL:AddEntityText( txt )
 	else
 		self:AddText( tostring( txt ), GAMEMODE.DeathNoticeDefaultColor )
 	end
-
+	return true
 end
 
 function PANEL:AddItem( item )
@@ -53,6 +53,7 @@ end
 
 function PANEL:AddText( txt, color )
 
+	if ( txt == "" ) then return end
 	if ( self:AddEntityText( txt ) ) then return end
 	
 	local txt = tostring( txt )
@@ -75,39 +76,48 @@ end
 
 function PANEL:AddIcon( txt )
 
-	if ( killicon.Exists( txt ) ) then
-
-		local icon = vgui.Create( "DKillIcon", self )
-			icon:SetName( txt )
-			icon:SizeToContents()
-
-		self:AddItem( icon )
-	
-	else
-	
-		self:AddText( "killed" )
-	
+	if not killicon.Exists( txt ) then return self:AddText( "killed" ) end
+	-- DKillIcon reports a five-pixel height and draws outside its bounds.
+	local w, h = killicon.GetSize( txt )
+	if not w or not h or w <= 0 or h <= 0 then return self:AddText( "killed" ) end
+	local scale = math.min( 1, 22 / h, 72 / w )
+	local icon = vgui.Create( "Panel", self )
+	icon.isKillIcon = true
+	icon:SetSize( math.ceil( w * scale ), math.ceil( h * scale ) )
+	-- VGUI would clip the full-size source before the transform scales it down.
+	icon:NoClipping( true )
+	local transform = Matrix()
+	transform:Scale( Vector( scale, scale, 1 ) )
+	function icon:Paint()
+		-- DNotify moves the row as older notices expire.
+		local x, y = self:LocalToScreen( 0, 0 )
+		transform:SetTranslation( Vector( x * (1-scale), y * (1-scale), 0 ) )
+		cam.PushModelMatrix( transform, true )
+		killicon.Render( 0, 0, txt, 255 )
+		cam.PopModelMatrix()
 	end
-	
+	self:AddItem( icon )
 end
 
 function PANEL:PerformLayout()
 
-	local x = self.Padding
-	local height = self.Padding * 0.5
-	
-	for k, v in pairs( self.Items ) do
-	
-		v:SetPos( x, self.Padding * 0.5 )
-		v:SizeToContents()
-		
-		x = x + v:GetWide() + self.Spacing
-		height = math.max( height, v:GetTall() + self.Padding )
-	
+	local height = 0
+	local maxName = math.floor( ScrW() * 0.21 )
+	for _, item in ipairs( self.Items ) do
+		if not item.isKillIcon then
+			item:SizeToContents()
+			if item:GetWide() > maxName then item:SetWide( maxName ) end
+		end
+		height = math.max( height, item:GetTall() )
 	end
-	
+	height = height + self.Padding
+	local x = self.Padding
+	for i, item in ipairs( self.Items ) do
+		if i > 1 then x = x + self.Spacing end
+		item:SetPos( x, math.floor( (height - item:GetTall()) / 2 ) )
+		x = x + item:GetWide()
+	end
 	self:SetSize( x + self.Padding, height )
-	
 end
 
 derma.DefineControl( "GameNotice", "", PANEL, "DPanel" )

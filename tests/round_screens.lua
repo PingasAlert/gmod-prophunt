@@ -135,16 +135,16 @@ for _,result in ipairs({H,P,DRAW}) do
 end
 -- The fourth notice on a compact screen would otherwise cover the result.
 local notice=create("GameNotice")
-notice:SetPos(516,69)
-notice:SetSize(99,19)
+notice:SetPos(516,102)
+notice:SetSize(99,30)
 env.g_DeathNotify={y=25,GetItems=function() return {false,notice} end}
 local startY=gm.PHRoundScreen.y
 check(true)
 assert(gm.PHRoundScreen.y==startY,"short names already clear the panel")
-notice:SetPos(435,69)
-notice:SetSize(180,19)
+notice:SetPos(435,102)
+notice:SetSize(180,30)
 check(true)
-assert(gm.PHRoundScreen.y>=25+69+19+16,"result under the elimination feed")
+assert(gm.PHRoundScreen.y>=25+notice.y+notice.h+6,"result under the elimination feed")
 notice:Remove()
 check(true)
 assert(gm.PHRoundScreen.y==startY,"expired notice still affects layout")
@@ -163,6 +163,12 @@ state.RoundResult=0 check(false)
 state.InRound,state.RoundStartTime,state.RoundNumber=true,now,5
 me.alive,me.observer,me.id=true,false,H
 assert(check(true):find("hunter"),"stale draw after round start")
+notice=create("GameNotice")
+notice:SetPos(435,102)
+notice:SetSize(180,30)
+check(true)
+assert(gm.PHRoundScreen.y>=25+notice.y+notice.h+6,"round start under the elimination feed")
+assert(gm.PHRoundScreen.y+gm.PHRoundScreen.h<h/2,"round start covers crosshair")
 gm:UpdateHUD_RoundResult(me,false)
 assert(gm.fallback==me,"non-team results must still reach Fretta")
 print("PASS round starts, team swaps, remapped Use, overlays, victories, live scores, draw and reload")

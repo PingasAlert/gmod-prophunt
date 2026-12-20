@@ -110,6 +110,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Show the assigned role, round and objective until Hunter release or four seconds, whichever comes first.
   - [x] Show both team scores for wins and draws. Skip rounds without a result.
   - [x] Keep the original info bar and hide announcements behind TAB and menus.
+  - [x] Center icons and names inside each [kill feed](README.md#kill-feed) box and check stacked eliminations on small screens.
 - [ ] 4.10 Add configurable keybinds.
 - [ ] 4.11 Support different resolutions and aspect ratios.
 
