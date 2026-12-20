@@ -61,10 +61,11 @@ Open **F1 → Controls**. Click a key and press a new keyboard key, or press **E
 | --- | --- | --- |
 | Prop Selector | **P** | As a living Prop, press the key or type **!propselector** |
 | Taunt Menu | **C** | While alive, press the key or type **!tauntmenu** |
+| [Moving Sprays](#moving-sprays) | **G** | Aim at a wall or floor, then press the key or type **!mspray** |
 | Previous scoreboard page | **Page Up** | Hold the scoreboard key while paging |
 | Next scoreboard page | **Page Down** | Hold the scoreboard key while paging |
 
-Right-click a menu shortcut and select **Clear** to disable it. Its checkbox in the corresponding menu can turn it back on. Scoreboard paging needs a key in each direction. **Restore defaults** resets all four keys and enables both menu shortcuts.
+Right-click a menu shortcut and select **Clear** to disable it. Assign a new key to turn it back on. Scoreboard paging needs a key in each direction. **Restore defaults** resets all five keys and enables all three menu shortcuts.
 
 Use Garry's Mod's keyboard options to change native actions such as Use, Reload and Show Scores. Prop Hunt leaves those bindings alone. Run `lua tests/keybinds.lua` to check saved preferences, conflicts and input focus.
 
@@ -331,6 +332,26 @@ Badges appear beside player names on **TAB**. Trails fade when you stop moving. 
 The server saves your balance, purchases and equipped items under your Steam account in Garry's Mod player data. These persist across maps and restarts on that server. Phase 5.6 balances and badges carry over automatically. Data from the old ULX shop stays separate. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
 
 Run `lua tests/shop.lua`, `lua tests/shop_rewards.lua` and `lua tests/shop_client.lua` from the repository root. Check visibility and cleanup with `lua tests/shop_wearables.lua` and `lua tests/shop_death.lua`. The round, main menu and scoreboard suites cover how the shop fits into play.
+
+## Moving sprays
+
+Aim at a flat wall or floor within 192 units. Press **G** or open **F1 → Moving Sprays**, choose artwork, then click **Place spray**. You can also use **!mspray**, **!movingspray** or the console command `ph_sprays`.
+
+Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your selection, tint and opacity are saved locally.
+
+Personal sprays rely on Garry's Mod's own spray downloads. Players who disable them or lack the owner's file won't see that image. The gamemode sends the choice and color. Each client looks up the [player's spray identifier](https://wiki.facepunch.com/gmod/Player%3AGetPlayerInfo) and reads the artwork from its game files. If only the downloaded `.dat` exists, the client keeps a temporary VTF under `data/prop_hunt/sprays/` until it leaves the map. Static logos pulse in place and animated textures also play their frames.
+
+Living Hunters and Props can place sprays after Hunter release. Exit orbit mode first. The server checks that the whole 38-unit square fits on a fixed surface. Floor designs face the player who placed them. The artwork animates in place and everyone can see it, even after its owner dies.
+
+You can have one spray at a time. **Replace spray** becomes available 20 seconds after placement. **Remove mine** clears your spray without resetting the timer. Sprays disappear when their owner disconnects or the round ends. Admins can type **!clearmsprays** to clear the map.
+
+### Server artwork
+
+Hosts can add up to 64 designs in `garrysmod/materials/prop_hunt/sprays/` or the same materials folder in a mounted add-on. Use square PNGs or depth-tested `UnlitGeneric` VMTs with `$vertexcolor` and `$vertexalpha` enabled. Use letters, digits, underscores and hyphens in file names, with lowercase extensions and at most 64 characters including the extension.
+
+For example, put `signal.vmt` and `signal.vtf` together and set `$basetexture` to `prop_hunt/sprays/signal`. Use an `AnimatedTexture` proxy for a framed VTF. The server registers PNGs, VMTs and matching VTFs for download on map load. Supply any other dependencies through the server's content pack. Missing or incompatible artwork is unavailable in the picker.
+
+Run `lua tests/sprays.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.lua` and `lua tests/spray_menu.lua` to check placement, rendering, artwork and the menu.
 
 ## Taunts
 

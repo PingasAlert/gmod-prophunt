@@ -93,6 +93,7 @@ local function newClient()
     function gm:PropHuntTeamChoice() return true end
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
     function gm:ShowMapVote() record("ballot") end
+    function gm:OpenSprays() record("sprays") end
     local env=setmetatable({
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
@@ -108,6 +109,10 @@ local function newClient()
             return {GetBool=function() return voting end}
         end,
         CreateClientConVar=function(k,default)
+            if k=="ph_sprays_bind" then
+                local active=true
+                return {GetBool=function() return active end,SetBool=function(_,v) active=v end}
+            end
             if k=="ph_prop_use_hunter_model" then return {GetBool=function() return false end} end
             if k=="ph_propselector_p_bind" then
                 return {GetBool=function() return pKey end,SetBool=function(_,v) pKey=v end}
@@ -117,7 +122,7 @@ local function newClient()
             local code=tonumber(default)
             return {GetInt=function() return code end,SetInt=function(_,v) code=v end}
         end,
-        KEY_C=13,KEY_P=26,KEY_PAGEUP=76,KEY_PAGEDOWN=77,KEY_LAST=106,
+        KEY_C=13,KEY_P=26,KEY_G=17,KEY_PAGEUP=76,KEY_PAGEDOWN=77,KEY_LAST=106,
         game={GetMap=function() return "gm_construct" end,MaxPlayers=function() return 16 end},
         player={GetCount=function() return 1 end},team={GetClass=function() return classes end,
             GetColor=function() return {r=100,g=150,b=250} end,
@@ -126,7 +131,7 @@ local function newClient()
         HUNTER_BLINDLOCK_TIME=30,HUNTER_START_HEALTH=100,HUNTER_SMG_GRENADES=1,
         HUNTER_FIRE_PENALTY=5,HUNTER_KILL_BONUS=10,TAUNT_DELAY=2,AUTO_TAUNT_DELAY=45,
         Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
-        input={GetKeyName=function(k) return ({[26]="p",[13]="c",[20]="j",[76]="pgup",[77]="pgdn"})[k] end,
+        input={GetKeyName=function(k) return ({[26]="p",[13]="c",[20]="j",[17]="g",[76]="pgup",[77]="pgdn"})[k] end,
             LookupKeyBinding=noop,IsKeyDown=noop,
             LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2",
             ["+jump"]="j",["+attack"]="pgup",["+attack2"]="pgdn"})[k] end},
@@ -161,7 +166,7 @@ local function refresh(gm,dt)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
     checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
-    checkRow(f,f.host,f.modelsButton)
+    checkRow(f,f.host,f.spraysButton,f.modelsButton)
     checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.taunts,f.teams,f.cancel)
     return f
 end
@@ -199,6 +204,12 @@ for _,close in ipairs({true,false}) do
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))
     expect(close and "" or "teams")
+    gm:ShowHelp()
+    f=refresh(gm)
+    assert(f.binders.sprays:GetText()=="G")
+    f.spraysButton:DoClick()
+    expect("sprays")
+    assert(not valid(f))
 end
 
 -- F2 can preempt the welcome window. A vote must instead suppress both menus.

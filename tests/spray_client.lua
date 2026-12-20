@@ -1,0 +1,335 @@
+-- Lua 5.4. Exercise both sides of the catalog and the real client hooks.
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+local function load(name, env)
+    return assert(loadfile(root..name..".lua", "t", setmetatable(env,{__index=_G})))()
+end
+local rgba = {}
+local function color(r,g,b,a) return setmetatable({r=r,g=g,b=b,a=a or 255},rgba) end
+local function isColor(c) return getmetatable(c)==rgba end
+local function sameColor(a,b)
+    return isColor(a) and isColor(b) and a.r==b.r and a.g==b.g and a.b==b.b and a.a==b.a
+end
+local dir,channel = "materials/prop_hunt/sprays/","PH_SprayCatalog"
+local malformed = {"../x.png","/bad.png","foo/bar.png","a\\b.png","a.b.vmt","empty.",
+    ".png","bad name.vmt","orphan.vtf","bad.png?x","bad.vmt.png",string.rep("z",61)..".png"}
+
+-- The server sorts eligible assets, sends only names and adds the optional
+-- matching VTF to the download list without consuming another catalog slot.
+local files={"blue-wave.vmt","a_b.png","c.vmt"}
+for _,name in ipairs(malformed) do files[#files+1]=name end
+for i=80,1,-1 do files[#files+1]=("d%02d.png"):format(i) end
+local resources,names,server,recipient={},{},{},{}
+local sv={
+    GM=server,SERVER=true,Color=color,
+    util={AddNetworkString=function(name) assert(name==channel) end},
+    file={
+        Find=function(pattern,where) assert(pattern==dir.."*" and where=="GAME") return files end,
+        Exists=function(path,where) assert(where=="GAME") return path==dir.."blue-wave.vtf" end
+    },
+    resource={AddSingleFile=function(path)
+        assert(not resources[path]) resources[path]=true
+    end},
+    net={
+        Start=function(name) assert(name==channel) end,
+        WriteUInt=function(n,bits) assert(bits==7 and n==64) end,
+        WriteString=function(name) names[#names+1]=name end,
+        Send=function(to) assert(to==recipient) end
+    }
+}
+load("sh_sprays",sv)
+server.PHSprays.SendCatalog(recipient)
+assert(server.PHSprays.StockCount==16 and server.PHSprays.Personal==1)
+assert(#server.PHSprays.Catalog==80 and #names==64 and names[1]=="a_b.png")
+assert(names[2]=="blue-wave.vmt" and names[3]=="c.vmt" and names[64]=="d61.png")
+for i,name in ipairs(names) do
+    assert(resources[dir..name] and server.PHSprays.Catalog[16+i].key=="custom/"..name)
+    resources[dir..name]=nil
+end
+assert(resources[dir.."blue-wave.vtf"])
+resources[dir.."blue-wave.vtf"]=nil
+assert(not next(resources))
+
+local vec={}
+vec.__index=vec
+local function V(x,y,z) return setmetatable({x=x,y=y,z=z},vec) end
+function vec.__add(a,b) return V(a.x+b.x,a.y+b.y,a.z+b.z) end
+function vec.__sub(a,b) return V(a.x-b.x,a.y-b.y,a.z-b.z) end
+function vec.__mul(a,v) return V(a.x*v,a.y*v,a.z*v) end
+function vec:Dot(v) return self.x*v.x+self.y*v.y+self.z*v.z end
+function vec:Cross(v) return V(self.y*v.z-self.z*v.y,self.z*v.x-self.x*v.z,self.x*v.y-self.y*v.x) end
+function vec:Normalize()
+    local n=math.sqrt(self:Dot(self))
+    self.x,self.y,self.z=self.x/n,self.y/n,self.z/n
+end
+function vec:DistToSqr(v) return (self-v):Dot(self-v) end
+function vec:AngleEx(up) return {right=self,normal=up} end
+local function angle(p,y,r)
+    assert(p==0 and r==0)
+    return {Forward=function() return V(math.cos(math.rad(y)),math.sin(math.rad(y)),0) end}
+end
+
+local gm,pl,hooks,commands,receivers={},{team=2},{},{},{}
+local owner={ready=false}
+function owner:IsPlayer() return true end
+function pl:IsPlayer() return true end
+function pl:Team() return self.team end
+function pl:Alive() return not self.dead end
+function pl:IsObserver() return self.observer end
+local now,flags,cursor,pressed=110,{InRound=true},false,false
+local eye=V(0,-70,60)
+local opens,refreshes=0,0
+function gm:OpenSprays()
+    opens=opens+1
+    self.PHSprayMenu={
+        RefreshCatalog=function() refreshes=refreshes+1 end,
+        SprayStatus=function(self,a,msg) self.action,self.message=a,msg end,
+        Close=function(self) self.removed=true end
+    }
+end
+gm.PHKeys={Pressed=function(key) assert(key=="sprays") return pressed end}
+
+local data,widths,out,sent
+local function read() assert(#data>0, "read past the packet") return table.remove(data,1) end
+local function event(name,bits,...)
+    data,widths={...},bits
+    receivers["PH_Spray"..name]()
+    assert(#widths==0 and #data==0, "unread fields in "..name)
+end
+local function expect(name,id,tint)
+    assert(sent and sent.name=="PH_Spray"..name and sent[1]==id)
+    if id then assert(#sent==2 and sameColor(sent[2],tint)) else assert(#sent==0) end
+    sent=nil
+end
+local net={
+    Receive=function(name,fn) receivers[name]=fn end,
+    ReadUInt=function(n) assert(n==table.remove(widths,1)) return read() end,
+    ReadString=read,ReadFloat=read,ReadBool=read,ReadVector=read,ReadEntity=read,
+    ReadColor=function(alpha)
+        local c=read()
+        assert(alpha==true and isColor(c))
+        return color(c.r,c.g,c.b,c.a)
+    end,
+    Start=function(name) assert(not out and not sent) out={name=name} end,
+    WriteUInt=function(value,bits)
+        assert(#out==0 and bits==8)
+        out[#out+1]=value
+    end,
+    WriteColor=function(c,alpha)
+        assert(#out==1 and alpha==true and isColor(c))
+        out[2]=color(c.r,c.g,c.b,c.a)
+    end,
+    SendToServer=function() sent,out=out,nil end
+}
+local camera,art,draws=nil,nil,0
+local env={
+    SERVER=false,CLIENT=true,GM=gm,GAMEMODE=gm,HUNTER_BLINDLOCK_TIME=30,TEAM_PROPS=2,TEAM_HUNTERS=1,
+    Color=color,IsColor=isColor,Vector=V,Angle=angle,net=net,
+    LocalPlayer=function() return pl end,CurTime=function() return now end,EyePos=function() return eye end,
+    IsValid=function(ent) return ent and not ent.removed end,
+    GetGlobalBool=function(name) return flags[name] end,
+    GetGlobalFloat=function(name) assert(name=="RoundStartTime") return 100 end,
+    vgui={CursorVisible=function() return cursor end},
+    hook={Add=function(name,_,fn) hooks[name]=fn end},
+    concommand={Add=function(name,fn) commands[name]=fn end},
+    cam={
+        Start3D2D=function(pos,ang,scale) assert(not camera and scale==38/256) camera={pos=pos,ang=ang} end,
+        End3D2D=function() assert(camera) camera=nil end
+    }
+}
+load("sh_sprays",env)
+local s=gm.PHSprays
+assert(#s.Catalog==16 and s.StockCount==16 and s.Personal==1 and s.Catalog[2].name=="Bullseye")
+assert(s.Cooldown==20 and s.Range==192 and s.Size==38)
+local stock={}
+for i=2,s.StockCount do
+    local logo=s.Catalog[i]
+    assert(logo.path:match("^vgui/logos/spray_%w+$") and not stock[logo.path] and not logo.custom)
+    stock[logo.path]=true
+end
+-- Material decoding has its own suite. Simulate a player whose native spray
+-- is still downloading and a server asset that never arrived on this client.
+function s.Available(index,player)
+    if index==s.Personal then return not player or player==pl or (not player.removed and player.ready) end
+    return s.Catalog[index] ~= nil and s.Catalog[index].key~="custom/absent.png"
+end
+load("cl_sprays",env)
+hooks.InitPostEntity()
+expect("Sync")
+s.Request()
+assert(not sent)
+event("Catalog",{7},64,table.unpack(names))
+for i,entry in ipairs(server.PHSprays.Catalog) do assert(s.Catalog[i].key==entry.key) end
+
+-- Both menu paths and the player's configured shortcut share the same window.
+cursor,pressed=true,true
+hooks.Think()
+assert(opens==0)
+cursor=false
+hooks.Think()
+assert(opens==1)
+hooks.Think()
+assert(gm.PHSprayMenu.removed)
+pressed=false
+hooks.Think()
+commands.ph_sprays()
+event("Open",{})
+assert(opens==3)
+local frame=gm.PHSprayMenu
+local custom={"absent.png","blue-wave.vmt","a_b.png"}
+local function refresh() event("Catalog",{7},#custom,table.unpack(custom)) end
+refresh()
+assert(#s.Catalog==19 and s.Catalog[18].name=="Blue wave")
+local cached=s.Catalog[18]
+refresh()
+assert(cached==s.Catalog[18],"resync lost the cached item")
+event("Catalog",{7},65)
+for _,bad in ipairs(malformed) do
+    event("Catalog",{7},2,"first.png",bad)
+    assert(#s.Catalog==19 and s.Catalog[17].key=="custom/absent.png")
+end
+assert(refreshes==2 and draws==0 and not art)
+
+local tint=color(79,201,5,147)
+local transparent=color(12,34,56,0)
+s.Place(1,tint)
+s.Remove()
+assert(not sent and not s.CanPlace())
+now=130
+for _,field in ipairs({"dead","observer","PHOrbit","removed"}) do
+    pl[field]=true
+    assert(not s.CanPlace())
+    pl[field]=nil
+end
+flags.InRound=false
+assert(not s.CanPlace())
+flags.InRound,flags.IsEndOfGame=true,true
+assert(not s.CanPlace())
+flags.IsEndOfGame=false
+pl.team=1002
+assert(not s.CanPlace())
+pl.team=1
+s.Place(17,tint)
+s.Place(20,tint)
+s.Place(2,0)
+s.Place(2,transparent)
+s.Place(2,{r=0,g=0,b=0,a=255})
+assert(not sent)
+s.Place(18,tint)
+expect("Place",18,tint)
+event("Status",{2},true,150,1,"Placed")
+assert(s.HasActive and s.NextTime==150 and frame.action==1 and frame.message=="Placed")
+s.Place(3,tint)
+assert(not sent)
+s.Remove()
+expect("Remove")
+event("Status",{2},false,150,2,"Removed")
+assert(not s.HasActive and not s.CanPlace() and frame.action==2)
+now,pl.team=150,2
+s.Place(s.Personal,tint)
+expect("Place",s.Personal,tint)
+event("Status",{2},false,0,3,"No room")
+assert(frame.action==3 and frame.message=="No room" and not s.CanPlace())
+now=now+0.31
+assert(s.CanPlace())
+s.Place(16,tint)
+expect("Place",16,tint)
+
+local origin,wall,floor=V(0,0,0),V(0,-1,0),V(0,0,1)
+local diagonal=V(.6,-.8,0)
+local function add(id,index,normal,shade,...)
+    event("Add",{16,8,9},id,index,shade or tint,origin,normal.x,normal.y,normal.z,90,147,...)
+end
+local function render(expected,...)
+    draws=0
+    hooks.PostDrawTranslucentRenderables(...)
+    assert(not camera and draws==expected)
+end
+function s.Draw(i,x,y,size,time,shade,player)
+    assert(camera and x==0 and y==0 and size==256 and time==now-147 and sameColor(shade,tint))
+    if i==s.Personal then assert(player==owner) else assert(player==nil) end
+    if not s.Available(i,player) then return end
+    assert(camera.pos:DistToSqr(camera.ang.normal*0.18)<1e-8)
+    if i==16 then
+        assert(camera.ang.normal:DistToSqr(diagonal)<1e-8)
+        assert(camera.ang.right:DistToSqr(V(.8,.6,0))<1e-8)
+    else
+        assert(camera.ang.right:DistToSqr(V(1,0,0))<1e-8)
+    end
+    art,draws=i,draws+1
+end
+local _,down=s.Axes(wall,140)
+assert(down:DistToSqr(V(0,0,-1))<1e-8)
+_,down=s.Axes(floor,90)
+assert(down:DistToSqr(V(0,-1,0))<1e-8)
+add(1,2,wall)
+render(0,true,false,false)
+render(0,false,true,false)
+render(0,false,false,true)
+flags.InRound=false
+render(0)
+flags.InRound=true
+eye=V(0,10,0)
+render(0)
+eye=V(0,-3100,60)
+render(0)
+eye=V(0,-70,60)
+render(1)
+assert(art==2)
+add(2,4,floor)
+render(2)
+event("Delete",{16},1)
+render(1)
+assert(art==4)
+add(2,16,diagonal)
+render(1)
+assert(art==16)
+
+-- A personal spray may arrive before the engine finishes downloading it.
+-- Only personal packets carry an entity. Never substitute LocalPlayer's art.
+add(2,s.Personal,wall,tint,owner)
+render(0)
+owner.ready=true
+render(1)
+assert(art==s.Personal)
+owner.removed=true
+add(2,s.Personal,wall,tint,owner)
+owner.removed=false
+render(0)
+add(2,s.Personal,wall,tint,{IsPlayer=function() return false end})
+render(0)
+add(2,s.Personal,wall,transparent,owner)
+render(0)
+-- Replacements remove even a previously visible design if unusable.
+for _,index in ipairs({17,20,255}) do
+    add(2,2,wall)
+    add(2,index,wall)
+    render(0)
+end
+add(2,2,wall,transparent)
+render(0)
+add(2,18,wall)
+render(1)
+assert(art==18)
+now=now+0.4
+render(1)
+add(2,19,wall)
+render(1)
+assert(art==19)
+event("Catalog",{7},0)
+render(0)
+event("Status",{2},true,170,0,"")
+event("Clear",{})
+assert(not s.HasActive and s.NextTime==170)
+refresh()
+render(0)
+add(3,2,wall)
+event("Status",{2},true,170,0,"")
+hooks.OnReloaded()
+expect("Sync")
+hooks.OnReloaded()
+assert(not sent and s.HasActive)
+render(1)
+event("Clear",{})
+assert(not s.HasActive)
+render(0)
+print("PASS spray resources, shortcuts, RGBA placement, cooldowns, personal owners, late downloads, render passes and cleanup")

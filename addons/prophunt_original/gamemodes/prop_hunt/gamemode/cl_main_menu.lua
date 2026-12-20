@@ -134,6 +134,7 @@ local function addShortcuts(frame, controls)
     end
     shortcut("selector", "!propselector")
     shortcut("taunts", "!tauntmenu")
+    shortcut("sprays", "!mspray")
     shortcut("previous", "Hold " .. bind("+showscores"))
     shortcut("next", "Hold " .. bind("+showscores"))
     feedback = label(controls, "")
@@ -254,6 +255,11 @@ end
 
 local function addActions(frame, gm)
     if frame.models then
+        frame.spraysButton = button(frame, "Moving Sprays", "paintcan", function()
+            if gm.PHMainMenu ~= frame then return end
+            frame:Close()
+            gm:OpenSprays()
+        end)
         frame.modelsButton = button(frame, "Player model", "user_suit", function()
             if gm.PHMainMenu == frame then gm:OpenPlayerModels() end
         end)
@@ -299,8 +305,11 @@ local function layout(frame)
     local h = math.min(458, frame.screenH-20)
     frame:SetSize(w, h)
     frame:Center()
-    place(frame.host, 14, 27, frame.modelsButton and w-168 or w-28, 34)
-    if frame.modelsButton then place(frame.modelsButton, w-144, 30, 132, 28) end
+    place(frame.host, 14, 27, frame.modelsButton and w-298 or w-28, 34)
+    if frame.modelsButton then
+        place(frame.spraysButton, w-274, 30, 132, 28)
+        place(frame.modelsButton, w-136, 30, 124, 28)
+    end
     place(frame.mapIcon, 14, 66, 16, 16)
     place(frame.map, 36, 64, w-344, 20)
     place(frame.playerIcon, w-295, 66, 16, 16)

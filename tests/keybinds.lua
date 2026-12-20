@@ -20,7 +20,7 @@ local commands={[13]="+menu_context",[26]="headtrack_reset_home_pos",[33]="+forw
     [67]="+showscores",[92]="gm_showhelp"}
 local env=setmetatable({
     GM=gm,GAMEMODE=gm,CLIENT=true,CreateClientConVar=convar,GetConVar=function(k) return vars[k] end,
-    KEY_NONE=0,KEY_FIRST=0,KEY_LAST=106,KEY_ESCAPE=70,KEY_C=13,KEY_P=26,KEY_PAGEUP=76,KEY_PAGEDOWN=77,
+    KEY_NONE=0,KEY_FIRST=0,KEY_LAST=106,KEY_ESCAPE=70,KEY_C=13,KEY_P=26,KEY_G=17,KEY_PAGEUP=76,KEY_PAGEDOWN=77,
     KEY_TAB=67,KEY_F1=92,KEY_F2=93,KEY_BACKQUOTE=57,MOUSE_FIRST=107,
     input={
         GetKeyName=function(k) return names[k] end,
@@ -39,7 +39,7 @@ local function loadKeys()
 end
 local keys=loadKeys()
 local function defaults()
-    for id,pair in pairs({selector={26,"P"},taunts={13,"C"},previous={76,"Page Up"},next={77,"Page Down"}}) do
+    for id,pair in pairs({selector={26,"P"},taunts={13,"C"},sprays={17,"G"},previous={76,"Page Up"},next={77,"Page Down"}}) do
         assert(keys.Code(id)==pair[1] and keys.Name(id)==pair[2],id)
     end
 end
@@ -48,10 +48,12 @@ assert(not keys.Enabled("selector") and keys.Enabled("taunts"),"lost previous me
 selector:SetBool(true)
 assert(keys.Set("selector",21))
 assert(keys.Set("taunts",22))
+assert(not keys.Set("previous",17))
+assert(keys.Set("sprays",25))
 assert(keys.Set("previous",23))
 assert(keys.Set("next",24))
 keys=loadKeys()
-assert(keys.Name("selector")=="K" and keys.Name("taunts")=="L","menu keys lost on reload")
+assert(keys.Name("selector")=="K" and keys.Name("taunts")=="L" and keys.Name("sprays")=="O","menu keys lost on reload")
 assert(keys.Code("previous")==23 and keys.Code("next")==24,"paging keys lost on reload")
 
 local function reject(id,code)
@@ -102,6 +104,13 @@ for _,name in ipairs({"TextEntry","DTextEntry"}) do
     masked(name,state,"focus",{GetClassName=function() return name end})
 end
 masked("F1",gm,"PHMainMenu",visible)
+masked("Moving Sprays",gm,"PHSprayMenu",visible)
+gm.PHSprayMenu=visible
+down[17]=true
+assert(keys.Pressed("sprays") and not keys.Pressed("sprays"),"cannot close spray picker with its own key")
+down[17]=false
+assert(not keys.Pressed("sprays"))
+gm.PHSprayMenu=nil
 masked("TAB",env,"g_ScoreBoard",visible)
 commands[26]="+attack"
 reject("selector",26)

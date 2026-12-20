@@ -108,6 +108,8 @@ loadGLua(modes.."prop_hunt/gamemode/sh_shop.lua")
 loadGLua(modes.."prop_hunt/gamemode/sv_shop_rewards.lua")
 loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
 
+function gm:ResetSprays() self.spraysCleared = (self.spraysCleared or 0) + 1 end
+
 function gm:CreditGPoints(pl, amount)
     assert(not self:InRound() and self.PHRoundRoster, "credit before roster cleanup")
     pl.points = (pl.points or 0) + amount
@@ -198,7 +200,9 @@ end
 local function start(number)
     fire("Fretta.NextRound")
     assert(gm:InRound() and globals.RoundNumber==number and hunter.blind)
+    local clears = gm.spraysCleared
     assert(not gm:PreRoundStart(number))
+    assert(gm.spraysCleared == clears, "duplicate start cleared sprays")
     assert(cleanups==number, "one map cleanup per playable round")
     fire("Fretta.RoundStart")
     assert(not prop.locked and hunter.locked and hunter.PHHunterHiding, "only Props move at round start")
@@ -247,7 +251,9 @@ start(2)
 assert(hunter.hp==1 and hunter.maxHP==1, "minimum Hunter health")
 oldTimeout()
 assert(gm:InRound() and scores[P]==1, "old timeout ignored")
+local spraysBeforeEnd = assert(gm.spraysCleared, "sprays not reset during round setup")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
+assert(gm.spraysCleared == spraysBeforeEnd+1, "sprays not cleared at round end")
 assert(hunter.points==10 and prop.points==15, "no credit for aborted round")
 hunterClass:OnSpawn(hunter)
 assert(not hunter.locked and not hunter.PHHunterHiding, "a between-round spawn cannot inherit the last hiding period")

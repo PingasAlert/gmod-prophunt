@@ -5,6 +5,7 @@ GM.PHKeys = keys
 local actions = {
     selector = {title = "Prop Selector", default = KEY_P, toggle = "ph_propselector_p_bind"},
     taunts = {title = "Taunt Menu", default = KEY_C, toggle = "ulx_tauntmenu_c_bind"},
+    sprays = {title = "Moving Sprays", default = KEY_G, toggle = "ph_sprays_bind"},
     previous = {title = "Previous scoreboard page", default = KEY_PAGEUP},
     next = {title = "Next scoreboard page", default = KEY_PAGEDOWN}
 }
@@ -110,6 +111,7 @@ function keys.Pressed(id)
         or gui.IsGameUIVisible() or gui.IsConsoleVisible() or (chat.IsOpen and chat.IsOpen())
         or visible(GAMEMODE.PHMainMenu) then return false end
     if action.enabled and (GAMEMODE.ScoreboardVisible or visible(g_ScoreBoard)) then return false end
+    if id ~= "sprays" and visible(GAMEMODE.PHSprayMenu) then return false end
     local focus = vgui.GetKeyboardFocus()
     if IsValid(focus) then
         local class = focus:GetClassName()
