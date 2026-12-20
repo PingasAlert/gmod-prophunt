@@ -20,6 +20,8 @@ Run `lua tests/hulls.lua` for invalid source data and state preservation. For th
 
 The native selector adapts the project's custom menu, model descriptions and filters. It runs without ULX or an external gamemode. Open with **P**, `!propselector`, the legacy `!phepropselector` chat alias or `ph_propselector` in the console. The P shortcut can be disabled in the window. The interface reuses a pool of preview panels and snaps windows to a 24-pixel grid or each other.
 
+Hover over a prop to rotate it. The map icon marks props found on the current map. Narrow the list with search and the material filter, then sort by name or maximum HP. **Catalog order** returns to the server's original order. Right-click a prop for a larger preview, weight, material, description and model path. **Choose prop** and a left-click on the grid both use one change on success. Once you run out of changes, clicking a prop only opens its details.
+
 The server measures curated models and searches the original thirteen model folders in small batches. It checks up to 39 candidates per folder and lists up to 160 discovered models and 256 map models alongside the curated set. The selector's original size and name filters can exclude some objects that you can still copy with E. Each card shows maximum HP. Changes preserve your remaining health percentage.
 
 Each menu opening sends a compressed list with numeric IDs. The server checks the current player, offered ID, current bans, model, available space and remaining changes. Only successful changes count toward the five per round. Hunters, spectators and dead players cannot spend them.
@@ -38,11 +40,11 @@ Use the selector test setup with [tests/replacement.lua](../tests/replacement.lu
 
 ### Reset to Kleiner
 
-**Reset to Default (Kleiner)** restores the starting disguise, standing and ducking hulls, and Kleiner's standing pose. The hidden player stays protected from intercepting attacks. A reset exits orbit and keeps an active rotation lock. The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
+**Reset to Kleiner** restores the starting disguise, standing and ducking hulls, and Kleiner's standing pose. The hidden player stays protected from intercepting attacks. A reset exits orbit and keeps an active rotation lock. The server checks the full standing space first. Low ceilings, occupied spaces and attempts to reset twice cost no changes. A successful reset uses one of the five changes. The new maximum is 100 HP. For example, a one-HP prop with 75% health remaining returns with 75 HP.
 
 Run `lua tests/selector_client.lua replace reset` to exercise both buttons with mocked VGUI. Run [tests/reset_default.lua](../tests/reset_default.lua) alone in the disposable selector setup. It temporarily changes the rotation support setting. The test checks clearance, ownership, fractional health, hull restoration, repeated use, lock behavior, recopying, death and the next round.
 
-The selector, replacement and reset fixtures share a hostname. Install only one at a time. In a single-player session at 1920×1080, the menu displayed live previews and details, then sent a barrel choice, a Kleiner reset and a replacement. The counter went from five to two. The multiplayer fixtures used bots.
+The selector, replacement and reset fixtures share a hostname. Install only one at a time. The default Derma layout was checked in local Garry's Mod at 640×480, 1280×720 and 1920×1080. At 1080p, choosing a barrel, resetting, replacing a nearby barrel, resetting again and choosing from search results took the counter from five to zero. At zero, both clicks opened details and the buttons that spend changes were disabled. The multiplayer fixtures used bots.
 
 ### Unstuck recovery
 

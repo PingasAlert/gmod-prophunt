@@ -77,6 +77,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Center the team name, round number and timer vertically in the bottom info bar. Keep both ends equally padded and the three groups evenly spaced.
   - [x] Extend the native health HUD with a [rotation lock indicator](docs/disguises.md#rotation-lock) for living Props.
   - [x] Use default Derma for the release countdown and orbit hint. Preserve the original info bar and its 32-pixel bottom margin on both teams.
+- [x] Refresh the [Prop Selector](docs/disguises.md#prop-selector) with default Derma, larger previews, material filters and sorting by name or HP.
 - [ ] 4.2 Redesign the scoreboard.
   - [ ] Give player names more room at 640×480 and keep the column headings readable.
   - [ ] Use “1 Player” for a team with one player.

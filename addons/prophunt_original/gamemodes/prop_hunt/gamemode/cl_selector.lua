@@ -3,15 +3,10 @@
 local bind = CreateClientConVar("ph_propselector_p_bind", "1", true, false)
 local selector, details
 local nextRequest = 0
-local ink = Color(32, 35, 39)
-local paper = Color(238, 238, 238)
-
-surface.CreateFont("PH_SelectorTitle", {font="Trebuchet MS", size=26, weight=800})
-surface.CreateFont("PH_SelectorCard", {font="Trebuchet MS", size=15, weight=700})
 
 local function canOpen()
     local pl = LocalPlayer()
-    return IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
+    return GetGlobalBool("InRound", false) and IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
 end
 
 local function send(action, id)
@@ -59,6 +54,8 @@ end
 
 local function window(title, w, h, minW, minH)
     local frame = vgui.Create("DFrame")
+    frame:SetSkin("Default")
+    frame:SetIcon("icon16/box.png")
     frame:SetTitle(title)
     frame:SetSize(math.min(w, ScrW()-16), math.min(h, ScrH()-16))
     frame:SetMinWidth(math.min(minW, frame:GetWide()))
@@ -84,37 +81,128 @@ local function window(title, w, h, minW, minH)
     return frame
 end
 
+local function label(parent, text, font)
+    local lbl = vgui.Create("DLabel", parent)
+    lbl:SetDark(true)
+    lbl:SetFont(font or "DermaDefault")
+    lbl:SetText(text)
+    return lbl
+end
+
+local function button(parent, text, icon, onClick)
+    local btn = vgui.Create("DButton", parent)
+    btn:SetText(text)
+    btn:SetIcon("icon16/" .. icon .. ".png")
+    btn.DoClick = onClick
+    return btn
+end
+
+-- Keep the grid still until a prop is hovered. The larger preview always turns.
+local function modelPreview(parent, rotate)
+    local preview = vgui.Create("DModelPanel", parent)
+    preview:SetMouseInputEnabled(false)
+    preview:SetKeyboardInputEnabled(false)
+    preview:SetFOV(34)
+
+    function preview:ShowModel(path)
+        self:SetModel(path)
+        local ent = self:GetEntity()
+        if not IsValid(ent) then return end
+        local low, high = ent:GetRenderBounds()
+        self.center = (low + high) * 0.5
+        self.yaw = 0
+        local d = math.max(6, (high-low):Length()*0.5) * 2.5
+        self:SetLookAt(vector_origin)
+        self:SetCamPos(Vector(d, d, d*0.45))
+    end
+
+    function preview:LayoutEntity(ent)
+        if rotate or parent:IsHovered() then
+            self.yaw = (self.yaw + RealFrameTime()*35) % 360
+        end
+        local angle = Angle(0, self.yaw, 0)
+        ent:SetAngles(angle)
+        -- Rotate around the visual center, including models with an offset origin.
+        local center = Vector(self.center.x, self.center.y, self.center.z)
+        center:Rotate(angle)
+        ent:SetPos(-center)
+    end
+    return preview
+end
+
 local function showInfo(data)
     if IsValid(details) then details:Close() end
-    details = window("Prop details", 420, 290, 320, 220)
+    details = window("Prop details", 340, 470, 300, 340)
     details.OnClose = function() details = nil end
+    local x, y = selector:GetPos()
+    local right = x + selector:GetWide() + 8
+    if right + details:GetWide() <= ScrW() then
+        position(details, right, y)
+    elseif x >= details:GetWide() + 8 then
+        position(details, x-details:GetWide()-8, y)
+    end
     surface.PlaySound("buttons/button15.wav")
+
+    local choose = button(details, "Choose prop", "accept", function()
+        send("PH_SelectorChoose", data.id)
+    end)
+    choose:Dock(BOTTOM)
+    choose:DockMargin(3, 8, 18, 3)
+    choose:SetTall(28)
+    choose:SetEnabled(selector.grid.canChoose)
+    choose:SetTooltip(selector.grid.canChoose and "Costs one change" or "No changes left this round")
 
     local panel = vgui.Create("DPanel", details)
     panel:Dock(FILL)
-    panel:DockMargin(10, 8, 10, 10)
+    panel:DockMargin(3, 3, 3, 0)
+    panel:DockPadding(12, 8, 12, 10)
+    local stage = vgui.Create("Panel", panel)
+    stage:Dock(TOP)
+    local preview = modelPreview(stage, true)
+    preview:ShowModel(data.model)
+    function panel:PerformLayout(w, h)
+        stage:SetTall(math.min(w-24, math.floor(h*0.47)))
+    end
+    function stage:PerformLayout(w, h)
+        preview:SetSize(h, h)
+        preview:SetPos(math.floor((w-h)/2), 0)
+    end
+
     local scroll = vgui.Create("DScrollPanel", panel)
     scroll:Dock(FILL)
-    scroll:DockMargin(12, 10, 12, 10)
-    local function label(value, font)
-        local text = vgui.Create("DLabel", scroll)
-        text:Dock(TOP)
-        text:DockMargin(0, 0, 6, 8)
-        text:SetFont(font)
-        text:SetTextColor(ink)
-        text:SetWrap(true)
-        text:SetAutoStretchVertical(true)
-        text:SetText(value)
+    local function line(text, font)
+        local lbl = label(scroll, text, font)
+        lbl:Dock(TOP)
+        lbl:DockMargin(0, 0, 6, 8)
+        lbl:SetWrap(true)
+        lbl:SetAutoStretchVertical(true)
     end
-    label(data.name, "PH_SelectorTitle")
-    label("Max health  " .. data.health .. " HP\nWeight  " .. data.weight ..
-          "\nMaterial  " .. data.material, "PH_SelectorCard")
-    label(data.lore, "DermaDefault")
-    label(data.model, "DermaDefault")
+    line(data.name, "DermaLarge")
+    local stats = vgui.Create("Panel", scroll)
+    stats:Dock(TOP)
+    stats:DockMargin(0, 0, 6, 8)
+    local keys = label(stats, "Max health\nMaterial\nWeight", "DermaDefaultBold")
+    keys:SizeToContents()
+    keys:Dock(LEFT)
+    keys:DockMargin(0, 0, 14, 0)
+    stats:SetTall(keys:GetTall())
+    label(stats, data.health .. " HP\n" .. data.material .. "\n" .. data.weight):Dock(FILL)
+    line(data.lore)
+    line(data.model)
+    local path = button(scroll, "Copy model path", "page_copy", function()
+        SetClipboardText(data.model)
+        surface.PlaySound("buttons/button14.wav")
+    end)
+    path:Dock(TOP)
+    path:SetTall(24)
+end
+
+local function displayName(data)
+    return (data.name:gsub("^Map Prop:%s*", ""):gsub("^Prop:%s*", ""))
 end
 
 local function fitName(name, width)
-    surface.SetFont("PH_SelectorCard")
+    surface.SetFont("DermaDefaultBold")
     if surface.GetTextSize(name) <= width then return name end
     for i = #name-1, 1, -1 do
         local shortened = name:sub(1, i) .. "..."
@@ -126,110 +214,192 @@ end
 local function createCard(grid)
     local card = vgui.Create("DButton", grid)
     card:SetText("")
-    local preview = vgui.Create("DModelPanel", card)
-    preview:Dock(FILL)
-    preview:DockMargin(8, 8, 8, 70)
-    preview:SetMouseInputEnabled(false)
-    preview:SetFOV(34)
+    local preview = modelPreview(card)
+    local name = label(card, "", "DermaDefaultBold")
+    name:SetContentAlignment(5)
+    local heart = vgui.Create("DImage", card)
+    heart:SetImage("icon16/heart.png")
+    heart:SetSize(16, 16)
+    local hp = label(card, "")
+    local map = vgui.Create("DImage", card)
+    map:SetImage("icon16/map.png")
+    map:SetSize(16, 16)
+    map:SetPos(6, 6)
 
-    function preview:LayoutEntity(ent)
-        local angle = Angle(0, RealTime()*25 % 360, 0)
-        ent:SetAngles(angle)
-        -- Keep models with an off-center origin on the turntable.
-        local center = Vector(self.center.x, self.center.y, self.center.z)
-        center:Rotate(angle)
-        ent:SetPos(-center)
-    end
-
-    function card:Bind(data, width)
+    function card:Bind(data, w, h)
+        if self.data == data and self.cardW == w and self.cardH == h then return end
+        self.cardW, self.cardH = w, h
         if self.data ~= data then
-            self:SetTooltip(data.name)
-            preview:SetModel(data.model)
-            local ent = preview:GetEntity()
-            if IsValid(ent) then
-                local low, high = ent:GetRenderBounds()
-                preview.center = (low + high) * 0.5
-                local distance = math.max(6, (high-low):Length()*0.5) * 2.8
-                preview:SetLookAt(vector_origin)
-                preview:SetCamPos(Vector(distance, distance, distance*0.45))
-            end
+            self.data = data
+            preview:ShowModel(data.model)
+            map:SetVisible(data.name:find("^Map Prop:") ~= nil)
         end
-        if self.data ~= data or self.width ~= width then
-            self.data, self.width = data, width
-            local mapName = data.name:match("^Map Prop:%s*(.+)$")
-            self.prefix = mapName and "Map Prop" or nil
-            self.caption = fitName(mapName or data.name, width-24)
-            self.hp = data.health .. " HP"
-        end
+        local health = data.health .. " HP"
+        local description = health .. "  ·  " .. data.material
+        surface.SetFont("DermaDefault")
+        hp:SetText(surface.GetTextSize(description) <= w-32 and description or health)
+        hp:SizeToContents()
+        local size = math.min(w-10, h-46)
+        preview:SetSize(size, size)
+        preview:SetPos(math.floor((w-size)/2), math.floor((h-40-size)/2))
+        name:SetText(fitName(displayName(data), w-12))
+        name:SetPos(0, h-41)
+        name:SetSize(w, 18)
+        local left = math.floor((w-hp:GetWide()-20)/2)
+        heart:SetPos(left, h-22)
+        hp:SetPos(left+20, h-14-math.floor(hp:GetTall()/2))
     end
 
-    function card:Paint(w, h)
-        surface.SetDrawColor(paper)
-        surface.DrawRect(0, 0, w, h)
-        if self:IsHovered() then surface.SetDrawColor(90, 150, 220)
-        else surface.SetDrawColor(140, 140, 140) end
-        surface.DrawOutlinedRect(0, 0, w, h)
-        surface.SetDrawColor(200, 200, 200)
-        surface.DrawRect(8, h-66, w-16, 58)
-        surface.SetDrawColor(105, 105, 105)
-        surface.DrawOutlinedRect(8, h-66, w-16, 58)
-        local function line(text, y)
-            draw.SimpleText(text, "PH_SelectorCard", w/2, y, ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-        end
-        if self.prefix then line(self.prefix, h-53) end
-        line(self.caption, self.prefix and h-37 or h-46)
-        line(self.hp, self.prefix and h-21 or h-28)
-    end
-
+    -- Scrolling can reuse a button between mouse press and release.
+    function card:OnDepressed() self.pressedData = self.data end
     function card:DoClick()
+        if self.Depressed and self.pressedData ~= self.data then return end
         if grid.canChoose then send("PH_SelectorChoose", self.data.id)
         else showInfo(self.data) end
     end
-    function card:DoRightClick() showInfo(self.data) end
+    function card:DoRightClick()
+        if self.Depressed and self.pressedData ~= self.data then return end
+        showInfo(self.data)
+    end
     return card
+end
+
+local function toolbar(frame, models, filter)
+    local row = vgui.Create("Panel", frame)
+    row:Dock(TOP)
+    row:DockMargin(3, 3, 3, 8)
+
+    local search = vgui.Create("DTextEntry", row)
+    frame.search = search
+    search:SetPlaceholderText("Search props, materials or paths")
+    search:SetUpdateOnType(true)
+    local clear = vgui.Create("DImageButton", row)
+    clear:SetImage("icon16/cross.png")
+    clear:SetSize(16, 16)
+    clear:SetTooltip("Clear search")
+    clear:SetVisible(false)
+    function clear:DoClick()
+        search:SetText("")
+        search:OnChange()
+        search:RequestFocus()
+    end
+
+    local material = vgui.Create("DComboBox", row)
+    frame.material = material
+    material:SetSortItems(false)
+    material:AddChoice("All materials", "", true)
+    local seen, materials = {}, {}
+    for _, item in ipairs(models) do
+        if not seen[item.material] then
+            seen[item.material] = true
+            materials[#materials+1] = item.material
+        end
+    end
+    table.sort(materials)
+    for _, value in ipairs(materials) do material:AddChoice(value, value) end
+
+    local sort = vgui.Create("DComboBox", row)
+    frame.sort = sort
+    sort:SetSortItems(false)
+    sort:AddChoice("Catalog order", "catalog", true)
+    sort:AddChoice("Name (A-Z)", "name")
+    sort:AddChoice("Lowest HP", "low")
+    sort:AddChoice("Highest HP", "high")
+
+    function row:PerformLayout(w)
+        local compact = w < 570
+        local offset = compact and 0 or w-302
+        local width = compact and math.floor((w-6)/2) or 166
+        local y = compact and 32 or 0
+        self:SetTall(y+26)
+        local searchW = compact and w or offset-6
+        search:SetSize(searchW - (clear:IsVisible() and 22 or 0), 26)
+        clear:SetPos(searchW-19, 5)
+        material:SetPos(offset, y)
+        material:SetSize(width, 26)
+        sort:SetPos(offset+width+6, y)
+        sort:SetSize(w-offset-width-6, 26)
+    end
+    row:SetTall(26)
+    function search:OnChange()
+        clear:SetVisible(self:GetText() ~= "")
+        row:InvalidateLayout()
+        filter()
+    end
+    material.OnSelect = filter
+    sort.OnSelect = filter
 end
 
 -- Keep only enough DModelPanels for the visible rows. Reuse their slots
 -- as rows scroll off screen, even when the catalogue has hundreds of items.
 local function catalogue(frame, models, usesLeft)
-    local search = vgui.Create("DTextEntry", frame)
-    frame.search = search
-    search:Dock(TOP)
-    search:DockMargin(14, 0, 14, 8)
-    search:SetTall(28)
-    search:SetPlaceholderText("Search by name, material or model path")
-    search:SetUpdateOnType(true)
+    local cards, filtered = {}, {}
+    local lastW, lastH, lastRow
+    local scroll
+    local function filter()
+        local needle = frame.search:GetText():lower():match("^%s*(.-)%s*$")
+        local _, material = frame.material:GetSelected()
+        local _, sort = frame.sort:GetSelected()
+        filtered = {}
+        for _, item in ipairs(models) do
+            local haystack = (item.name .. " " .. item.material .. " " .. item.model):lower()
+            if (material == "" or material == item.material) and haystack:find(needle, 1, true) then
+                filtered[#filtered+1] = item
+            end
+        end
+        if sort ~= "catalog" then
+            table.sort(filtered, function(a, b)
+                if sort ~= "name" and a.health ~= b.health then
+                    if sort == "low" then return a.health < b.health end
+                    return a.health > b.health
+                end
+                local x, y = displayName(a):lower(), displayName(b):lower()
+                if x == y then return a.id < b.id end
+                return x < y
+            end)
+        end
+        local count = #filtered == #models and #models or #filtered .. " of " .. #models
+        frame:SetTitle("Prop Selector  (" .. count .. (#models == 1 and " prop)" or " props)"))
+        scroll:GetVBar():SetScroll(0)
+        lastRow = nil
+    end
 
-    local scroll = vgui.Create("DScrollPanel", frame)
+    toolbar(frame, models, filter)
+    local panel = vgui.Create("DPanel", frame)
+    panel:Dock(FILL)
+    panel:DockMargin(3, 0, 3, 0)
+    panel:DockPadding(6, 6, 6, 6)
+    scroll = vgui.Create("DScrollPanel", panel)
     scroll:Dock(FILL)
-    scroll:DockMargin(14, 0, 14, 14)
     local grid = vgui.Create("Panel", scroll)
     grid:Dock(TOP)
+    frame.grid = grid
     grid.canChoose = usesLeft > 0
-    local cards, filtered = {}, models
-    local stride = 206
-    local lastW, lastH, lastRow
-    local empty = vgui.Create("DLabel", grid)
-    empty:Dock(TOP)
-    empty:SetTall(42)
+    local empty = label(grid, #models == 0 and "No eligible props available" or "No matching props")
+    empty:Dock(FILL)
     empty:SetContentAlignment(5)
 
     function grid:Think()
-        local w, h = self:GetWide(), scroll:GetTall()
+        local gap = 6
+        local w = self:GetWide() - (scroll:GetVBar().Enabled and gap or 0)
+        local h = scroll:GetTall()
+        if w < 1 or h < 1 then return end
+        local visible = math.Clamp(math.floor((h+gap)/142), 1, 5)
+        local stride = math.min(214, math.floor((h+gap)/visible))
         local row = math.floor(scroll:GetVBar():GetScroll() / stride)
-        if w < 1 or h < 1 or (w == lastW and h == lastH and row == lastRow) then return end
+        if w == lastW and h == lastH and row == lastRow then return end
         lastW, lastH, lastRow = w, h, row
 
-        local columns = math.Clamp(math.floor((w+8)/144), 1, 8)
-        local width = math.floor((w+8)/columns)-8
+        local columns = math.Clamp(math.floor((w+gap)/144), 1, 8)
+        local pitch = (w+gap)/columns
         local rows = math.ceil(#filtered / columns)
-        self:SetTall(math.max(42, rows * stride - 8))
+        self:SetTall(math.max(h, rows * stride - gap))
         empty:SetVisible(#filtered == 0)
-        empty:SetText(#models == 0 and "No eligible props available" or "No matching props")
         local slots = (math.ceil(h / stride)+1) * columns
         local first = row * columns + 1
         local last = math.min(#filtered, first + slots - 1)
-        for i, card in ipairs(cards) do
+        -- Resizing at the end of the list can leave gaps in the slot pool.
+        for i, card in pairs(cards) do
             if card.index < first or card.index > last or (card.index-1) % slots + 1 ~= i then
                 card:SetVisible(false)
             end
@@ -238,82 +408,75 @@ local function catalogue(frame, models, usesLeft)
             local slot = (i-1) % slots + 1
             local card = cards[slot] or createCard(self)
             cards[slot], card.index = card, i
-            card:SetSize(width, stride-8)
-            card:SetPos(((i-1)%columns)*(width+8), math.floor((i-1)/columns)*stride)
-            card:Bind(filtered[i], width)
+            local col = (i-1) % columns
+            local x = math.floor(col*pitch)
+            local width = math.floor((col+1)*pitch)-x-gap
+            card:SetSize(width, stride-gap)
+            card:SetPos(x, math.floor((i-1)/columns)*stride)
+            card:Bind(filtered[i], width, stride-gap)
             card:SetVisible(true)
         end
     end
 
-    function search:OnChange()
-        local needle = self:GetText():lower():match("^%s*(.-)%s*$")
-        filtered = {}
-        for _, item in ipairs(models) do
-            local haystack = (item.name .. " " .. item.material .. " " .. item.model):lower()
-            if haystack:find(needle, 1, true) then filtered[#filtered+1] = item end
-        end
-        scroll:GetVBar():SetScroll(0)
-        lastRow = nil
-        grid:Think()
+    filter()
+end
+
+local function footer(frame, usesLeft)
+    local row = vgui.Create("Panel", frame)
+    row:Dock(BOTTOM)
+    row:DockMargin(3, 8, 18, 3)
+    row:SetTall(28)
+
+    local status = vgui.Create("DLabel", row)
+    status:SetFont("DermaDefaultBold")
+    status:SetText(usesLeft .. (usesLeft == 1 and " change" or " changes") .. " left")
+    status:SetBright(true)
+    status:SizeToContents()
+    local hint = vgui.Create("DLabel", row)
+    hint:SetText(usesLeft > 0 and "Click to choose. Right-click for details." or "Click a prop to see its details.")
+    hint:SizeToContents()
+    local toggle = vgui.Create("DCheckBoxLabel", row)
+    toggle:SetText("P shortcut")
+    toggle:SetConVar("ph_propselector_p_bind")
+    toggle:SizeToContents()
+
+    local replace = button(row, "Replace aimed prop", "arrow_switch", function() send("PH_SelectorReplace") end)
+    replace:SetTooltip("Take the place of the prop in your sights. Costs one change.")
+    replace:SetEnabled(usesLeft > 0)
+    local reset = button(row, "Reset to Kleiner", "arrow_undo", function() send("PH_SelectorReset") end)
+    reset:SetTooltip("Return to Kleiner at your current health percentage. Costs one change.")
+    reset:SetEnabled(usesLeft > 0)
+
+    function row:PerformLayout(w)
+        local compact = w < 748
+        self:SetTall(compact and 56 or 28)
+        status:SetPos(2, math.floor((24-status:GetTall())/2))
+        local start = status:GetWide()+20
+        local checkX = w-toggle:GetWide()-(compact and 0 or 306)
+        toggle:SetPos(checkX, math.floor((24-toggle:GetTall())/2))
+        hint:SetVisible(start+hint:GetWide()+8 < checkX)
+        hint:SetPos(start, math.floor((24-hint:GetTall())/2))
+        local width = compact and math.floor((w-6)/2) or 142
+        local y = compact and 28 or 0
+        replace:SetPos(w-width*2-6, y)
+        replace:SetSize(width, 28)
+        reset:SetPos(w-width, y)
+        reset:SetSize(width, 28)
     end
 end
 
 local function open(usesLeft, models)
     if IsValid(selector) then selector:Close() end
-    selector = window("Prop Selector", 780, 700, 420, 400)
+    -- Leave the original bottom HUD visible when the screen has room.
+    selector = window("Prop Selector", 960, math.Clamp(ScrH()-176, 456, 740), 420, 384)
+    selector.round = GetGlobalInt("RoundNumber", 0)
     function selector:OnClose()
         if IsValid(details) then details:Close() end
         selector = nil
         surface.PlaySound("garrysmod/ui_return.wav")
     end
     surface.PlaySound("garrysmod/ui_click.wav")
-    local header = vgui.Create("DPanel", selector)
-    header:Dock(TOP)
-    header:DockMargin(14, 10, 14, 8)
-    header:SetTall(66)
-
-    local title = vgui.Create("DLabel", header)
-    title:Dock(TOP)
-    title:DockMargin(12, 6, 12, 0)
-    title:SetTall(30)
-    title:SetFont("PH_SelectorTitle")
-    title:SetTextColor(ink)
-    title:SetText("Prop Selector")
-    local status = vgui.Create("DLabel", header)
-    status:Dock(TOP)
-    status:DockMargin(12, 0, 12, 0)
-    status:SetTall(22)
-    status:SetTextColor(ink)
-    status:SetText(usesLeft .. (usesLeft == 1 and " change" or " changes") .. " left    Right-click for details")
-    local toggle = vgui.Create("DCheckBoxLabel", header)
-    toggle:SetText("P shortcut")
-    toggle:SetTextColor(ink)
-    toggle:SetConVar("ph_propselector_p_bind")
-    toggle:SizeToContents()
-    function header:PerformLayout(w)
-        toggle:SetPos(w-toggle:GetWide()-12, 13)
-    end
-
-    local row = vgui.Create("Panel", selector)
-    row:Dock(TOP)
-    row:DockMargin(14, 0, 14, 8)
-    row:SetTall(36)
-    local function action(label, tooltip, message)
-        local button = vgui.Create("DButton", row)
-        button:SetText(label)
-        button:SetTooltip(tooltip)
-        button:SetEnabled(usesLeft > 0)
-        button.DoClick = function() send(message) end
-        return button
-    end
-    local replace = action("Replace Looked-At Prop", "Take the place of the prop in your sights. Costs one change.", "PH_SelectorReplace")
-    local reset = action("Reset to Default (Kleiner)", "Return to Kleiner at your current health percentage. Costs one change.", "PH_SelectorReset")
-    function row:PerformLayout(w, h)
-        local width = math.floor((w-8)/2)
-        replace:SetSize(width,h)
-        reset:SetPos(w-width,0)
-        reset:SetSize(width,h)
-    end
+    footer(selector, usesLeft)
     catalogue(selector, models, usesLeft)
 end
 
@@ -340,7 +503,10 @@ hook.Add("Think", "PH_SelectorKey", function()
     local down = input.IsKeyDown(KEY_P)
     local pressed = down and not wasDown
     wasDown = down
-    if IsValid(selector) and not canOpen() then selector:Close() return end
+    if IsValid(selector) and (not canOpen() or selector.round ~= GetGlobalInt("RoundNumber", 0)) then
+        selector:Close()
+        return
+    end
     if not pressed or not bind:GetBool() or gui.IsGameUIVisible() then return end
     if chat.IsOpen and chat.IsOpen() then return end
     local focus = vgui.GetKeyboardFocus()

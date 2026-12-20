@@ -55,11 +55,11 @@ The [disguise measurements and test instructions](docs/disguises.md) cover the m
 
 ## Prop Selector
 
-As a living Prop, press **P** or type **!propselector**. Search by name, material or model path. Right-click a card for details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
+As a living Prop, press **P** or type **!propselector**. Search by name, material or model path. Filter by material or sort by name or maximum HP. Right-click a prop for a larger preview and details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
 
-Aim at a nearby stationary object and use **Replace Looked-At Prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
+Aim at a nearby stationary object and use **Replace aimed prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
 
-Choose **Reset to Default (Kleiner)** to return to the original Prop player model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
+Choose **Reset to Kleiner** to return to the original Prop player model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
 
 ## Getting unstuck
 
