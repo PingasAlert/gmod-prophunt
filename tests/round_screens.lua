@@ -30,12 +30,13 @@ function ui:SetSize(a,b) self.w,self.h=a,b end
 function ui:GetWide() return self.w end
 function ui:GetTall() return self.h end
 function ui:SetText(s) self.text=tostring(s) end
+function ui:SetContentAlignment(align) self.align=align end
 function ui:SetFont(name)
     -- A label can have the right text but render blank with an unavailable font.
     assert(name=="DermaLarge" or name=="DermaDefault" or name=="DermaDefaultBold",name)
 end
 local function noop() end
-for method in ("SetImage SetDark SetContentAlignment SetBackgroundColor"):gmatch("%S+") do ui[method]=noop end
+for method in ("SetImage SetDark SetBackgroundColor"):gmatch("%S+") do ui[method]=noop end
 
 local function global(key,default)
     if state[key]==nil then return default end
@@ -72,6 +73,9 @@ local function check(expected)
     local ending=state.RoundResult~=0
     assert(p.hint:IsVisible()~=ending and p.hunters:IsVisible()==ending and p.props:IsVisible()==ending)
     assert(p.round.text=="Round "..state.RoundNumber)
+    assert(p.title.align==5 and 2*p.title.x+p.title.w==p.header.w,"title off center")
+    assert(p.icon.x+p.icon.w<=p.title.x and p.title.x+p.title.w<=p.round.x,"header items overlap")
+    assert(p.round.align==6 and p.round.x+p.round.w==p.header.w-p.icon.x,"uneven header margins")
     if ending then
         assert(p.hunters.score.text==tostring(scores[H]) and p.props.score.text==tostring(scores[P]),"wrong scores")
     end

@@ -62,8 +62,10 @@ local function setup()
     panel.icon = vgui.Create("DImage", panel.header)
     panel.icon:SetPos(12, 10)
     panel.icon:SetSize(16, 16)
-    panel.title = label(panel.header, 36, 0, width-144, 36, "DermaLarge", 4)
-    panel.round = label(panel.header, width-108, 0, 96, 36, "DermaDefaultBold", 6)
+    -- Equal space on each side keeps the title centered over the objective.
+    local margin = 84
+    panel.title = label(panel.header, margin, 0, width-2*margin, 36, "DermaLarge", 5)
+    panel.round = label(panel.header, width-margin, 0, margin-12, 36, "DermaDefaultBold", 6)
     panel.hint = label(panel, 8, 36, width-16, 34, "DermaDefault", 5)
     panel.hunters = scoreBox(panel, TEAM_HUNTERS, 8)
     panel.props = scoreBox(panel, TEAM_PROPS, width/2+4)
