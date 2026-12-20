@@ -10,6 +10,8 @@ include("cl_prop_orbit.lua")
 include("cl_keybinds.lua")
 include("cl_selector.lua")
 include("cl_scoreboard.lua")
+include("cl_settings_requests.lua")
+include("cl_server_settings.lua")
 include("cl_main_menu.lua")
 include("cl_taunts.lua")
 

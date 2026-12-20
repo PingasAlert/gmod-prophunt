@@ -190,6 +190,9 @@ local function addPages(frame, gm)
     paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to Kleiner uses one change. Copying an object with Use is free.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
+    if not frame.joining and gm:CanEditServerSettings() then
+        gm:AddServerSettingsTab(frame)
+    end
 end
 
 local function secondsText(n)
@@ -367,7 +370,7 @@ local function open(gm, joining)
     local baseThink = frame.Think
     function frame:Think()
         baseThink(self)
-        if GetGlobalBool("InGamemodeVote", false) then
+        if GetGlobalBool("InGamemodeVote", false) or (self.settings and not gm:CanEditServerSettings()) then
             self.skipPicker = true
             self:Close()
             return

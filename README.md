@@ -32,6 +32,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
 - **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and shows your current Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
+- **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
 
 From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
@@ -302,6 +303,28 @@ Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua` and `lua tests/taunt_c
 
 The gamemode owns the [shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.
 
+### Server settings in F1
+
+After joining, press **F1 → Server settings** as the listen-server host or a superadmin. This tab works on LAN and public servers without ULX or the developer add-on. The server checks access on every request. A temporary `phdev_grant` gives access only to the LAN developer menu.
+
+Edit the numbers and choose **Apply to map**. The tab shows the latest applied values, including changes waiting for the next round. **Server rules** continues to show the active round.
+
+| Setting | When the change takes effect |
+| --- | --- |
+| Wrong prop penalty and Hunter kill bonus | Immediately |
+| Taunt cooldown | On the next taunt. A running cooldown keeps its original duration. |
+| Auto-taunt interval | Immediately. Set it to 0 to turn off automatic taunts. |
+| Hunter health, SMG grenades, round time and hiding time | At the start of the next round |
+| Between rounds | At the next break |
+
+**Defaults** previews the original game values. **Revert** undoes your edits. **Reload** discards your draft and fetches the latest server values. If another admin changes the settings first, the server rejects the outdated edit and displays the newer values for review.
+
+Changes last until the next map load or restart. Saving the shared profile still requires the [server console](#persistent-settings). The [LAN developer menu](#lan-developer-menu) keeps the round clock and movement bounds tools.
+
+Run `lua tests/main_menu.lua`, `lua tests/server_settings_client.lua`, `lua tests/settings_requests.lua` and `lua tests/server_settings.lua` from the repository root with Lua 5.4. To check both menus in game, keep F1 open while another admin applies a change in `!phdev`. Try applying the older draft and verify that F1 shows the newer settings.
+
+### Persistent settings
+
 The server uses the original defaults unless a map script or a server profile overrides them. To set persistent defaults, put a JSON object in `garrysmod/data/prop_hunt/settings.json` on the server. All keys are optional. Omitted keys use the map's defaults.
 
 ```json
@@ -338,7 +361,7 @@ Use these commands in the **dedicated server console**. The LAN and public launc
 | --- | --- |
 | `ph_config_show` | Print active values and the values queued for the next round. |
 | `ph_config_save` | Persist all applied settings, including queued changes, for future maps and restarts. Keep the last different profile in `settings_previous.json`. |
-| `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing and loadout changes follow the same rules as Apply. Reopen any existing menu to see updated values. |
+| `ph_config_reload` | Read the profile again, or return to map defaults if the file is absent. Timing and loadout changes follow the same rules as Apply. Use **Reload** in F1 or reopen the LAN developer menu to see updated values. |
 
 The profile stays outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
 

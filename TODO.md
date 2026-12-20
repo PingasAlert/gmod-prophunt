@@ -123,8 +123,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ## Phase 5 — Customization and administration
 
-- [ ] Built-in server configuration menu. The LAN developer menu is already available.
-- [ ] Map voting.
+- [x] 5.1 Built-in [server settings in F1](README.md#server-settings-in-f1).
+  - [x] Let hosts and superadmins edit all nine settings without ULX or the LAN developer add-on.
+  - [x] Validate revisions and permissions on the server. Keep shared profile changes in the server console.
+  - [x] Check immediate and next-round changes, stale edits and recovery after a timeout.
+- [ ] 5.2 Map voting.
 - [ ] Map-specific configurations.
 - [ ] Custom taunt support.
 - [ ] Roll the Dice.

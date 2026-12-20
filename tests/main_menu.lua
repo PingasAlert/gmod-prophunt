@@ -65,6 +65,11 @@ local function newClient()
         RoundPostLength=5,SelectClass=true,PHGuide={hunters="Lose 5 HP.",props="Hide for 30 seconds.",light="Flashlight"}}
     function gm:GetTimeLimit() return limit end
     function gm:GetGameTimeLeft() return left end
+    function gm:CanEditServerSettings() return me.canEdit end
+    function gm:AddServerSettingsTab(frame)
+        assert(valid(frame.tabs) and not frame.settings)
+        frame.settings=create("DPanel",frame.tabs)
+    end
     function gm:PropHuntTeamChoice() return true end
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
     local env=setmetatable({
@@ -144,7 +149,7 @@ for _,close in ipairs({true,false}) do
     gm:ShowHelp()
     f=refresh(gm)
     gm:ShowHelp()
-    assert(refresh(gm)==f and not f.joining and f.teams:GetText()=="Change Team")
+    assert(refresh(gm)==f and not f.joining and not f.settings and f.teams:GetText()=="Change Team")
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))
     expect(close and "" or "teams")
@@ -273,4 +278,24 @@ me.observer=false
 refresh(gm).selector:DoClick()
 expect("ph_propselector")
 assert(not valid(f))
-print("PASS main menu, welcome, F1, spectator bindings, time limits, voting and selector availability")
+
+-- Keep the welcome flow free of admin controls, including for the host.
+me.canEdit=true
+gm:ShowSplash()
+f=refresh(gm)
+assert(f.joining and not f.settings)
+f:Close()
+expect("seensplash,teams")
+gm:ShowHelp()
+f=refresh(gm)
+local settings=assert(f.settings)
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    assert(refresh(gm,0).settings==settings and valid(settings))
+end
+me.canEdit=false
+f:Think()
+assert(not valid(settings) and not gm.PHMainMenu,"access lost with settings open")
+gm:ShowHelp()
+assert(not refresh(gm).settings)
+print("PASS main menu, welcome, F1, server settings access, spectator bindings, voting and selector availability")
