@@ -95,9 +95,11 @@ local function event(name,bits,...)
     receivers["PH_Spray"..name]()
     assert(#widths==0 and #data==0, "unread fields in "..name)
 end
-local function expect(name,id,tint)
+local function expect(name,id,tint,motion)
     assert(sent and sent.name=="PH_Spray"..name and sent[1]==id)
-    if id then assert(#sent==2 and sameColor(sent[2],tint)) else assert(#sent==0) end
+    if id then
+        assert(#sent==3 and sameColor(sent[2],tint) and sent[3]==(motion or 2))
+    else assert(#sent==0) end
     sent=nil
 end
 local net={
@@ -111,7 +113,7 @@ local net={
     end,
     Start=function(name) assert(not out and not sent) out={name=name} end,
     WriteUInt=function(value,bits)
-        assert(#out==0 and bits==8)
+        assert(#out==0 and bits==8 or #out==2 and bits==3 and value>=1 and value<=7)
         out[#out+1]=value
     end,
     WriteColor=function(c,alpha)
@@ -140,6 +142,7 @@ load("sh_sprays",env)
 local s=gm.PHSprays
 assert(#s.Catalog==16 and s.StockCount==16 and s.Personal==1 and s.Catalog[2].name=="Bullseye")
 assert(s.Cooldown==20 and s.Range==192 and s.Size==38)
+assert(s.DefaultMotion==2 and table.concat(s.Motions,",")=="Still,Pulse,Spin,Sway,Bounce,Slide,Orbit")
 local stock={}
 for i=2,s.StockCount do
     local logo=s.Catalog[i]
@@ -213,9 +216,10 @@ s.Place(20,tint)
 s.Place(2,0)
 s.Place(2,transparent)
 s.Place(2,{r=0,g=0,b=0,a=255})
+for _,bad in ipairs({0,-1,8,2.5,"2",false}) do s.Place(2,tint,bad) end
 assert(not sent)
-s.Place(18,tint)
-expect("Place",18,tint)
+s.Place(18,tint,1)
+expect("Place",18,tint,1)
 event("Status",{2},true,150,1,"Placed")
 assert(s.HasActive and s.NextTime==150 and frame.action==1 and frame.message=="Placed")
 s.Place(3,tint)
@@ -225,8 +229,8 @@ expect("Remove")
 event("Status",{2},false,150,2,"Removed")
 assert(not s.HasActive and not s.CanPlace() and frame.action==2)
 now,pl.team=150,2
-s.Place(s.Personal,tint)
-expect("Place",s.Personal,tint)
+s.Place(s.Personal,tint,7)
+expect("Place",s.Personal,tint,7)
 event("Status",{2},false,0,3,"No room")
 assert(frame.action==3 and frame.message=="No room" and not s.CanPlace())
 now=now+0.31
@@ -236,15 +240,17 @@ expect("Place",16,tint)
 
 local origin,wall,floor=V(0,0,0),V(0,-1,0),V(0,0,1)
 local diagonal=V(.6,-.8,0)
-local function add(id,index,normal,shade,...)
-    event("Add",{16,8,9},id,index,shade or tint,origin,normal.x,normal.y,normal.z,90,147,...)
+local function add(id,index,normal,shade,player,motion)
+    local extra=player and {player,motion or 2} or {motion or 2}
+    event("Add",{16,8,9,3},id,index,shade or tint,origin,normal.x,normal.y,normal.z,90,147,table.unpack(extra))
 end
+local shown
 local function render(expected,...)
-    draws=0
+    draws,shown=0,{}
     hooks.PostDrawTranslucentRenderables(...)
-    assert(not camera and draws==expected)
+    assert(not camera and draws==expected and not sent and not out)
 end
-function s.Draw(i,x,y,size,time,shade,player)
+function s.Draw(i,x,y,size,time,shade,player,motion)
     assert(camera and x==0 and y==0 and size==256 and time==now-147 and sameColor(shade,tint))
     if i==s.Personal then assert(player==owner) else assert(player==nil) end
     if not s.Available(i,player) then return end
@@ -255,13 +261,14 @@ function s.Draw(i,x,y,size,time,shade,player)
     else
         assert(camera.ang.right:DistToSqr(V(1,0,0))<1e-8)
     end
-    art,draws=i,draws+1
+    assert(s.Motions[motion])
+    art,draws,shown[i]=i,draws+1,motion
 end
 local _,down=s.Axes(wall,140)
 assert(down:DistToSqr(V(0,0,-1))<1e-8)
 _,down=s.Axes(floor,90)
 assert(down:DistToSqr(V(0,-1,0))<1e-8)
-add(1,2,wall)
+add(1,2,wall,nil,nil,1)
 render(0,true,false,false)
 render(0,false,true,false)
 render(0,false,false,true)
@@ -274,23 +281,24 @@ eye=V(0,-3100,60)
 render(0)
 eye=V(0,-70,60)
 render(1)
-assert(art==2)
-add(2,4,floor)
+assert(art==2 and shown[2]==1)
+add(2,4,floor,nil,nil,3)
 render(2)
+assert(shown[2]==1 and shown[4]==3)
 event("Delete",{16},1)
 render(1)
 assert(art==4)
 add(2,16,diagonal)
 render(1)
-assert(art==16)
+assert(art==16 and shown[16]==2)
 
 -- A personal spray may arrive before the engine finishes downloading it.
 -- Only personal packets carry an entity. Never substitute LocalPlayer's art.
-add(2,s.Personal,wall,tint,owner)
+add(2,s.Personal,wall,tint,owner,7)
 render(0)
 owner.ready=true
 render(1)
-assert(art==s.Personal)
+assert(art==s.Personal and shown[art]==7)
 owner.removed=true
 add(2,s.Personal,wall,tint,owner)
 owner.removed=false
@@ -307,14 +315,20 @@ for _,index in ipairs({17,20,255}) do
 end
 add(2,2,wall,transparent)
 render(0)
-add(2,18,wall)
+for _,bad in ipairs({0,8}) do
+    add(2,2,wall,nil,nil,bad)
+    add(3,s.Personal,wall,tint,owner,bad)
+    render(0)
+end
+add(2,18,wall,nil,nil,4)
 render(1)
-assert(art==18)
+assert(art==18 and shown[art]==4)
 now=now+0.4
 render(1)
-add(2,19,wall)
+assert(shown[18]==4)
+add(2,19,wall,nil,nil,5)
 render(1)
-assert(art==19)
+assert(art==19 and shown[art]==5)
 event("Catalog",{7},0)
 render(0)
 event("Status",{2},true,170,0,"")
@@ -322,14 +336,15 @@ event("Clear",{})
 assert(not s.HasActive and s.NextTime==170)
 refresh()
 render(0)
-add(3,2,wall)
+add(3,2,wall,nil,nil,6)
 event("Status",{2},true,170,0,"")
 hooks.OnReloaded()
 expect("Sync")
 hooks.OnReloaded()
 assert(not sent and s.HasActive)
 render(1)
+assert(shown[2]==6)
 event("Clear",{})
 assert(not s.HasActive)
 render(0)
-print("PASS spray resources, shortcuts, RGBA placement, cooldowns, personal owners, late downloads, render passes and cleanup")
+print("PASS spray resources, shortcuts, RGBA and motion placement, cooldowns, personal owners, late downloads, render passes and cleanup")

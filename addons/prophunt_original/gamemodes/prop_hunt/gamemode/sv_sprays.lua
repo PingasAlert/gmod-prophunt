@@ -43,6 +43,7 @@ local function sendSpray(id, mark, recipient)
     net.WriteUInt(mark.yaw, 9)
     net.WriteFloat(mark.start)
     if mark.index == s.Personal then net.WriteEntity(mark.owner) end
+    net.WriteUInt(mark.motion, 3)
     if recipient then net.Send(recipient) else net.Broadcast() end
 end
 
@@ -89,11 +90,13 @@ local function visibleColor(tint)
         and byte(tint.a) and tint.a > 0
 end
 
-function GM:PlaceSpray(pl, index, tint)
+function GM:PlaceSpray(pl, index, tint, motion)
     if not IsValid(pl) or not pl:IsPlayer() then return false end
     if not s.Catalog[index] or not visibleColor(tint) then
         return deny(pl, "Choose a spray and a visible color.")
     end
+    if motion == nil then motion = s.DefaultMotion end
+    if not s.Motions[motion] then return deny(pl, "Choose a spray motion.") end
     local now, side = CurTime(), pl:Team()
     if not self:InRound() or self.IsEndOfGame or not pl:Alive() or pl:IsObserver()
         or (side ~= TEAM_HUNTERS and side ~= TEAM_PROPS) then
@@ -121,7 +124,7 @@ function GM:PlaceSpray(pl, index, tint)
         owned[pl] = id
     end
     sprays[id] = {
-        pos=pos, normal=normal, yaw=yaw, index=index, start=now,
+        pos=pos, normal=normal, yaw=yaw, index=index, start=now, motion=motion,
         tint=Color(tint.r, tint.g, tint.b, tint.a),
         owner=index == s.Personal and pl or nil
     }
@@ -177,8 +180,11 @@ net.Receive("PH_SpraySync", function(bits, pl)
 end)
 
 net.Receive("PH_SprayPlace", function(bits, pl)
-    if bits ~= 40 or not ready(pl, "PHNextSprayPlace", 0.25) then return end
-    GAMEMODE:PlaceSpray(pl, net.ReadUInt(8), net.ReadColor(true))
+    -- Clients still on the original 40-bit layout get the default pulse.
+    if (bits ~= 43 and bits ~= 40) or not ready(pl, "PHNextSprayPlace", 0.25) then return end
+    local index, tint = net.ReadUInt(8), net.ReadColor(true)
+    local motion = bits == 43 and net.ReadUInt(3) or s.DefaultMotion
+    GAMEMODE:PlaceSpray(pl, index, tint, motion)
 end)
 
 net.Receive("PH_SprayRemove", function(bits, pl)

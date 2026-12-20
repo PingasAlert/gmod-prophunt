@@ -173,6 +173,42 @@ assert(render(1,0,remote).path=="temp/1234abcd" and writes==2)
 cvars.cl_allowdownload=false
 files["materials/temp/23456789.vtf"]=true
 assert(render(1,0).path=="temp/23456789")
+
+-- Sample a full revolution. A rotated corner must never reach a surface
+-- outside the square verified by the placement traces.
+local x,y,width,angle
+function env.surface.DrawTexturedRectRotated(cx,cy,w,h,rotation)
+    assert(w==h and w>0)
+    x,y,width,angle=cx-52,cy+26,w,rotation
+    local a=math.rad(rotation)
+    local half=w/2*(math.abs(math.sin(a))+math.abs(math.cos(a)))
+    assert(math.max(math.abs(x),math.abs(y))+half<=50.00001)
+end
+function env.surface.DrawTexturedRect(left,top,w,h)
+    env.surface.DrawTexturedRectRotated(left+w/2,top+h/2,w,h,0)
+end
+local function near(a,b) return math.abs(a-b)<0.00001 end
+assert(#s.Motions==7 and s.Motions[s.DefaultMotion]=="Pulse")
+for id,name in ipairs(s.Motions) do
+    local positions={}
+    for tick=0,360 do
+        width=nil
+        s.Draw(2,52,-26,100,tick/60,tint,nil,id)
+        assert(width)
+        if name=="Still" then assert(width==100 and x==0 and y==0 and angle==0)
+        elseif name=="Pulse" then assert(near(x,0) and near(y,0) and angle==0 and width>=90)
+        elseif name=="Spin" then assert(x==0 and y==0 and near(angle,tick%360))
+        elseif name=="Sway" then assert(x==0 and y==0 and math.abs(angle)<=10)
+        elseif name=="Bounce" then assert(near(x,0) and angle==0)
+        elseif name=="Slide" then assert(near(y,0) and angle==0)
+        elseif name=="Orbit" then assert(near(x*x+y*y,100) and angle==0)
+        else error(name) end
+        positions[("%.2f/%.2f/%.2f/%.2f"):format(x,y,width,angle)]=true
+    end
+    local count=0
+    for _ in pairs(positions) do count=count+1 end
+    assert(name=="Still" and count==1 or name~="Still" and count>100,name)
+end
 shutdown()
 assert(not files[temp] and deletes==2)
 print("PASS personal spray privacy, Source cache checks, temporary VTF cleanup, depth, frame and tint playback")

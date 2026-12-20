@@ -133,19 +133,47 @@ hook.Add("PostRender", "PH_SprayStencils", function()
     end
 end)
 
-function s.Draw(index, cx, cy, size, time, tint, owner)
+-- The placement trace checks one square. Leave space inside it for travel
+-- and, for a full spin, for the diagonal at 45 degrees.
+local function drawMotion(motion, x, y, size, t)
+    local name = s.Motions[motion or s.DefaultMotion]
+    local side = size
+    if name == "Spin" then
+        side = size * 0.70
+        surface.DrawTexturedRectRotated(x, y, side, side, (t * 60) % 360)
+        return
+    elseif name == "Sway" then
+        side = size * 0.84
+        surface.DrawTexturedRectRotated(x, y, side, side, 10 * math.sin(t * 2.4))
+        return
+    elseif name == "Bounce" then
+        local phase = (t * 0.85) % 1
+        y = y + size * 0.1 * (1 - 8 * phase * (1 - phase))
+        side = size * 0.80
+    elseif name == "Slide" then
+        x = x + size * 0.1 * math.sin(t * 2)
+        side = size * 0.80
+    elseif name == "Orbit" then
+        x = x + size * 0.1 * math.cos(t * 2)
+        y = y + size * 0.1 * math.sin(t * 2)
+        side = size * 0.80
+    elseif name == "Pulse" then
+        side = size * (0.95 + 0.05 * math.cos(t * 3))
+    end
+    surface.DrawTexturedRect(x-side/2, y-side/2, side, side)
+end
+
+function s.Draw(index, cx, cy, size, time, tint, owner, motion)
     if tint.a <= 0 then return end
     local mat, frames = material(index, owner)
     if not mat then return end
-    -- VMT proxies animate themselves. Personal VTFs can have multiple
-    -- frames. Pulse within the tested footprint without changing opacity.
+    -- Still stops movement of the artwork, not frames in an animated texture.
     if frames and frames > 1 then mat:SetInt("$frame", math.floor(time*10) % frames) end
     if index > s.Personal and index <= s.StockCount and tint.r+tint.g+tint.b < 765 then
         local item = s.Catalog[index]
         if item.stencil then mat = item.stencil else pending[item] = true end
     end
-    local side = size * (0.95 + 0.05 * math.cos(time * 3))
     surface.SetMaterial(mat)
     surface.SetDrawColor(tint.r, tint.g, tint.b, tint.a)
-    surface.DrawTexturedRect(cx-side/2, cy-side/2, side, side)
+    drawMotion(motion, cx, cy, size, time)
 end

@@ -16,6 +16,8 @@ function color.__eq(a,b) return a.r==b.r and a.g==b.g and a.b==b.b and a.a==b.a 
 local white, faint, custom = Color(255,255,255,255),Color(0,127,255,1),Color(31,9,200,188)
 local H,P,now,start = 1,2,100,100
 local s = {Size=38,Range=192,Cooldown=20,Catalog={},Personal=1}
+s.Motions={"Still","Pulse","Spin","Sway","Bounce","Slide","Orbit"}
+s.DefaultMotion=2
 for i=1,70 do s.Catalog[i]=i end
 local gm = {PHSprays=s,active=true}
 function gm:InRound() return self.active end
@@ -106,12 +108,20 @@ local env=setmetatable({
     util={TraceLine=trace,AddNetworkString=function(name) registered[name]=true end},
     net={
         Receive=function(name,fn) assert(registered[name]) receive[name]=fn end,
-        ReadUInt=function(n) return assert(input[n]) end,
-        ReadColor=function(alpha) assert(alpha==true and isColor(input.tint)) return input.tint end,
+        ReadUInt=function(n)
+            assert(n==8 and not input.indexRead or n==3 and input.tintRead)
+            input.indexRead=true
+            return assert(input[n])
+        end,
+        ReadColor=function(alpha)
+            assert(input.indexRead and alpha==true and isColor(input.tint))
+            input.tintRead=true
+            return input.tint
+        end,
         Start=function(name) assert(registered[name] and not msg) msg={name=name} end,
         WriteUInt=function(v,n)
             assert(v>=0 and v<2^n and v%1==0)
-            local bits=msg.name=="PH_SprayStatus" and 2 or ({16,8,[8]=9})[#msg+1]
+            local bits=msg.name=="PH_SprayStatus" and 2 or ({16,8,[8]=9,[10]=3,[11]=3})[#msg+1]
             assert(n==bits,"unexpected bit width") write(v)
         end,
         WriteColor=function(c,alpha) assert(isColor(c) and alpha==true and #msg==2) write(c) end,
@@ -122,9 +132,10 @@ local env=setmetatable({
 },{__index=_G})
 assert(loadfile(root.."sv_sprays.lua","t",env))()
 env.TEAM_HUNTERS,env.TEAM_PROPS=H,P
-local function place(pl,index,tint,bits)
+local function place(pl,index,tint,bits,motion)
     input={[8]=index,tint=tint}
-    receive.PH_SprayPlace(bits or 40,pl)
+    if bits~=40 then input[3]=motion or s.DefaultMotion end
+    receive.PH_SprayPlace(bits or 43,pl)
     input=nil
 end
 local function status(pl,action,has,deadline)
@@ -134,9 +145,10 @@ local function status(pl,action,has,deadline)
     if deadline then assert(m[2]==deadline) end
     empty()
 end
-local function mark(index,tint,normal,time,recipient,owner)
+local function mark(index,tint,normal,time,recipient,owner,motion)
     local m=pop("Add",recipient)
-    assert(#m==(index==s.Personal and 10 or 9) and m[10]==owner)
+    assert(#m==(index==s.Personal and 11 or 10) and m[#m]==(motion or s.DefaultMotion))
+    if index==s.Personal then assert(m[10]==owner) end
     assert(m[2]==index and m[3]==tint and m[9]==time)
     assert(m[5]==normal.x and m[6]==normal.y and m[7]==normal.z)
     assert(m[4]:DistToSqr(normal==wall and V(130,0,64) or V(0,0,0))==0)
@@ -158,6 +170,8 @@ place(bot,1,white)
 place(p,1,white,12)
 place(p,1,white,39)
 place(p,1,white,41)
+place(p,1,white,42)
+place(p,1,white,44)
 remove(1,p)
 sync(8,p)
 empty()
@@ -168,13 +182,17 @@ empty()
 now=102
 place(h,70,Color(255,255,255,0))
 status(h,3,false)
-local function reject(pl,index,tint)
-    assert(not gm:PlaceSpray(pl,index or 1,tint or white))
+local function reject(pl,index,tint,motion)
+    assert(not gm:PlaceSpray(pl,index or 1,tint or white,motion))
     status(pl,3,false)
 end
 reject(p)
 reject(h)
+now=129
+place(p,2,white,43,0)
+status(p,3,false)
 now=130
+for _,bad in ipairs({0,-1,8,2.5,"2",false}) do reject(h,1,white,bad) end
 reject(h,71)
 reject(h,1,4) -- legacy tint index
 reject(h,1,{r=0,g=1,b=2,a=255})
@@ -215,14 +233,14 @@ for _,bad in ipairs({"hole","door","tilt","step"}) do
 end
 fault=nil
 local submitted=Color(0,127,255,1)
-place(p,s.Personal,submitted)
+place(p,s.Personal,submitted,43,7)
 submitted.a=0 -- changing a reusable color must not change the stored spray
 supported()
-local pid=mark(s.Personal,faint,wall,130,nil,p)
+local pid=mark(s.Personal,faint,wall,130,nil,p,7)
 status(p,1,true,150)
-place(h,2,custom)
+place(h,2,custom,43,1)
 supported()
-local hid=mark(2,custom,floor,130)
+local hid=mark(2,custom,floor,130,nil,nil,1)
 assert(hid~=pid)
 status(h,1,true,150)
 local previous=calls
@@ -243,8 +261,8 @@ local function syncBoth(pl)
     sync(0,pl)
     pop("Clear",pl)
     for _=1,2 do
-        if queue[1][1]==pid then assert(mark(s.Personal,faint,wall,130,pl,p)==pid)
-        else assert(mark(2,custom,floor,130,pl)==hid) end
+        if queue[1][1]==pid then assert(mark(s.Personal,faint,wall,130,pl,p,7)==pid)
+        else assert(mark(2,custom,floor,130,pl,nil,1)==hid) end
     end
     status(pl,0,pl==p)
 end
@@ -254,14 +272,18 @@ assert(viewer.catalog==1)
 empty()
 p.dead,p.side=false,P
 now=150
+place(p,2,white,43,0)
+status(p,3,true,150)
+syncBoth(p)
+now=150.5
 fault=function(tr) tr.HitSky=true end
 place(p,2,white)
 status(p,3,true)
-syncBoth(p)
+syncBoth(viewer)
 fault=nil
 now=151
-place(p,70,custom)
-assert(mark(70,custom,wall,151)==pid)
+place(p,70,custom,43,4)
+assert(mark(70,custom,wall,151,nil,nil,4)==pid)
 status(p,1,true,171)
 p.dead=true
 remove(0,p)
@@ -300,7 +322,7 @@ gm:ResetSprays()
 pop("Clear")
 assert(not gm:PlaceSpray(bot,2,white))
 empty()
-place(a,1,white)
+place(a,1,white,40) -- legacy packet, no motion field
 mark(1,white,wall,172,nil,a)
 status(a,1,true,192)
 hooks.PreCleanupMap()
@@ -314,4 +336,4 @@ now=173
 sync(0,a)
 pop("Clear",a)
 status(a,0,false,192)
-print("PASS moving sprays, RGBA, personal owner privacy, wall and floor coverage, release, replacement, cooldowns, late sync and cleanup")
+print("PASS moving sprays, motion and legacy defaults, RGBA, personal owner privacy, placement, cooldowns, late sync and cleanup")

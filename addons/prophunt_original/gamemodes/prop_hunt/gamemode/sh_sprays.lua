@@ -2,6 +2,9 @@
 -- which local materials are available for this map.
 local s = {Size=38, Range=192, Cooldown=20, Personal=1, Catalog={}}
 GM.PHSprays = s
+-- Stable three-bit IDs shared by the picker and placed sprays.
+s.Motions = {"Still", "Pulse", "Spin", "Sway", "Bounce", "Slide", "Orbit"}
+s.DefaultMotion = 2
 s.Catalog[s.Personal] = {name="My GMod spray", key="personal"}
 -- Stable slots across clients even if a player is missing mounted content.
 local logos = {

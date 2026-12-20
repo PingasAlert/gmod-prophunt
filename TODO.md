@@ -156,11 +156,13 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Show Hunter trails and accessories after release. Keep Prop trails visible only to their owner.
   - [x] Check purchases, previews, free switching, respawns and real eliminations on an isolated game.
 - [x] Add [player model selection](README.md#player-models) to F1 and let Props use their Hunter model in a T-pose on spawn and reset.
+  - [x] Align the arms and wrists with palms down and check bone rotation as well as reach.
 - [x] 5.8 [Moving sprays](README.md#moving-sprays).
   - [x] Offer the player's own GMod spray, 15 stock logos and a separate gallery for server artwork.
   - [x] Let players choose any RGB tint and adjust opacity with a live preview.
   - [x] Anchor sprays to clear wall and floor surfaces and show them to everyone until the round ends.
   - [x] Check placement, replacement, cooldowns, late sync and cleanup in local Garry's Mod.
+  - [x] Preview and save seven motion choices and keep each animation inside its placement square.
 - [x] 5.9 [Chat tags](README.md#chat-tags).
   - [x] Preview and buy five cosmetic tags with GPoints. Save one equipped tag independently of other cosmetics.
   - [x] Show Admin and Superadmin tags automatically using current permissions. Keep staff tags out of the shop.

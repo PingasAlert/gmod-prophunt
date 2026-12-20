@@ -7,23 +7,34 @@ AddCSLuaFile("shared.lua")
 include("shared.lua")
 
 
--- Keep the standing legs and torso used by shot traces. In a ValveBiped
--- arm the local X axis runs down the limb. Align the upper arm with the
--- side of the body, then straighten each child relative to its parent.
+local function relativeRotation(child, parent)
+	local _, rotation = WorldToLocal(vector_origin, child, vector_origin, parent)
+	return rotation
+end
+
+-- Keep the standing legs and torso used by shot traces. A ValveBiped's
+-- local X runs down the arm. Match its roll as well so the elbows face
+-- back and the palms face down, with both thumbs toward the front.
 local function poseArms(prop, pose)
 	local angles = {}
 	for _, side in ipairs({"L", "R"}) do
-		local target = prop:GetRight() * (side == "L" and -1 or 1)
+		local sign = side == "L" and 1 or -1
+		local outward = prop:GetRight() * -sign
+		local arm = outward:AngleEx(prop:GetUp() * sign)
+		local hand = outward:AngleEx(prop:GetForward() * sign)
+		local oldParent, newParent = angle_zero, angle_zero
 		for _, part in ipairs({"UpperArm", "Forearm", "Hand"}) do
 			local bone = prop:LookupBone("ValveBiped.Bip01_" .. side .. "_" .. part)
 			local matrix = bone and prop:GetBoneMatrix(bone)
 			if not matrix then return end
 			local original = matrix:GetAngles()
-			local axis = WorldToLocal(target, angle_zero, vector_origin, original)
-			local delta = axis:Angle()
-			delta:Normalize()
-			angles[bone] = delta
-			target = original:Forward()
+			local target = part == "Hand" and hand or arm
+			-- Manipulation is relative to the idle bone, and each child
+			-- already inherits the rotation applied to its parent.
+			local idle = relativeRotation(original, oldParent)
+			local desired = relativeRotation(target, newParent)
+			angles[bone] = relativeRotation(desired, idle)
+			oldParent, newParent = original, target
 		end
 	end
 	for bone, delta in pairs(angles) do

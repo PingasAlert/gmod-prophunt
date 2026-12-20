@@ -45,7 +45,7 @@ Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu act
 
 After joining, open **F1 → Player model** to jump to the top of **Controls**. You can also type **!models** in chat or run `ph_models` in the console. Search by name or path and click a model to preview and select it. Changes apply on your next spawn.
 
-Hunters start with **Random (classic four)**, which picks Combine, Prison Guard, Elite or Police. Props start as Kleiner in a T-pose. Check **Use my Hunter model as a Prop** to use your selection in the same pose. With Random, Props reuse your last Hunter model or draw one if needed. [Reset to default](docs/disguises.md#reset-to-default) always restores the model you started that life with.
+Hunters start with **Random (classic four)**, which picks Combine, Prison Guard, Elite or Police. Props start as Kleiner in a T-pose with arms extended to the sides and palms down. Check **Use my Hunter model as a Prop** to use your selection in the same pose. With Random, Props reuse your last Hunter model or draw one if needed. [Reset to default](docs/disguises.md#reset-to-default) always restores the model you started that life with.
 
 Prop Hunt saves both choices on your computer and leaves `cl_playermodel` alone. In the console, set `ph_hunter_model` to a listed name, such as `ph_hunter_model "police"`, or use `ph_hunter_model ""` for Random. Set `ph_prop_use_hunter_model` to `1` to match your Hunter model or `0` for Kleiner.
 
@@ -350,7 +350,9 @@ Aim at a flat wall or floor within 192 units. Press **G** or open **F1 → Movin
 
 Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your selection, tint and opacity are saved locally.
 
-Personal sprays rely on Garry's Mod's own spray downloads. Players who disable them or lack the owner's file won't see that image. The gamemode sends the choice and color. Each client looks up the [player's spray identifier](https://wiki.facepunch.com/gmod/Player%3AGetPlayerInfo) and reads the artwork from its game files. If only the downloaded `.dat` exists, the client keeps a temporary VTF under `data/prop_hunt/sprays/` until it leaves the map. Static logos pulse in place and animated textures also play their frames.
+Choose **Motion** at the bottom of the menu to preview **Still**, **Pulse** (the default), **Spin**, **Sway**, **Bounce**, **Slide** or **Orbit**. Spin turns the image in place. Orbit moves it in a circle while keeping it upright. Still keeps the artwork fixed and lets animated textures play their frames. The menu remembers your choice. To change the motion of an existing spray, choose a new one and click **Replace spray** when the cooldown ends.
+
+Personal sprays rely on Garry's Mod's own spray downloads. Players who disable them or lack the owner's file won't see that image. Each client looks up the [player's spray identifier](https://wiki.facepunch.com/gmod/Player%3AGetPlayerInfo) and reads the artwork from its game files. If only the downloaded `.dat` exists, the client keeps a temporary VTF under `data/prop_hunt/sprays/` until it leaves the map.
 
 Living Hunters and Props can place sprays after Hunter release. Exit orbit mode first. The server checks that the whole 38-unit square fits on a fixed surface. Floor designs face the player who placed them. The artwork animates in place and everyone can see it, even after its owner dies.
 

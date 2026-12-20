@@ -1,6 +1,7 @@
 local sprays = GM.PHSprays
 local design = CreateClientConVar("ph_spray_design", "", true, false)
 local tint = CreateClientConVar("ph_spray_color", "255 255 255 255", true, false)
+local motion = CreateClientConVar("ph_spray_motion", sprays.Motions[sprays.DefaultMotion], true, false)
 local perPage = 6
 local grid = Material("gui/alpha_grid.png", "nocull")
 
@@ -63,6 +64,8 @@ local function layout(f)
     -- Preserve the hue, alpha and four numeric controls at 640x480.
     f.mixer:SetPalette(height >= 184)
     place(f.remove, 8, h-36, 128, 28)
+    place(f.motionLabel, 148, h-36, 48, 28)
+    place(f.motionBox, 198, h-36, 160, 28)
     place(f.place, w-228, h-36, 130, 28)
     place(f.cancel, w-92, h-36, 84, 28)
 end
@@ -158,7 +161,7 @@ local function gallery(f)
             end
         end
         if f.available then
-            sprays.Draw(f.index, w/2, h/2, math.min(w,h)-12, CurTime(), f.tint)
+            sprays.Draw(f.index, w/2, h/2, math.min(w,h)-12, CurTime(), f.tint, nil, f.motion)
         else
             local text = f.index == sprays.Personal and "No personal spray" or "Not installed"
             draw.SimpleText(text, "DermaDefaultBold", w/2, h/2, color_black, 1, 1)
@@ -197,13 +200,31 @@ local function gallery(f)
         b:SetContentAlignment(2)
         function b:PaintOver(w, h)
             if self.available then
-                sprays.Draw(self.index, w/2, (h-16)/2, math.min(w,h-16)-10, CurTime(), f.tint)
+                sprays.Draw(self.index, w/2, (h-16)/2, math.min(w,h-16)-10, CurTime(), f.tint, nil, f.motion)
             else
                 local text = self.index == sprays.Personal and "No spray" or "Not installed"
                 draw.SimpleText(text, "DermaDefault", w/2, (h-16)/2, color_black, 1, 1)
             end
             if self.index == f.index then outline(w, h) end
         end
+    end
+end
+
+local function motionPicker(f)
+    local saved = motion:GetString()
+    f.motion = sprays.DefaultMotion
+    f.motionLabel = label(f, "Motion", true, true)
+    f.motionBox = vgui.Create("DComboBox", f)
+    f.motionBox:SetSortItems(false)
+    for index, name in ipairs(sprays.Motions) do
+        f.motionBox:AddChoice(name)
+        if name == saved then f.motion = index end
+    end
+    f.motionBox:ChooseOptionID(f.motion)
+    function f.motionBox:OnSelect(index)
+        if not current(f) or not sprays.Motions[index] or f.motion == index then return end
+        f.motion = index
+        motion:SetString(sprays.Motions[index])
     end
 end
 
@@ -215,7 +236,7 @@ local function submit(f, remove)
     f.pending = remove and "Removing spray..." or "Placing spray..."
     f.untilTime = RealTime()+5
     update(f)
-    if remove then sprays.Remove() else sprays.Place(f.index, f.tint) end
+    if remove then sprays.Remove() else sprays.Place(f.index, f.tint, f.motion) end
 end
 
 function GM:OpenSprays()
@@ -235,6 +256,7 @@ function GM:OpenSprays()
     f.status = label(f.body, "")
     f.status:SetContentAlignment(6)
     f.remove = button(f, "Remove mine", "delete", function() submit(f, true) end)
+    motionPicker(f)
     f.place = button(f, "Place spray", "paintbrush", function() submit(f, false) end)
     f.cancel = button(f, "Close", "cross", function() f:Close() end)
     function f:RefreshCatalog()

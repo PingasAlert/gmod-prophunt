@@ -30,8 +30,19 @@ local function inspect(gm, hunter, pl)
     end
     local function bone(name, arm)
         local id = assert(prop:LookupBone("ValveBiped.Bip01_"..name), "missing "..name)
-        if arm then armIDs[id]=name end
-        return assert(prop:GetBoneMatrix(id), "missing matrix "..name):GetTranslation()
+        local matrix = assert(prop:GetBoneMatrix(id), "missing matrix "..name)
+        if arm then
+            armIDs[id]=name
+            -- A twisted limb can still pass every joint position and shot test.
+            local angles = matrix:GetAngles()
+            local side = name:sub(1, 1) == "L" and -1 or 1
+            local outward = angles:Forward():Dot(prop:GetRight()) * side
+            local right = name:sub(-4) == "Hand" and -prop:GetUp() or prop:GetForward()
+            local roll = angles:Right():Dot(right)
+            assert(outward > 0.9 and roll > 0.9,
+                ("%s orientation, outward %.3f, roll %.3f"):format(name, outward, roll))
+        end
+        return matrix:GetTranslation()
     end
     local function standing(path, hp)
         assert(prop:GetModel():lower()==path and prop.PHDefaultModel:lower()==path, "unexpected "..prop:GetModel())

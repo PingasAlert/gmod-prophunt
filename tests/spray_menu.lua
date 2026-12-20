@@ -1,5 +1,6 @@
 -- Lua 5.4. Exercise the Derma menu without changing real client settings.
 local s = {Catalog={}, StockCount=6, Personal=1, HasActive=false}
+s.Motions, s.DefaultMotion = {"Still","Pulse","Spin","Sway","Bounce","Slide","Orbit"}, 2
 local gm, ui, vars = {PHSprays=s}, {}, {}
 local sw, sh, now, voting = 640, 480, 0, false
 local calls, writes, notices, draws = {}, 0, 0, 0
@@ -29,6 +30,15 @@ function ui:SetColor(c) if self.ValueChanged then self:ValueChanged(c) end end
 function ui:SetPalette(b) self.palette=b end
 function ui:SetAlphaBar(b) self.alpha=b end
 function ui:SetWangs(b) self.numbers=b end
+function ui:SetSortItems(b) self.sorted=b end
+function ui:AddChoice(name)
+    self.choices=self.choices or {}
+    table.insert(self.choices,name)
+end
+function ui:ChooseOptionID(index)
+    self.text=assert(self.choices[index])
+    if self.OnSelect then self:OnSelect(index,self.text) end
+end
 
 local function color(r,g,b,a) return {r=r, g=g, b=b, a=a} end
 local function rgba(c) return ("%d %d %d %d"):format(c.r,c.g,c.b,c.a) end
@@ -37,13 +47,14 @@ local function catalog(n)
     for i=1,n do s.Catalog[i]={name="Design "..i, key="art"..i, custom=i>s.StockCount} end
 end
 function s.Available(i) return i~=8 and not (s.noSpray and i==s.Personal) end
-function s.Draw(i,x,y,size,time,tint)
+function s.Draw(i,x,y,size,time,tint,owner,motion)
     assert(s.Catalog[i] and s.Available(i) and tint==gm.PHSprayMenu.tint and time==now)
+    assert(owner==nil and s.Motions[motion] and motion==gm.PHSprayMenu.motion)
     assert(size>0 and x>=size/2 and y>=size/2)
     draws=draws+1
 end
 function s.CanPlace() return not s.blocked, s.blocked end
-function s.Place(i,tint) table.insert(calls, "place "..i.." "..rgba(tint)) end
+function s.Place(i,tint,motion) table.insert(calls, "place "..i.." "..rgba(tint).." "..s.Motions[motion]) end
 function s.Remove() table.insert(calls,"remove") end
 function s.Request() table.insert(calls,"sync") end
 local function time() return now end
@@ -73,6 +84,8 @@ local f=gm:OpenSprays()
 assert(gm:OpenSprays()==f and #calls==1 and calls[1]=="sync")
 assert(f.index==1 and f.next.hidden and f.place.enabled and not f.remove.enabled and writes==0)
 assert(f.mixer.class=="DColorMixer" and f.mixer.numbers and f.mixer.alpha)
+assert(f.motionBox.class=="DComboBox" and f.motionBox.sorted==false and f.motionBox.text=="Pulse")
+assert(f.motion==s.DefaultMotion and vars.ph_spray_motion.value=="Pulse" and #f.motionBox.choices==#s.Motions)
 assert(rgba(f.tint)=="255 255 255 255" and f.heading.text=="Garry's Mod sprays")
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     sw,sh=size[1],size[2]
@@ -84,10 +97,20 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     assert(f.mixer.h>=(f.mixer.palette and 175 or 92) and f.mixer.w>=225)
     assert(f.preview.y==f.mixer.y and f.preview.h==f.mixer.h)
     assert(f.preview.x+f.preview.w<f.mixer.x and f.tiles[1].y+f.tiles[1].h<f.name.y)
+    assert(f.motionBox.y==f.remove.y and f.motionLabel.y==f.remove.y and f.remove.y>f.body.y+f.body.h)
+    assert(f.remove.x+f.remove.w<f.motionLabel.x and f.motionLabel.x+f.motionLabel.w<f.motionBox.x)
+    assert(f.motionBox.x+f.motionBox.w<f.place.x and f.motionBox.w>=100)
+end
+for i,name in ipairs(s.Motions) do
+    f.motionBox:ChooseOptionID(i)
+    assert(f.motion==i and vars.ph_spray_motion.value==name and writes==i)
+    draws=0
+    check(f)
+    assert(draws==7 and #calls==1)
 end
 f.tiles[3]:DoClick()
 f.mixer:SetColor(color(48,96,140,227))
-assert(writes==2 and f.index==3 and rgba(f.tint)=="48 96 140 227")
+assert(writes==9 and f.index==3 and rgba(f.tint)=="48 96 140 227")
 assert(vars.ph_spray_color.value=="48 96 140 227")
 s.blocked="Hunters released in 10s"
 f:Think()
@@ -97,7 +120,7 @@ s.blocked=nil
 f.place:DoClick()
 f.place:DoClick()
 f:SprayStatus(0,"")
-assert(#calls==2 and calls[2]=="place 3 48 96 140 227" and f.pending and not f.place.enabled)
+assert(#calls==2 and calls[2]=="place 3 48 96 140 227 Orbit" and f.pending and not f.place.enabled)
 f:SprayStatus(3,"Aim at a wall.")
 assert(not f.pending and f.place.enabled and f.status.text=="Aim at a wall.")
 f.place:DoClick()
@@ -115,7 +138,9 @@ f=gm:OpenSprays()
 old:OnRemove()
 old.tiles[1]:DoClick()
 old.mixer:SetColor(color(1,2,3,4))
-assert(gm.PHSprayMenu==f and f.index==3 and rgba(f.tint)=="48 96 140 227" and writes==2)
+old.motionBox:ChooseOptionID(1)
+assert(f.motion==7 and f.motionBox.text=="Orbit" and vars.ph_spray_motion.value=="Orbit")
+assert(gm.PHSprayMenu==f and f.index==3 and rgba(f.tint)=="48 96 140 227" and writes==9)
 assert(f.remove.enabled and not f.place.enabled)
 f.remove:DoClick()
 assert(calls[#calls]=="remove" and not f.remove.enabled)
@@ -129,7 +154,7 @@ f.next:DoClick()
 f:RefreshCatalog()
 assert(f.page==2 and not f.tiles[2].enabled)
 f.tiles[2]:DoClick()
-assert(f.index==3 and writes==2)
+assert(f.index==3 and writes==9)
 f.tiles[1]:DoClick()
 assert(f.index==7 and f.heading.text:find("Server designs"))
 s.blocked=nil
@@ -139,9 +164,10 @@ assert(rgba(f.tint)=="255 0 155 0" and not f.place.enabled and f.status.text:fin
 f.place:DoClick()
 assert(count==#calls)
 f.mixer:SetColor(color(111,42,190,65))
+f.motionBox:ChooseOptionID(1)
 check(f)
 f.place:DoClick()
-assert(calls[#calls]=="place 7 111 42 190 65")
+assert(calls[#calls]=="place 7 111 42 190 65 Still")
 f:SprayStatus(3,"No room.")
 f.reset:DoClick()
 assert(rgba(f.tint)=="255 255 255 255" and vars.ph_spray_color.value=="255 255 255 255")
@@ -174,10 +200,13 @@ assert(f.page==4 and f.tiles[1].index==17 and f.heading.text:find("Server design
 f:Close()
 vars.ph_spray_color.value="-5 300 12 0"
 f=gm:OpenSprays()
+assert(f.motion==1 and f.motionBox.text=="Still" and writes==before)
 assert(rgba(f.tint)=="0 255 12 0" and not f.place.enabled)
 f:Close()
 vars.ph_spray_color.value="invalid color"
+vars.ph_spray_motion.value="unknown"
 f=gm:OpenSprays()
+assert(f.motion==s.DefaultMotion and f.motionBox.text=="Pulse" and writes==before)
 assert(rgba(f.tint)=="255 255 255 255" and writes==before)
 vars.ph_spray_design.value=""
 s.noSpray=true
@@ -190,4 +219,4 @@ assert(f.place.enabled)
 voting=true
 f:Think()
 assert(not gm.PHSprayMenu and not gm:OpenSprays())
-print("PASS stock and server spray galleries, RGB and opacity, resize, placement, removal, cooldown and recovery")
+print("PASS spray galleries, motion previews and preferences, RGBA, resize, placement, removal, cooldown and recovery")

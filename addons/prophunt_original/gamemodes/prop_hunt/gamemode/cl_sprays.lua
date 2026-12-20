@@ -21,13 +21,15 @@ function s.CanPlace()
     return true
 end
 
-function s.Place(index, tint)
-    if not s.CanPlace() or not s.Available(index) or not IsColor(tint) or tint.a <= 0 then return end
+function s.Place(index, tint, motion)
+    if motion == nil then motion = s.DefaultMotion end
+    if not s.Motions[motion] or not s.CanPlace() or not s.Available(index) or not IsColor(tint) or tint.a <= 0 then return end
     -- Don't retry a refused placement inside the server's request limit.
     retryAt = CurTime() + 0.3
     net.Start("PH_SprayPlace")
     net.WriteUInt(index, 8)
     net.WriteColor(tint, true)
+    net.WriteUInt(motion, 3)
     net.SendToServer()
 end
 
@@ -67,14 +69,15 @@ net.Receive("PH_SprayAdd", function()
     local normal = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat())
     local yaw, start = net.ReadUInt(9), net.ReadFloat()
     local owner = index == s.Personal and net.ReadEntity() or nil
+    local motion = net.ReadUInt(3)
     marks[id] = nil
-    if tint.a == 0 then return end
+    if tint.a == 0 or not s.Motions[motion] then return end
     if index == s.Personal then
         if not IsValid(owner) or not owner:IsPlayer() then return end
     elseif not s.Available(index) then return end
     local right = s.Axes(normal, yaw)
     marks[id] = {
-        index=index, owner=owner, tint=tint, start=start, pos=pos + normal * 0.18,
+        index=index, owner=owner, tint=tint, start=start, motion=motion, pos=pos + normal * 0.18,
         normal=normal, angles=right:AngleEx(normal)
     }
 end)
@@ -88,7 +91,7 @@ hook.Add("PostDrawTranslucentRenderables", "PH_Sprays", function(depth, sky, sky
     for _,mark in pairs(marks) do
         if mark.pos:DistToSqr(eye) < 3072*3072 and mark.normal:Dot(eye - mark.pos) > 0 then
             cam.Start3D2D(mark.pos, mark.angles, s.Size / pixels)
-            s.Draw(mark.index, 0, 0, pixels, now-mark.start, mark.tint, mark.owner)
+            s.Draw(mark.index, 0, 0, pixels, now-mark.start, mark.tint, mark.owner, mark.motion)
             cam.End3D2D()
         end
     end
