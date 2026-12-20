@@ -106,7 +106,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Show the camera mode, followed player and team while keeping the original round bar.
   - [x] Show current controls in the HUD and F1. Remind waiting players when they will spawn.
   - [x] Clear stale targets after deaths and disconnects. Hide the followed disguise in first person.
-- [ ] 4.9 Improve round-start and victory screens.
+- [x] 4.9 Improve [round-start and victory screens](README.md#round-starts-and-results).
+  - [x] Show the assigned role, round and objective until Hunter release or four seconds, whichever comes first.
+  - [x] Show both team scores for wins and draws. Skip rounds without a result.
+  - [x] Keep the original info bar and hide announcements behind TAB and menus.
 - [ ] 4.10 Add configurable keybinds.
 - [ ] 4.11 Support different resolutions and aspect ratios.
 
