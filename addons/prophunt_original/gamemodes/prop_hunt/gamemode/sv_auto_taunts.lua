@@ -32,23 +32,27 @@ local function draw(state, catalog)
     return catalog[state.last]
 end
 
-return function(catalog)
+return function(access)
     util.AddNetworkString("PH_TauntClock")
 
     local function update(pl, now, manual)
-        if #catalog == 0 or not GAMEMODE:InRound() or pl:Team() ~= TEAM_PROPS
+        local catalog = access.auto
+        if not GAMEMODE:InRound() or pl:Team() ~= TEAM_PROPS
             or not pl:Alive() or pl:IsObserver() then
             clear(pl)
             return
         end
 
         local state = pl.PHAutoTaunt
-        if not state or state.generation ~= GAMEMODE.PHRoundGeneration or state.catalog ~= catalog then
+        if not state or state.generation ~= GAMEMODE.PHRoundGeneration then
             state = {generation=GAMEMODE.PHRoundGeneration, catalog=catalog, bag={}, playingUntil=0}
             pl.PHAutoTaunt = state
+        elseif state.catalog ~= catalog then
+            -- Rebuild the shuffle without losing the deadline or interrupting a clip.
+            state.catalog, state.bag, state.last = catalog, {}, nil
         end
 
-        local interval = AUTO_TAUNT_DELAY
+        local interval = #catalog > 0 and AUTO_TAUNT_DELAY or 0
         if manual or state.interval ~= interval then
             -- A manual play or live interval edit starts a fresh wait. Never
             -- schedule another auto sound on top of the previous auto clip.

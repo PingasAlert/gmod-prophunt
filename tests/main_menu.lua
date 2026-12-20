@@ -71,6 +71,10 @@ local function newClient()
         assert(valid(frame.tabs) and not frame.settings)
         frame.settings=create("DPanel",frame.tabs)
     end
+    function gm:AddTauntAccessTab(frame)
+        assert(me.canEdit and frame.settings and not frame.joining)
+        frame.tauntAccess=create("DPanel",frame.tabs)
+    end
     function gm:PropHuntTeamChoice() return true end
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
     function gm:ShowMapVote() record("ballot") end
@@ -296,12 +300,13 @@ assert(not valid(f))
 me.canEdit=true
 gm:ShowSplash()
 f=refresh(gm)
-assert(f.joining and not f.settings)
+assert(f.joining and not f.settings and not f.tauntAccess)
 f:Close()
 expect("seensplash,teams")
 gm:ShowHelp()
 f=refresh(gm)
 local settings=assert(f.settings)
+assert(valid(f.tauntAccess))
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0).settings==settings and valid(settings))

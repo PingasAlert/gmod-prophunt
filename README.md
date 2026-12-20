@@ -277,7 +277,27 @@ Click a **star** to save or remove a taunt. Check **Favorites only** to narrow t
 
 Type part of a name, filename or folder in the search box. Search ignores capitalization and matches both spaces in the displayed name and underscores in the original filename. **Clear** removes the search text and keeps your current filter and sort order. If a filter hides your selection, select a visible taunt before playing.
 
-Favorites are saved on this computer and shared between Hunters and Props. The menu reads the original ULX favorites and keeps entries from other sound packs. Your stars and search have no effect on automatic taunts.
+Favorites are saved on this computer and shared between Hunters and Props. The menu reads the original ULX favorites and keeps entries from other sound packs and teams. If an Ogg and a WAV share a name, the menu shows their extensions and remembers each star separately. Your stars and search have no effect on automatic taunts.
+
+### Taunt access
+
+As the host or a superadmin, open **F1 → Taunt access** after joining. Each sound has three independent checkboxes.
+
+| Column | When checked |
+| --- | --- |
+| Hunters | Living Hunters can select the clip in the Taunt Menu. |
+| Props | Living Props can select it manually. |
+| Auto | The server can play it automatically for a living Prop or Prop bot. |
+
+New sounds start with all three boxes checked. For an automatic-only clip, leave just **Auto** checked. Clear all three boxes to disable playback. All installed sounds still register for download so you can enable them during a game.
+
+Search for a filename or folder, then click a column heading to change the entire set of matches, including rows below the screen. If every match is checked, clicking the heading clears that column. Otherwise it checks them all. **Clear** removes the search. **Reload** discards edits. **Save for all maps** applies every change, including hidden rows. If another admin saves first, review the updated list before editing again.
+
+Changing a team's manual choices closes its open Taunt Menus. Reopen the menu for the new list. Changes to **Auto** take effect on the next scheduled taunt. Clearing the last automatic sound stops the countdown.
+
+The server stores exceptions in `garrysmod/data/prop_hunt/taunt_access.json` and backs up the last different file as `taunt_access_previous.json`. Keys are lowercase paths relative to `sound/phe_taunts/`. Values add 1 for Hunters, 2 for Props and 4 for Auto. For example, `{"bells/chime.wav": 3, "whistle.ogg": 4}` lets either team select the chime and reserves the whistle for automatic playback. Zero disables all three uses. Omitted sounds allow all three.
+
+After editing the file by hand, run `ph_taunt_access_reload` in the server console. An invalid reload keeps the last working permissions. An invalid file at startup disables playback until corrected. This command only updates permissions. Restart after installing new audio files.
 
 ### Automatic taunts
 
@@ -293,11 +313,13 @@ Run `lua tests/auto_taunts.lua`, `lua tests/round_hud.lua` and `lua tests/phdev.
 
 ### Installing the sound pack
 
-Place the server's custom Ogg Vorbis files under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. The audio stays outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
+Place custom Ogg Vorbis or WAV files under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. Export WAVs as 8-bit or 16-bit integer PCM, mono or stereo, at 11,025, 22,050 or 44,100 Hz. The server logs and skips unsupported WAVs.
+
+Audio and access settings stay outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
 
 The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
 
-Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua` and `lua tests/taunt_client.lua` with Lua 5.4 to check sound discovery, playback rules and the menu.
+Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua`, `lua tests/taunt_client.lua`, `lua tests/taunt_access.lua` and `lua tests/taunt_access_client.lua` with Lua 5.4 to check sound discovery, playback rules and both menus.
 
 ## Map voting
 

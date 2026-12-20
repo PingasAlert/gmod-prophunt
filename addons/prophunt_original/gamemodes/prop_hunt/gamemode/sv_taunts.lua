@@ -1,8 +1,9 @@
 -- Manual playback for the project's custom Taunt Menu. Only the server
 -- selects the actual sound path and the player who emits it.
 local catalog = include("sv_taunt_catalog.lua")
+local access = include("sv_taunt_access.lua")(catalog)
 local installAutoTaunts = include("sv_auto_taunts.lua")
-local manualPlayed = installAutoTaunts(catalog)
+local manualPlayed = installAutoTaunts(access)
 
 util.AddNetworkString("PH_TauntOpen")
 util.AddNetworkString("PH_TauntList")
@@ -29,12 +30,13 @@ function GM:OpenTauntMenu(pl)
     -- Bind choices to this menu, life, round and version of the sound list.
     local token = (pl.PHLastTauntToken or 0) % 65535 + 1
     pl.PHLastTauntToken = token
-    pl.PHTauntOffer = {token=token, team=pl:Team(), round=self.PHRoundGeneration, catalog=catalog}
+    local choices = access.manual(pl:Team())
+    pl.PHTauntOffer = {token=token, team=pl:Team(), round=self.PHRoundGeneration, catalog=choices}
     net.Start("PH_TauntList")
     net.WriteUInt(token, 16)
     net.WriteFloat(remaining(pl))
-    net.WriteUInt(#catalog, 10)
-    for _, sound in ipairs(catalog) do
+    net.WriteUInt(#choices, 10)
+    for _, sound in ipairs(choices) do
         net.WriteString(sound.path)
         net.WriteUInt(math.floor(sound.duration * 10 + 0.5), 16)
     end
@@ -54,9 +56,9 @@ end)
 net.Receive("PH_TauntPlay", function(bits, pl)
     if bits ~= 34 or not IsValid(pl) or not eligible(pl) then return end
     local offer = pl.PHTauntOffer
-    if not offer or offer.catalog ~= catalog or offer.team ~= pl:Team()
+    if not offer or offer.catalog ~= access.manual(pl:Team()) or offer.team ~= pl:Team()
         or offer.round ~= GAMEMODE.PHRoundGeneration or offer.token ~= net.ReadUInt(16) then return end
-    local sound = catalog[net.ReadUInt(10)]
+    local sound = offer.catalog[net.ReadUInt(10)]
     if not sound then return end
     local pitch = math.Clamp(net.ReadUInt(8), 50, 255)
     local now = CurTime()

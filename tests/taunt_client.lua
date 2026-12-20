@@ -5,7 +5,7 @@ function me:Team() return self.side end
 function me:Alive() return not self.dead end
 function me:IsObserver() return self.observer end
 
-local receivers, sent, hooks = {}, {}, {}
+local receivers, sent, hooks, hints = {}, {}, {}, {}
 local packet, input
 local function read(kind)
     local field = assert(table.remove(input,1), "unexpected read")
@@ -153,6 +153,7 @@ end
 gm.PHKeys=keys
 local env=setmetatable({
     GM=gm,GAMEMODE=gm,CLIENT=true,TEAM_HUNTERS=1,TEAM_PROPS=2,net=net,
+    chat={AddText=function(message) hints[#hints+1]=message end},
     cookie=cookie,util=util,Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
     IsValid=valid,LocalPlayer=function() return me end,
     ScrW=function() return w end,ScrH=function() return h end,
@@ -428,6 +429,7 @@ assert(loadfile(path,"t",env))()
 f=open(58,0,true)
 f.favorites:SetValue(true)
 assert(f.noResults:IsVisible() and not f.play:IsEnabled() and writes==3)
+assert(f.noResults:GetText():find("Hunters") and f.status:GetText():find("team"))
 f:Close()
 f=open(59,0)
 first,second=f.list.Lines[1],f.list.Lines[2]
@@ -435,11 +437,60 @@ f.favorites:SetValue(true)
 visible(true,true)
 assert(writes==3)
 f:Close()
+
+-- Duplicate labels must distinguish formats without changing the server's
+-- playback index or the legacy keys used by the favorites cookie.
+local function mixed(token)
+    input={{16,token},{"float",0},{10,2},
+        {"string","phe_taunts/sub/Short.ogg"},{16,9},
+        {"string","phe_taunts/sub/Short.WaV"},{16,15}}
+    receivers.PH_TauntList()
+    assert(#input==0)
+    f=gm.PHTauntMenu
+    first,second=f.list.Lines[1],f.list.Lines[2]
+end
+mixed(62)
+assert(first.columns[1]=="sub/Short.ogg" and second.columns[1]=="sub/Short.WaV")
+assert(second.tooltip=="phe_taunts/sub/Short.WaV")
+assert(first.sort[1]=="sub/short.ogg" and second.sort[1]=="sub/short.wav")
+second.star:DoClick()
+assert(objects[saved]["sub/Short.WaV"] and objects[saved]["sub/Short.ogg"] and objects[saved]["other_pack.ogg"])
+f:Close()
+mixed(63)
+f.favorites:SetValue(true)
+visible(true,true)
+first.star:DoClick()
+visible(false,true)
+assert(objects[saved]["sub/Short.WaV"] and not objects[saved]["sub/Short.ogg"])
+f.favorites:SetValue(false)
+f.list:SortByColumn(1,true)
+typeQuery("short.wav")
+visible(false,true)
+focus=nil
+f.list:DoDoubleClick(second.id,second)
+expect("PH_TauntPlay,16/63,10/2,8/100")
+local function reset(token)
+    input={{16,token}}
+    receivers.PH_TauntReset()
+end
+f.pin:DoClick()
+reset(62)
+assert(valid(f) and f.pinned and #hints==0,"stale reset closed a newer menu")
+reset(63)
+assert(not valid(f) and gm.PHTauntMenu==nil and #hints==1 and hints[1]:find("Reopen"))
+reset(63)
+assert(#hints==1 and #sent==0,"reset of an already closed menu should be silent")
+me.side=2
+f=open(64,0,true)
+assert(f.noResults:GetText():find("Props") and not f.play:IsEnabled())
+reset(64)
+assert(not valid(f) and #hints==2 and writes==5)
+
 saved="malformed"
 assert(loadfile(path,"t",env))()
 f=open(60,0)
 first,second=f.list.Lines[1],f.list.Lines[2]
 f.favorites:SetValue(true)
 visible(false,false)
-assert(writes==3 and #sent==0,"invalid saved data should be ignored on load")
-print("PASS Taunt Menu layout, remapped input, sorted playback, cooldown, pinning, search and saved favorites")
+assert(writes==5 and #sent==0,"invalid saved data should be ignored on load")
+print("PASS Taunt Menu layout, remapped input, sorted playback, cooldown, pinning, search, WAV and Ogg favorites and access changes")

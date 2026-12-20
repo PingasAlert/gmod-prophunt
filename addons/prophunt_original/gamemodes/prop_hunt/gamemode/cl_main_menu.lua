@@ -192,6 +192,7 @@ local function addPages(frame, gm)
     paragraph(rules, gm.Name .. " by " .. gm.Author)
     if not frame.joining and gm:CanEditServerSettings() then
         gm:AddServerSettingsTab(frame)
+        gm:AddTauntAccessTab(frame)
     end
 end
 

@@ -46,7 +46,7 @@ local function update(frame)
     frame.pin:SetEnabled(keys.Enabled("taunts"))
     local status
     if frame.empty then
-        status = "No taunts available."
+        status = "No taunts available for your team."
     elseif remaining > 0 then
         status = "Next taunt in " .. remaining .. "s"
     elseif not ready then
@@ -90,7 +90,8 @@ local function loadFavorites()
     local favorites = {}
     if type(saved) == "table" then
         for path, value in pairs(saved) do
-            if value == true and type(path) == "string" and path:lower():sub(-4) == ".ogg"
+            local ext = type(path) == "string" and path:sub(-4):lower()
+            if value == true and (ext == ".ogg" or ext == ".wav")
                 and not path:find("..", 1, true) and not path:find("\\", 1, true) then
                 favorites[path] = true
             end
@@ -127,7 +128,7 @@ local function filter(frame, resetScroll)
     if matches == 0 then
         local hint = "No matches. Try a different search."
         if frame.empty then
-            hint = "This server has no taunts installed."
+            hint = "No taunts are available for " .. (frame.side == TEAM_PROPS and "Props." or "Hunters.")
         elseif favoritesOnly and starred == 0 then
             hint = "Turn off Favorites only and click a star to add a taunt."
         elseif favoritesOnly then
@@ -236,18 +237,27 @@ local function open(token, wait, count)
         sort(self, column, descending)
     end
     addFilters(frame)
+    local byName = {}
     for i = 1, count do
         local path, tenths = net.ReadString(), net.ReadUInt(16)
         local fileName = path:gsub("^phe_taunts/", "")
         local name = fileName:sub(1, -5):gsub("_", " ")
-        local row = list:AddLine(name, lengthText(tenths))
+        -- Show exact filenames when two clips would otherwise share a label.
+        local previous = byName[name:lower()]
+        if previous then
+            previous:SetColumnText(1, previous.fileName)
+            previous:SetSortValue(1, previous.fileName:lower())
+        end
+        local label = previous and fileName or name
+        local row = list:AddLine(label, lengthText(tenths))
+        byName[name:lower()] = row
         row.tauntIndex = i
         row.fileName = fileName
         row.searchText = fileName:lower() .. "\n" .. name:lower()
-        row:SetSortValue(1, name:lower())
+        row:SetSortValue(1, label:lower())
         row:SetSortValue(2, tenths)
         addStar(frame, row)
-        if #name > 55 then row:SetTooltip(path) end
+        row:SetTooltip(path)
     end
     function list:OnRowSelected(_, row)
         frame.selected = row
@@ -288,6 +298,13 @@ net.Receive("PH_TauntWait", function()
     if not IsValid(frame) or net.ReadUInt(16) ~= frame.token then return end
     frame.readyAt, frame.pendingUntil = CurTime() + net.ReadFloat(), 0
     update(frame)
+end)
+
+net.Receive("PH_TauntReset", function()
+    local frame = GAMEMODE.PHTauntMenu
+    if not IsValid(frame) or net.ReadUInt(16) ~= frame.token then return end
+    frame:Close()
+    chat.AddText("Taunt access changed. Reopen the Taunt Menu.")
 end)
 
 hook.Add("Think", "PH_TauntKey", function()

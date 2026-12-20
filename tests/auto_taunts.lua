@@ -53,6 +53,10 @@ local function fixture(delay, count, duration)
     }, {__index=_G})
     function env.include(name)
         if name=="sv_taunt_catalog.lua" then return catalog end
+        if name=="sv_taunt_access.lua" then
+            env.access = {manual=function() return catalog end, auto=catalog}
+            return function() return env.access end
+        end
         return assert(loadfile(root..name, "t", env))()
     end
     function env.add(side,bot)
@@ -193,4 +197,24 @@ prop=s.add(P)
 s.tick(100)
 s.tick(200)
 assert(#prop.plays==0 and (not prop.auto or prop.auto==0), "empty pack advertised playback")
+
+-- Manual-only taunts still get their HUD cooldown. Removing the last Auto
+-- permission clears the timer even when the clip is still playing.
+s=fixture(3,1,6)
+prop=s.add(P)
+local enabled=s.access.auto
+s.tick(100)
+s.tick(103)
+assert(#prop.plays==1 and prop.auto==112)
+s.access.auto={}
+s.tick(104)
+assert(prop.auto==0)
+s.GAMEMODE:OpenTauntMenu(prop)
+s.play(prop)
+assert(prop.manual==106 and prop.auto==0 and #prop.plays==2)
+s.access.auto=enabled
+s.tick(105)
+assert(prop.auto==112, "enabling auto overlapped an existing clip")
+s.tick(112)
+assert(#prop.plays==3)
 print("PASS automatic taunts, owner clocks, shuffle, bots, manual resets, live intervals and cancellations")
