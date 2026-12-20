@@ -1,0 +1,174 @@
+-- Exercise the production draw hooks without a renderer or a live server.
+local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+local H, P, S, eye = 1, 2, 1002, 4
+local gm, hooks, players, models = {}, {}, {}, {}
+local now, round, active, ended, result = 1, 1, true, false, 0
+local viewer, beam, material, draws = nil, nil, nil, 0
+local vec = {}
+local function vector(x,y,z) return setmetatable({x=x, y=y, z=z}, vec) end
+vec.__index = vec
+function vec.__add(a,b) return vector(a.x+b.x, a.y+b.y, a.z+b.z) end
+function vec:DistToSqr(b) return (self.x-b.x)^2 + (self.y-b.y)^2 + (self.z-b.z)^2 end
+
+local env = setmetatable({
+    GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S, OBS_MODE_IN_EYE=eye,
+    STUDIO_SHADOWDEPTHTEXTURE=1, STUDIO_SSAODEPTHTEXTURE=2, RENDERGROUP_OPAQUE=0,
+    bit={band=function(a,b) return a & b end}, HUNTER_BLINDLOCK_TIME=10,
+    math=setmetatable({Clamp=function(x,a,b) return math.max(a,math.min(x,b)) end}, {__index=math}),
+    player={GetAll=function() return players end}, LocalPlayer=function() return viewer end,
+    IsValid=function(ent) return ent and not ent.removed end, CurTime=function() return now end,
+    GetGlobalBool=function(name) if name=="InRound" then return active end return ended end,
+    GetGlobalInt=function(name) if name=="RoundNumber" then return round end return result end,
+    GetGlobalFloat=function(name) assert(name=="RoundStartTime") return 0 end,
+    hook={Add=function(event, _, fn) hooks[event]=fn end}, Vector=vector, Angle=vector,
+    Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a} end,
+    Material=function(name) return {name=name, IsError=function() return false end} end,
+    render={
+        SetMaterial=function(mat) material=mat.name end,
+        StartBeam=function(n) assert(not beam and n>=2 and n<=16) beam={n=n} end,
+        AddBeam=function(pos,w,uv,col) beam[#beam+1]={pos=pos,w=w,a=col.a} end,
+        EndBeam=function() assert(#beam==beam.n) end
+    }
+}, {__index=_G})
+function env.ClientsideModel(name, group)
+    assert(group==env.RENDERGROUP_OPAQUE)
+    local m = {name=name}
+    function m:SetNoDraw(b) self.hidden=b end
+    function m:DrawShadow(b) self.shadow=b end
+    function m:SetModelScale(s) self.scale=s end
+    function m:SetPos(v) self.pos=v end
+    function m:SetAngles(v) self.angles=v end
+    function m:SetupBones() self.ready=true end
+    function m:DrawModel()
+        assert(self.hidden and self.shadow==false and self.ready and not self.removed)
+        self.ready, draws = false, draws+1
+    end
+    function m:Remove() assert(not self.removed) self.removed=true end
+    models[#models+1]=m
+    return m
+end
+local function actor(side)
+    local pl = {side=side, trail=7, hat=14, x=0, mode=0, alpha=side==P and 0 or 255}
+    function pl:Alive() return not self.dead end
+    function pl:Team() return self.side end
+    function pl:IsObserver() return self.mode~=0 end
+    function pl:IsDormant() return self.dormant end
+    function pl:GetNoDraw() return self.hidden end
+    function pl:GetColor() return {a=self.alpha} end
+    function pl:ShouldDrawLocalPlayer() return self.thirdPerson end
+    function pl:GetObserverMode() return self.mode end
+    function pl:GetObserverTarget() return self.target end
+    function pl:GetNWInt(name)
+        assert(self.side~=P or self==viewer, "sampled someone else's Prop")
+        if name=="PH_ShopTrail" then return self.trail end
+        assert(name=="PH_ShopHat" and self.side==H)
+        return self.hat
+    end
+    function pl:GetPos() return vector(self.x,0,10) end
+    function pl:GetAngles() return vector(37,85,0) end
+    function pl:LookupBone(name) assert(name=="ValveBiped.Bip01_Head1") return 4 end
+    function pl:GetBoneMatrix(id)
+        assert(id==4)
+        if not self.noBone then return {GetTranslation=function() return vector(self.x,0,62) end} end
+    end
+    return pl
+end
+assert(loadfile(path.."sh_shop.lua", "t", env))()
+local loadHooks = assert(loadfile(path.."cl_shop_wearables.lua", "t", env))
+loadHooks()
+local prop, other, hunter = actor(P), actor(P), actor(H)
+viewer, players = prop, {prop,other,hunter}
+local function move(pl, dx, dt)
+    pl.x, now, beam = pl.x+(dx or 5), now+(dt or 0.05), nil
+    hooks.PostDrawTranslucentRenderables(false,false)
+    return beam
+end
+local function hat(pl, flags)
+    local before = draws
+    hooks.PostPlayerDraw(pl, flags)
+    return draws > before
+end
+
+-- A Prop sees only their own predicted motion during hiding and play.
+prop.PHHullHeight = 10
+assert(not move(prop) and move(prop))
+assert(material=="trails/smoke" and beam[2].pos.x==prop.x and beam[2].pos.z==14)
+assert(beam[1].w<beam[2].w and beam[1].a<beam[2].a)
+assert(not hat(prop) and not hat(hunter))
+for i=1,60 do
+    assert(move(prop,2,0.01))
+    assert(beam[#beam].pos.x==prop.x, "high frame rate left the tip behind")
+end
+for i=1,10 do move(prop,0) end
+assert(not beam, "stationary trail did not fade")
+for id=8,10 do
+    prop.trail=id
+    assert(not move(prop) and move(prop) and material==gm.PHShop.items[id].material)
+end
+assert(not move(prop,150) and move(prop))
+assert(not move(prop,1,0.5) and move(prop))
+round=round+1
+assert(not move(prop) and move(prop))
+hooks.EntityRemoved(prop)
+assert(not move(prop) and move(prop))
+prop.dead=true
+assert(not move(prop))
+prop.dead=false
+assert(not move(prop))
+beam=nil
+hooks.PostDrawTranslucentRenderables(true,false)
+hooks.PostDrawTranslucentRenderables(false,true)
+assert(not beam)
+viewer=actor(S)
+viewer.mode, viewer.target=5, prop
+now=12
+assert(not move(prop) and not move(prop) and not hat(prop))
+assert(move(hunter) and material=="trails/smoke")
+viewer.mode, viewer.target=eye, hunter
+assert(not move(hunter) and not hat(hunter))
+viewer=hunter
+assert(not move(hunter) and not hat(hunter))
+
+-- Reuse one model per accessory, rotate with yaw only and hide in depth passes.
+viewer=prop
+prop.trail=0
+assert(not hat(hunter,1) and not hat(hunter,2))
+assert(hat(hunter,0) and hat(hunter) and #models==1)
+local cone=gm.PHShop.items[14]
+assert(models[1].pos.z==62+cone.height and models[1].scale==cone.scale)
+assert(models[1].angles.x==0 and models[1].angles.y==85 and models[1].name==cone.model)
+for _, key in ipairs({"dead","dormant","hidden"}) do
+    hunter[key]=true
+    assert(not hat(hunter) and not move(hunter))
+    hunter[key]=false
+    assert(not move(hunter) and move(hunter))
+end
+hunter.noBone=true
+assert(not hat(hunter))
+hunter.noBone, hunter.mode=false, eye
+assert(not hat(hunter) and not move(hunter))
+hunter.mode, hunter.alpha=0, 0
+assert(not hat(hunter) and not move(hunter))
+hunter.alpha, hunter.side=255,P
+assert(not hat(hunter) and not move(hunter))
+hunter.side, hunter.hat, hunter.trail=H,7,14
+assert(not hat(hunter) and not move(hunter))
+for id=15,16 do hunter.hat=id assert(hat(hunter)) end
+assert(#models==3)
+active=false
+assert(not hat(hunter) and not move(hunter))
+active, ended=true,true
+assert(not hat(hunter))
+ended, result=false,P
+assert(not hat(hunter))
+result=0
+hooks.PreCleanupMap()
+for _, m in ipairs(models) do assert(m.removed) end
+assert(hat(hunter))
+loadHooks()
+assert(models[4].removed and hat(hunter))
+hooks.OnReloaded()
+assert(models[5].removed and hat(hunter))
+hooks.ShutDown()
+assert(models[6].removed)
+print("PASS private Prop trails, Hunter visibility, beam taper and resets, head accessories and cleanup")

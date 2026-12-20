@@ -1,5 +1,12 @@
 local shop = GM.PHShop
 local OPEN, BUY, EQUIP, REMOVE = 0, 1, 2, 3
+local hints = {
+    badge = "Your badge appears next to your name on the scoreboard.",
+    trail = "Hunter trails show after release. Only you see your Prop trail, even in hiding.",
+    death = "An effect plays at the spot where you are eliminated.",
+    hat = "Accessories appear only on living Hunters after release."
+}
+local earnings = "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win."
 
 local function current()
     local frame = GAMEMODE.PHMainMenu
@@ -17,15 +24,14 @@ local function update(panel, message)
     if selected then
         message = "Spend " .. selected.price .. " GPoints on " .. selected.name .. " and equip it?"
     end
-    panel.status:SetText(message and message ~= "" and message or
-        "Your badge appears next to your name on the scoreboard.")
-    for i, badge in ipairs(shop.badges) do
-        local row = panel.rows[i]
-        local equipped = state and state.equipped == badge.id
-        local owned = state and state.owned[badge.id]
-        row.price:SetText(owned and (equipped and "Equipped" or "Owned") or badge.price .. " GPoints")
+    panel.status:SetText(message and message ~= "" and message or earnings)
+    for _, row in ipairs(panel.rows) do
+        local item = row.item
+        local equipped = state and state.equipped[item.slot] == item.id
+        local owned = state and state.owned[item.id]
+        row.price:SetText(owned and (equipped and "Equipped" or "Owned") or item.price .. " GPoints")
         row.action:SetText(equipped and "Remove" or owned and "Equip" or "Buy & equip")
-        row.action:SetEnabled(ready and not selected and (owned or state.balance >= badge.price) or false)
+        row.action:SetEnabled(ready and not selected and (owned or state.balance >= item.price) or false)
     end
 end
 
@@ -34,7 +40,7 @@ local function request(panel, action, id)
     if action ~= OPEN and not panel.state then return end
     local ticket = {}
     panel.pending, panel.selected = ticket, nil
-    update(panel, action == OPEN and "Loading your badges..." or "Updating your badges...")
+    update(panel, action == OPEN and "Loading the shop..." or "Updating your items...")
     net.Start("PH_ShopRequest")
     net.WriteUInt(action, 2)
     net.WriteUInt(id, 8)
@@ -43,7 +49,7 @@ local function request(panel, action, id)
     timer.Simple(5, function()
         if current() ~= panel or panel.pending ~= ticket then return end
         panel.pending, panel.state = nil, nil
-        update(panel, "No reply. Reload to check your balance and badges.")
+        update(panel, "No reply. Reload to check your balance and items.")
     end)
 end
 
@@ -59,8 +65,9 @@ net.Receive("PH_ShopState", function()
         -- The saved revision wraps from 2^32-1 back to zero.
         if panel.revision and (revision - panel.revision) % 2^32 >= 2^31 then return end
         panel.revision = revision
-        state = {revision=revision, balance=net.ReadUInt(32), equipped=net.ReadUInt(8), owned={}}
-        for _, badge in ipairs(shop.badges) do state.owned[badge.id] = net.ReadBool() end
+        state = {revision=revision, balance=net.ReadUInt(32), equipped={}, owned={}}
+        for _, category in ipairs(shop.categories) do state.equipped[category.slot] = net.ReadUInt(8) end
+        for _, item in ipairs(shop.items) do state.owned[item.id] = net.ReadBool() end
     elseif not panel.pending then
         return
     elseif message == "" then
@@ -90,46 +97,117 @@ local function place(item, x, y, w, h)
     item:SetSize(w, h)
 end
 
-local function badgeRow(panel, badge)
+-- Only the visible category needs models. DModelPanel removes its client
+-- entity when the list is cleared or the menu closes.
+local function preview(row, item)
+    if item.model then
+        local model = vgui.Create("DModelPanel", row)
+        model:SetMouseInputEnabled(false)
+        model:SetKeyboardInputEnabled(false)
+        model:SetModel(item.model)
+        local ent = model:GetEntity()
+        if IsValid(ent) then
+            local low, high = ent:GetRenderBounds()
+            local center = (low + high) * 0.5
+            local d = math.max(6, (high-low):Length()*0.5) * 2.5
+            model:SetFOV(34)
+            model:SetLookAt(center)
+            model:SetCamPos(center + Vector(d, d, d*0.45))
+            function model:LayoutEntity() end
+            return model, 52
+        end
+        model:Remove()
+    end
+    if item.material then
+        row.swatch = vgui.Create("DPanel", row)
+        row.swatch:SetBackgroundColor(Color(48, 52, 58))
+        local sample = vgui.Create("DImage", row.swatch)
+        sample:SetImage(item.material)
+        sample:SetImageColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
+        -- Trail textures run vertically. Rotate around the sample's center
+        -- and swap the dimensions so the beam spans the whole swatch.
+        function sample:Paint(w, h)
+            surface.SetMaterial(self:GetMaterial())
+            surface.SetDrawColor(self:GetImageColor())
+            surface.DrawTexturedRectRotated(w/2, h/2, h, w, 90)
+        end
+        place(sample, 4, 3, 112, 18)
+    end
+    local icon = vgui.Create("DImage", row)
+    icon:SetImage(item.icon)
+    return icon, 16
+end
+
+local function itemRow(panel, item, height)
     local row = vgui.Create("DPanel", panel.list)
+    row.item = item
     row:Dock(TOP)
     row:DockMargin(0, 0, 0, 1)
-    row:SetTall(29)
-    row.icon = vgui.Create("DImage", row)
-    row.icon:SetImage(badge.icon)
-    row.name = label(row, badge.name, true)
+    row:SetTall(height)
+    row.icon, row.iconSize = preview(row, item)
+    row.name = label(row, item.name, true)
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
     row.action = button(row, "", function()
         local state = panel.state
-        if not state or panel.pending or panel.selected or current() ~= panel then return end
-        if state.owned[badge.id] then
-            request(panel, state.equipped == badge.id and REMOVE or EQUIP, badge.id)
-        elseif state.balance >= badge.price then
-            panel.selected = badge
+        if not state or panel.pending or panel.selected or current() ~= panel
+            or panel.category.slot ~= item.slot then return end
+        if state.owned[item.id] then
+            request(panel, state.equipped[item.slot] == item.id and REMOVE or EQUIP, item.id)
+        elseif state.balance >= item.price then
+            panel.selected = item
             update(panel)
         end
     end)
     function row:PerformLayout(w, h)
-        place(self.icon, 8, 6, 16, 16)
-        place(self.name, 32, 0, w-268, h)
+        local left = 16 + self.iconSize
+        local right = w - 236
+        if self.swatch then
+            right = right - 128
+            place(self.swatch, right+8, math.floor((h-24)/2), 120, 24)
+        end
+        place(self.icon, 8, math.floor((h-self.iconSize)/2), self.iconSize, self.iconSize)
+        place(self.name, left, 0, right-left, h)
         place(self.price, w-232, 0, 100, h)
-        place(self.action, w-118, 3, 114, h-6)
+        place(self.action, w-118, math.floor((h-23)/2), 114, 23)
     end
     return row
+end
+
+-- All categories share one account snapshot. Keep a new row from accepting
+-- a confirmation that belonged to a different item.
+local function showCategory(panel, category)
+    if panel.category == category then return end
+    local message
+    if panel.pending or not panel.state then message = panel.status:GetText() end
+    panel.category, panel.selected = category, nil
+    for i, control in ipairs(panel.categories) do
+        local active = shop.categories[i] == category
+        control:SetIcon(active and "icon16/tick.png" or nil)
+        control:SetTextColor(active and Color(28, 28, 28) or nil)
+        if not active then control:SetTextInset(0, 0) end
+    end
+    panel.hint:SetText(hints[category.slot])
+    if panel.rows then panel.list:Clear() end
+    panel.list:GetVBar():SetScroll(0)
+    panel.rows = {}
+    local height = category.slot == "hat" and 59 or category.slot == "trail" and 44 or 29
+    for i, item in ipairs(category.items) do panel.rows[i] = itemRow(panel, item, height) end
+    update(panel, message)
 end
 
 function GM:AddShopTab(frame)
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.shop = panel
-    panel.title = label(panel, "Scoreboard badges", true)
+    panel.categories = {}
+    for i, category in ipairs(shop.categories) do
+        panel.categories[i] = button(panel, category.name, function() showCategory(panel, category) end)
+    end
     panel.balance = label(panel, "", true)
     panel.balance:SetContentAlignment(6)
-    panel.hint = label(panel, "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win.")
+    panel.hint = label(panel, "")
     panel.list = vgui.Create("DScrollPanel", panel)
-    panel.rows = {}
-    for i, badge in ipairs(shop.badges) do panel.rows[i] = badgeRow(panel, badge) end
     panel.status = label(panel, "")
     panel.status:SetWrap(true)
     panel.reload = button(panel, "Reload", function() request(panel, OPEN, 0) end)
@@ -142,16 +220,19 @@ function GM:AddShopTab(frame)
         update(panel)
     end)
     function panel:PerformLayout(w, h)
-        place(self.title, 12, 4, w-224, 22)
-        place(self.balance, w-208, 4, 196, 22)
-        place(self.hint, 12, 26, w-24, 22)
-        place(self.list, 8, 52, w-16, h-96)
+        local step = math.floor((w-168) / #self.categories)
+        for i, control in ipairs(self.categories) do
+            place(control, 8+(i-1)*step, 6, step-4, 24)
+        end
+        place(self.balance, w-152, 6, 140, 24)
+        place(self.hint, 12, 30, w-24, 22)
+        place(self.list, 8, 56, w-16, h-100)
         place(self.status, 12, h-40, w-216, 36)
         place(self.confirm, w-194, h-36, 92, 28)
         place(self.cancel, w-96, h-36, 88, 28)
         place(self.reload, w-100, h-36, 92, 28)
     end
-    update(panel)
+    showCategory(panel, shop.categories[1])
     panel.tab = tabs:AddSheet("Points Shop", panel, "icon16/coins.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)

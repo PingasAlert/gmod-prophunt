@@ -148,8 +148,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Award 10 GPoints for a completed round and 5 more for a win on either team.
   - [x] Sell six scoreboard badges in F1 with purchase confirmation and free switching.
   - [x] Save balances, ownership and equipped badges by Steam account on the server.
-- [ ] 5.7 Cosmetics and trails.
-- [ ] Moving sprays.
+- [x] 5.7 [Cosmetics and trails](README.md#cosmetics-and-trails).
+  - [x] Give badges, trails, death effects and Hunter accessories independent slots and preserve Phase 5.6 purchases.
+  - [x] Show Hunter trails and accessories after release. Keep Prop trails visible only to their owner.
+  - [x] Check purchases, previews, free switching, respawns and real eliminations on an isolated game.
+- [ ] 5.8 Moving sprays.
 - [ ] Custom chat tags.
 - [ ] Player preference saving.
 - [ ] Optional ULX integration.

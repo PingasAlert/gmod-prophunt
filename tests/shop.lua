@@ -31,7 +31,7 @@ local env = setmetatable({
         WriteBool=function(v) assert(type(v)=="boolean") packet[#packet+1]=v end,
         WriteString=function(v) assert(#packet==1 and type(v)=="string") packet[2]=v end,
         WriteUInt=function(n,bits)
-            assert(bits==({[2]=32,[3]=32,[4]=8})[#packet] and n>=0 and n<2^bits)
+            assert(bits==(#packet < 4 and 32 or 8) and n>=0 and n<2^bits)
             packet[#packet+1]=n
         end,
         Send=function(pl) assert(not pl.bot) pl.reply,packet=packet,nil end
@@ -44,7 +44,10 @@ local function player(id)
     function pl:IsBot() return self.bot or false end
     function pl:SteamID64() return self.id end
     function pl:ChatPrint(message) self.chat=message end
-    function pl:SetNWInt(key,n) assert(key=="PH_ShopBadge") self.badge=n end
+    function pl:SetNWInt(key,n)
+        local slot = assert(({PH_ShopBadge="badge",PH_ShopTrail="trail",PH_ShopHat="hat"})[key])
+        self[slot]=n
+    end
     function pl:GetPData(key)
         assert(key=="prop_hunt.shop.v1")
         reads=reads+1
@@ -69,9 +72,18 @@ local function request(pl,action,id,revision,bits)
     return pl.reply
 end
 local function state(p,revision,balance,equipped,owned)
-    assert(p[1] and #p==5+#shop.badges and p[3]==revision and p[4]==balance and p[5]==equipped)
-    for i in ipairs(shop.badges) do
-        assert(p[5+i]==(owned:find(tostring(i),1,true)~=nil),"wrong badge ownership")
+    if type(equipped)=="number" then equipped={badge=equipped} end
+    if type(owned)=="string" then
+        local ids={}
+        for n in owned:gmatch("%d") do ids[tonumber(n)]=true end
+        owned=ids
+    end
+    assert(p[1] and #p==8+#shop.items and p[3]==revision and p[4]==balance)
+    for i,category in ipairs(shop.categories) do
+        assert(p[4+i]==(equipped[category.slot] or 0),"wrong equipped "..category.slot)
+    end
+    for i in ipairs(shop.items) do
+        assert(p[8+i]==(owned[i]==true),"wrong ownership for "..i)
     end
 end
 local function denied(p)
@@ -144,11 +156,48 @@ local function record(owned,equipped,balance)
 end
 for _,raw in ipairs({
     "broken", record({},0,-1), record({255}), record({},1), record({1,1}),
-    record({1},255), record({bogus=1}), record({[1]=1,[3]=2})
+    record({1},255), record({bogus=1}), record({[1]=1,[3]=2}),
+    record({1,7},1), record({7},{badge=7}), record({1},{trail=7}), record({1},{invalid=1})
 }) do
     now=now+1
     data[b.id]=raw
     denied(request(b,1,1,1))
     assert(not gm:CreditGPoints(b,10) and data[b.id]==raw and writes==7)
 end
-print("PASS Points Shop rewards, private accounts, purchases, badge changes, replay limits, chat and storage failures")
+
+-- Phase 5.6 records upgrade on the next successful write, not on inspection.
+local c=player("76561198000000003")
+local old=record({1,2},2,200)
+data[c.id]=old
+local equipped,owned={badge=2},{true,true}
+hooks.PlayerInitialSpawn(c)
+state(request(c),1,200,equipped,owned)
+assert(data[c.id]==old and c.badge==2 and c.trail==0 and c.hat==0 and c.PHShopDeath==0)
+assert(#shop.items==16 and #shop.categories==4)
+for i,item in ipairs(shop.items) do assert(i==item.id and item.price>0) end
+local balance,revision=200,1
+local function change(action,id)
+    local item=shop.items[id]
+    if action==1 then
+        balance=balance-item.price
+        owned[id]=true
+    end
+    if action==3 then equipped[item.slot]=nil else equipped[item.slot]=id end
+    state(request(c,action,id,revision),revision+1,balance,equipped,owned)
+    revision=revision+1
+end
+for _,id in ipairs({7,11,14,8}) do change(1,id) end
+assert(balance==55 and c.badge==2 and c.trail==8 and c.hat==14 and c.PHShopDeath==11)
+state(request(c,3,7,revision),revision,balance,equipped,owned) -- cannot clear a different trail
+c=player(c.id)
+hooks.PlayerAuthed(c)
+assert(c.badge==2 and c.trail==8 and c.hat==14 and c.PHShopDeath==11)
+change(2,7)
+change(3,11)
+assert(c.trail==7 and c.PHShopDeath==0 and c.badge==2 and c.hat==14)
+change(2,11)
+c.failWrite=true
+denied(request(c,3,14,revision))
+assert(c.hat==14 and c.PHShopDeath==11)
+state(request(c),revision,balance,equipped,owned)
+print("PASS Points Shop upgrades, independent equipment, private accounts, purchase limits, chat and storage failures")

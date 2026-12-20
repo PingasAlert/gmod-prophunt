@@ -33,7 +33,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and shows your current Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
-- **[Points Shop](#points-shop)** shows your GPoints balance and the badges you can wear on the scoreboard.
+- **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects and Hunter accessories.
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
 - **[Taunt access](#taunt-access)** lets the host and superadmins manage manual and automatic sounds across maps.
 
@@ -293,7 +293,7 @@ Look for 14 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.
 
 ## Points Shop
 
-Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Select **Buy & equip** and confirm the price to display a badge beside your name on **TAB**. You can remove a badge or switch between badges you own for free. The shop sells cosmetics only.
+Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Choose a category, select **Buy & equip** and confirm the price. You can equip one item in each category. Switching or removing an item is free and leaves the other categories alone. The shop sells cosmetics only.
 
 Hunters and Props earn **10 GPoints** for completing a scored round and **5 more** for winning. A draw pays 10. You keep your reward if you die. You must start on a team and stay on it through the result. Players waiting to join, spectators and bots earn nothing. Rounds against bots count when both teams start with players. Solo practice and cancelled rounds pay nothing.
 
@@ -306,9 +306,19 @@ Hunters and Props earn **10 GPoints** for completing a scored round and **5 more
 | Ruby | 100 |
 | Gold Star | 150 |
 
-The server saves your balance, badges and equipped choice under your Steam account in Garry's Mod player data. They persist across maps and restarts on that server. Only the equipped badge is public. The shop starts with a new balance and leaves data from the old ULX shop untouched. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
+### Cosmetics and trails
 
-Run `lua tests/shop.lua`, `lua tests/shop_rewards.lua` and `lua tests/shop_client.lua` from the repository root. The round, main menu and scoreboard suites cover how the shop fits into play.
+| Category | Items and prices in GPoints | When you see them |
+| --- | --- | --- |
+| Trails | Smoke 30, Laser 50, Plasma 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
+| Death effects | Confetti 25, Sparks 50, Bubbles 75 | Nearby players see a brief burst where a player was eliminated. |
+| Accessories | Traffic Cone 40, Watermelon 60, Box Hat 80 | Living Hunters wear these after release. They stay off Props and out of first-person views. |
+
+Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally using stock assets. They have no collision and do not change hit detection.
+
+The server saves your balance, purchases and equipped items under your Steam account in Garry's Mod player data. These persist across maps and restarts on that server. Phase 5.6 balances and badges carry over automatically. Data from the old ULX shop stays separate. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
+
+Run `lua tests/shop.lua`, `lua tests/shop_rewards.lua` and `lua tests/shop_client.lua` from the repository root. Check visibility and cleanup with `lua tests/shop_wearables.lua` and `lua tests/shop_death.lua`. The round, main menu and scoreboard suites cover how the shop fits into play.
 
 ## Taunts
 

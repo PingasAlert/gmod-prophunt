@@ -46,6 +46,7 @@ end
 function ui:SetEnabled(on) self.disabled=not on end
 function ui:IsEnabled() return not self.disabled end
 function ui:SetVisible(on) self.hidden=not on end
+function ui:SetIcon(icon) self.icon=icon end
 function ui:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
 function ui:SetSize(x,y) self.w,self.h=x,y end
 function ui:SetWide(x) self.w=x end
@@ -60,7 +61,7 @@ function ui:AddSheet(name,panel)
     return {Name=name,Panel=panel,Tab=create("DTab",self)}
 end
 local function noop() end
-for method in ("SetTitle SetIcon SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
+for method in ("SetTitle SetTextInset SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
     "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding SetFadeTime SetTooltip " ..
     "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity"):gmatch("%S+") do ui[method]=noop end
 
@@ -173,6 +174,7 @@ for _,close in ipairs({true,false}) do
     assert(refresh(gm)==f and not f.joining and not f.settings and f.teams:GetText()=="Change Team")
     assert(f.tabs["Roll the Dice"]==f.dice and f.dice.empty:IsVisible())
     assert(f.tabs["Points Shop"]==f.shop and #f.shop.rows==6 and not f.shop.requested)
+    assert(#f.shop.categories==4 and f.shop.categories[1].icon=="icon16/tick.png" and f.shop.category.slot=="badge")
     assert(#f.dice.rows==0 and not f.dice.roll:IsEnabled())
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))

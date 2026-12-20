@@ -1,5 +1,4 @@
--- Keep one server-side record per Steam account. A purchase updates ownership,
--- balance and the selected badge in a single database write.
+-- One write updates the balance, inventory and all four equipped slots.
 local shop = GM.PHShop
 local key = "prop_hunt.shop.v1"
 local maxValue = 4294967295
@@ -21,22 +20,32 @@ local function readAccount(pl)
         return nil, "A Steam account is required to save GPoints."
     end
     local raw = pl:GetPData(key)
-    if raw == nil then return {revision=0, balance=0, equipped=0, owned={}} end
+    if raw == nil then return {revision=0, balance=0, equipped={}, owned={}} end
 
     -- An unreadable record is never treated as a new account.
     local errorText = "Could not load your Points Shop data."
     local account = type(raw) == "string" and util.JSONToTable(raw)
     if type(account) ~= "table" or not unsigned(account.balance) or not unsigned(account.revision)
-        or not unsigned(account.equipped) or type(account.owned) ~= "table" then return nil, errorText end
+        or type(account.owned) ~= "table" then return nil, errorText end
+    -- Phase 5.6 stores the active badge as a number. Upgrade in memory and
+    -- only write back when a purchase, equipment change or reward succeeds.
+    local legacy = unsigned(account.equipped)
+    if legacy then
+        account.equipped = account.equipped == 0 and {} or {badge=account.equipped}
+    end
+    if type(account.equipped) ~= "table" then return nil, errorText end
     local owned, count = {}, 0
-    for index, badgeID in pairs(account.owned) do
+    for index, itemID in pairs(account.owned) do
         if not unsigned(index) or index == 0 or index > #account.owned
-            or not shop.badges[badgeID] or owned[badgeID] then return nil, errorText end
+            or not shop.items[itemID] or owned[itemID]
+            or (legacy and not shop.badges[itemID]) then return nil, errorText end
         count = count + 1
-        owned[badgeID] = true
+        owned[itemID] = true
     end
     if count ~= #account.owned then return nil, errorText end
-    if account.equipped ~= 0 and not owned[account.equipped] then return nil, errorText end
+    for slot, itemID in pairs(account.equipped) do
+        if not owned[itemID] or shop.items[itemID].slot ~= slot then return nil, errorText end
+    end
     account.owned = owned
     return account
 end
@@ -48,19 +57,29 @@ local function send(pl, account, message)
     if account then
         net.WriteUInt(account.revision, 32)
         net.WriteUInt(account.balance, 32)
-        net.WriteUInt(account.equipped, 8)
-        for _, badge in ipairs(shop.badges) do
-            net.WriteBool(account.owned[badge.id] == true)
+        for _, category in ipairs(shop.categories) do
+            net.WriteUInt(account.equipped[category.slot] or 0, 8)
+        end
+        for _, item in ipairs(shop.items) do
+            net.WriteBool(account.owned[item.id] == true)
         end
     end
     net.Send(pl)
 end
 
+local function applyEquipment(pl, account)
+    local slots = account and account.equipped or {}
+    pl:SetNWInt("PH_ShopBadge", slots.badge or 0)
+    pl:SetNWInt("PH_ShopTrail", slots.trail or 0)
+    pl:SetNWInt("PH_ShopHat", slots.hat or 0)
+    pl.PHShopDeath = slots.death or 0
+end
+
 local function save(pl, account, message)
     account.revision = (account.revision + 1) % (maxValue + 1)
     local ids = {}
-    for _, badge in ipairs(shop.badges) do
-        if account.owned[badge.id] then ids[#ids+1] = badge.id end
+    for _, item in ipairs(shop.items) do
+        if account.owned[item.id] then ids[#ids+1] = item.id end
     end
     local raw = util.TableToJSON({
         revision=account.revision, balance=account.balance, equipped=account.equipped, owned=ids
@@ -69,7 +88,7 @@ local function save(pl, account, message)
         send(pl, nil, "Could not save changes. Please reload the shop.")
         return false
     end
-    pl:SetNWInt("PH_ShopBadge", account.equipped)
+    applyEquipment(pl, account)
     send(pl, account, message)
     return true
 end
@@ -91,13 +110,12 @@ function GM:CreditGPoints(pl, amount)
     return true
 end
 
-local function restoreBadge(pl)
+local function restoreEquipment(pl)
     if not human(pl) then return end
-    local account = readAccount(pl)
-    pl:SetNWInt("PH_ShopBadge", account and account.equipped or 0)
+    applyEquipment(pl, readAccount(pl))
 end
-hook.Add("PlayerInitialSpawn", "PH_Shop", restoreBadge)
-hook.Add("PlayerAuthed", "PH_Shop", restoreBadge)
+hook.Add("PlayerInitialSpawn", "PH_Shop", restoreEquipment)
+hook.Add("PlayerAuthed", "PH_Shop", restoreEquipment)
 
 hook.Add("PlayerSay", "PH_Shop", function(pl, text)
     if text:lower():Trim() ~= "!shop" then return end
@@ -125,21 +143,22 @@ net.Receive("PH_ShopRequest", function(bits, pl)
     if revision ~= account.revision then
         return send(pl, account, "Your shop changed. Check the new balance and try again.")
     end
-    local badge = shop.badges[id]
-    if not badge then return send(pl, account, "Unknown badge.") end
+    local item = shop.items[id]
+    if not item then return send(pl, account, "Unknown item.") end
+    local slot = item.slot
     if action == 1 then
-        if account.owned[id] then return send(pl, account, "You already own this badge.") end
-        if account.balance < badge.price then return send(pl, account, "Not enough GPoints.") end
-        account.balance = account.balance - badge.price
-        account.owned[id], account.equipped = true, id
-        save(pl, account, "Bought and equipped " .. badge.name .. ".")
-    elseif action == 2 and account.owned[id] and account.equipped ~= id then
-        account.equipped = id
-        save(pl, account, "Equipped " .. badge.name .. ".")
-    elseif action == 3 and account.equipped == id then
-        account.equipped = 0
-        save(pl, account, "Badge removed. You still own it.")
+        if account.owned[id] then return send(pl, account, "You already own this item.") end
+        if account.balance < item.price then return send(pl, account, "Not enough GPoints.") end
+        account.balance = account.balance - item.price
+        account.owned[id], account.equipped[slot] = true, id
+        save(pl, account, "Bought and equipped " .. item.name .. ".")
+    elseif action == 2 and account.owned[id] and account.equipped[slot] ~= id then
+        account.equipped[slot] = id
+        save(pl, account, "Equipped " .. item.name .. ".")
+    elseif action == 3 and account.equipped[slot] == id then
+        account.equipped[slot] = nil
+        save(pl, account, item.name .. " removed. You still own it.")
     else
-        send(pl, account, "Choose a badge you own.")
+        send(pl, account, "Choose an item you own.")
     end
 end)

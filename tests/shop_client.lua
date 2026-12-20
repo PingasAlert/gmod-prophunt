@@ -8,11 +8,31 @@ local function create(class, parent)
     return p
 end
 local function noop() end
-for f in ("SetDark SetFont SetContentAlignment SetIcon SetWrap Dock DockMargin"):gmatch("%S+") do
+for f in ("SetDark SetFont SetContentAlignment SetWrap Dock DockMargin SetBackgroundColor " ..
+    "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetLookAt SetCamPos"):gmatch("%S+") do
     ui[f] = noop
 end
+local vec = {}
+local function vector(x, y, z) return setmetatable({x=x, y=y, z=z}, vec) end
+function vec.__add(a, b) return vector(a.x+b.x, a.y+b.y, a.z+b.z) end
+function vec.__sub(a, b) return vector(a.x-b.x, a.y-b.y, a.z-b.z) end
+function vec.__mul(a, n) return vector(a.x*n, a.y*n, a.z*n) end
+vec.__index = {Length=function(a) return math.sqrt(a.x^2+a.y^2+a.z^2) end}
+function ui:SetModel(model) self.model = model end
+function ui:GetEntity() return self end
+function ui:GetRenderBounds() return vector(-5,-4,-5), vector(5,4,8) end
+function ui:SetIcon(icon) self.icon = icon end
+function ui:SetTextColor(color) self.textColor = color end
+function ui:SetTextInset(x, y) self.inset = x end
+function ui:GetText() return self.text or "" end
+function ui:GetVBar() return self end
+function ui:SetScroll(value) self.scroll = value end
+function ui:Clear() self.children = {} end
+function ui:SetImageColor(color) self.color = color end
 function ui:SetText(value) self.text = value end
 function ui:SetImage(value) self.image = value end
+function ui:GetImageColor() return self.color end
+function ui:GetMaterial() return self.image end
 function ui:SetEnabled(enabled) self.enabled = enabled end
 function ui:SetVisible(visible) self.hidden = not visible end
 function ui:SetSize(w, h) self.w, self.h = w, h end
@@ -50,8 +70,17 @@ end
 net.ReadUInt = read
 function net.ReadBool() return read("bool") end
 function net.ReadString() return read("string") end
+local surface = {}
+function surface.SetMaterial(value) surface.material = value end
+function surface.SetDrawColor(value) surface.color = value end
+function surface.DrawTexturedRectRotated(x, y, w, h, angle)
+    assert(x==56 and y==9 and w==18 and h==112 and angle==90, "trail sample must fill the horizontal swatch")
+    surface.drawn = true
+end
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, net=net, vgui={Create=create}, TOP=1,
+    surface=surface,
+    Vector=vector, Color=function(...) return {...} end,
     IsValid=function(p) return p and not p.removed end,
     concommand={Add=function(name, fn) commands[name] = fn end},
     GetGlobalBool=function(name) assert(name=="InGamemodeVote") return voting end,
@@ -63,9 +92,12 @@ assert(loadfile(root.."cl_shop.lua", "t", env))()
 local function reply(message, revision, balance, equipped, owned)
     replies = {{"bool", revision~=nil}, {"string", message}}
     if revision then
-        replies[3], replies[4], replies[5] = {32, revision}, {32, balance}, {8, equipped}
-        for _, badge in ipairs(gm.PHShop.badges) do
-            table.insert(replies, {"bool", owned[badge.id] or false})
+        replies[3], replies[4] = {32, revision}, {32, balance}
+        for _, category in ipairs(gm.PHShop.categories) do
+            table.insert(replies, {8, equipped[category.slot] or 0})
+        end
+        for _, item in ipairs(gm.PHShop.items) do
+            table.insert(replies, {"bool", owned[item.id] or false})
         end
     end
     handlers.PH_ShopState()
@@ -96,12 +128,35 @@ local function checkLayout(p)
         p:SetSize(width, 284)
         p:PerformLayout(width, 284)
         bounds(p)
+        assert(#p.hint.text*7<=p.hint.w, "hint clipped")
+        for i, control in ipairs(p.categories) do
+            assert(control.text==gm.PHShop.categories[i].name)
+            if p.category==gm.PHShop.categories[i] then
+                assert(control.icon=="icon16/tick.png" and control.textColor[1]<60)
+                assert(#control.text*6+22<=control.w)
+            else
+                assert(not control.icon and not control.textColor and control.inset==0)
+            end
+        end
         local total = 0
         for i, row in ipairs(p.rows) do
             row:SetSize(p.list.w-16, row.h)
             row:PerformLayout(row.w, row.h)
             bounds(row)
-            assert(row.icon.image==gm.PHShop.badges[i].icon and row.name.text==gm.PHShop.badges[i].name)
+            local item = p.category.items[i]
+            assert(item==row.item and row.name.text==item.name and #item.name*7<=row.name.w)
+            if item.model then
+                assert(row.icon.class=="DModelPanel" and row.icon.model==item.model)
+            else
+                assert(row.icon.image==item.icon)
+            end
+            if item.material then
+                bounds(row.swatch)
+                local sample = row.swatch.children[1]
+                surface.drawn = false
+                sample:Paint(sample.w, sample.h)
+                assert(surface.drawn and surface.material==item.material and table.concat(surface.color)==table.concat(item.rgb))
+            end
             total = total + row.h + 1
         end
         assert(total<=p.list.h, "bottom row cut off")
@@ -120,7 +175,7 @@ commands.ph_shop()
 handlers.PH_OpenShop()
 assert(tabs.active==p.tab and tabs.last==p.tab and p.pending and sent[1]=="0,0,0" and #sent==1)
 local box, star = p.rows[1], p.rows[6]
-reply("", 0, 10, 0, {})
+reply("", 0, 10, {}, {})
 assert(#replies==0 and p.balance.text=="10 GPoints" and box.action.enabled and not star.action.enabled)
 checkLayout(p)
 star.action:DoClick()
@@ -137,7 +192,7 @@ tabs:SetActiveTab(other)
 tabs:SetActiveTab(p.tab)
 assert(not p.selected and #sent==1)
 box.action:DoClick()
-reply("Round reward", 1, 25, 0, {})
+reply("Round reward", 1, 25, {}, {})
 p.confirm:DoClick()
 assert(#sent==1 and p.balance.text=="25 GPoints" and not p.selected)
 box.action:DoClick()
@@ -145,13 +200,13 @@ p.confirm:DoClick()
 p.confirm:DoClick()
 assert(#sent==2 and sent[2]=="1,1,1" and p.pending and not box.action.enabled)
 timers[1]()
-reply("", 0, 10, 0, {})
+reply("", 0, 10, {}, {})
 assert(p.pending and p.state.revision==1, "stale response accepted")
-reply("Bought.", 2, 15, 1, {true})
+reply("Bought.", 2, 15, {badge=1}, {true})
 assert(box.price.text=="Equipped" and box.action.text=="Remove" and p.status.text=="Bought.")
 box.action:DoClick()
 assert(sent[3]=="3,1,2")
-reply("", 3, 15, 0, {true})
+reply("", 3, 15, {}, {true})
 assert(box.price.text=="Owned" and box.action.text=="Equip")
 box.action:DoClick()
 assert(sent[4]=="2,1,3")
@@ -163,12 +218,62 @@ reply("Steam account required.")
 assert(not p.pending and p.reload.enabled and p.status.text=="Steam account required.")
 p.reload:DoClick()
 gm.PHMainMenu = nil
-reply("", 4, 15, 1, {true})
+reply("", 4, 15, {badge=1}, {true})
 handlers.PH_OpenShop()
 local reopened = gm.PHMainMenu.shop
 timers[6]()
 assert(reopened.pending and reopened~=p and not reopened.state)
-reply("", 4294967295, 150, 0, {})
-reply("", 0, 0, 6, {[6]=true})
-assert(reopened.state.equipped==6 and reopened.rows[6].action.enabled)
-print("PASS Points Shop F1, chat, layouts, confirmation, ownership, live rewards, revisions and retry")
+reply("", 4294967295, 150, {}, {})
+reply("", 0, 0, {badge=6}, {[6]=true})
+assert(reopened.state.equipped.badge==6 and reopened.rows[6].action.enabled)
+
+-- Changing pages clears any outstanding purchase prompt. Category navigation
+-- is local, and the action sent to the server uses the global item ID.
+p = reopened
+local owned, equipped = {[6]=true}, {badge=6}
+local balance, revision = 500, 1
+reply("", revision, balance, equipped, owned)
+local stale = p.rows[1].action
+stale:DoClick()
+assert(p.selected.id==1)
+local count = #sent
+assert(#p.categories==4 and #gm.PHShop.items==16)
+for index, slot in ipairs({"badge","trail","death","hat"}) do
+    if index>1 then
+        p.list:SetScroll(60)
+        p.categories[index]:DoClick()
+        local item = p.category.items[1]
+        assert(p.category.slot==slot and p.list.scroll==0 and not p.selected and p.confirm.hidden)
+        stale:DoClick()
+        p.confirm:DoClick()
+        assert(not p.selected and #sent==count)
+        checkLayout(p)
+        p.rows[1].action:DoClick()
+        assert(p.selected==item and p.status.text:find(item.name))
+        checkLayout(p)
+        p.confirm:DoClick()
+        count = count + 1
+        assert(#sent==count and sent[count]=="1,"..item.id..","..revision)
+        p.categories[1]:DoClick()
+        assert(p.pending and not p.rows[6].action.enabled and p.status.text:find("Updating"))
+        owned[item.id], equipped[slot] = true, item.id
+        balance, revision = balance-item.price, revision+1
+        reply("Purchased", revision, balance, equipped, owned)
+        assert(#replies==0 and p.rows[6].price.text=="Equipped")
+    end
+end
+for index, category in ipairs(gm.PHShop.categories) do
+    p.categories[index]:DoClick()
+    assert(p.state.equipped[category.slot]==equipped[category.slot])
+    local row = p.rows[index==1 and 6 or 1]
+    assert(row.action.text=="Remove" and row.price.text=="Equipped")
+end
+local hat = p.rows[1]
+hat.action:DoClick()
+assert(sent[#sent]=="3,"..hat.item.id..","..revision)
+equipped.hat = 0
+reply("", revision+1, balance, equipped, owned)
+assert(hat.action.text=="Equip" and p.state.equipped.trail==equipped.trail)
+hat.action:DoClick()
+assert(sent[#sent]=="2,"..hat.item.id..","..(revision+1))
+print("PASS Points Shop F1, four categories, previews, private slots, purchase confirmation, rewards and retries")

@@ -1,0 +1,153 @@
+-- Lua 5.4. Exercise the real silent disguise damage path and both ends of the effect packet.
+local root = "addons/prophunt_original/gamemodes/prop_hunt/"
+local function noop() end
+local vec = {}
+local function vector(x,y,z) return setmetatable({x=x,y=y,z=z},{__index=vec,__add=vec.add,__mul=vec.mul}) end
+function vec.add(a,b) return vector(a.x+b.x,a.y+b.y,a.z+b.z) end
+function vec.mul(a,n) return vector(a.x*n,a.y*n,a.z*n) end
+function vec:Length() return math.sqrt(self.x^2+self.y^2+self.z^2) end
+function vec:GetNormalized() return self * (1/math.max(1,self:Length())) end
+function vec:DistToSqr(v) return (self.x-v.x)^2+(self.y-v.y)^2+(self.z-v.z)^2 end
+local function contains(list,pl)
+    for _,p in ipairs(list) do if pl==p then return true end end
+end
+
+local gm = {PHRoundGeneration=1,active=true}
+function gm:InRound() return self.active end
+function gm:AnnounceHazardDeath(_,cause) assert(cause=="trigger_hurt") end
+local hooks,queue,sent,packet = {},{},{},nil
+local env = setmetatable({
+    GM=gm,GAMEMODE=gm,ENT={},TEAM_HUNTERS=1,TEAM_PROPS=2,Vector=vector,
+    AddCSLuaFile=noop,include=noop,IsValid=function(p) return p and not p.removed end,
+    table=setmetatable({HasValue=contains},{__index=table}),
+    hook={Add=function(event,_,fn) hooks[event]=fn end},
+    timer={Simple=function(delay,fn) assert(delay==0) queue[#queue+1]=fn end},
+    util={AddNetworkString=function(name) assert(name=="PH_ShopDeath") end},
+    net={
+        Start=function(name) assert(name=="PH_ShopDeath") packet={} end,
+        WriteUInt=function(id,bits) assert(bits==8) packet[1]=id end,
+        WriteVector=function(v) packet[#packet+1]=v end,
+        SendPVS=function(v) assert(#packet==3 and packet[2]==v) sent[#sent+1]=packet end
+    }
+},{__index=_G})
+local function load(path) assert(loadfile(root..path,"t",env))() end
+load("gamemode/sh_shop.lua")
+load("gamemode/sv_shop_death.lua")
+load("entities/entities/ph_prop/init.lua")
+local function spawn(side,id)
+    local p={side=side,PHShopDeath=id,deaths=4,pos=vector(5,8,10)}
+    function p:Team() return self.side end
+    function p:Alive() return not self.dead end
+    function p:Deaths() return self.deaths end
+    function p:AddDeaths(n) self.deaths=self.deaths+n end
+    function p:GetPos() return self.pos end
+    function p:GetVelocity() return vector(1000,0,0) end
+    function p:KillSilent() self.dead=true hooks.PostPlayerDeath(self) end
+    function p:Kill() self:AddDeaths(1) self:KillSilent() end
+    gm.PHRoundRoster={[1]={},[2]={}}
+    if side==1 or side==2 then gm.PHRoundRoster[side]={p} end
+    hooks.PlayerSpawn(p)
+    return p
+end
+local function flush(expected)
+    for _,fn in ipairs(queue) do fn() end
+    queue={}
+    assert(#sent==expected,"incorrect number of death effects")
+end
+
+local hunter=spawn(1,11)
+hunter:Kill()
+hooks.PostPlayerDeath(hunter)
+hunter.pos=vector(200,200,200) -- spectator camera moved
+flush(1)
+assert(sent[1][1]==11 and sent[1][2].x==5 and sent[1][2].z==42 and sent[1][3].x==40)
+local prop=spawn(2,12)
+local disguise={health=1,GetOwner=function() return prop end}
+local hazard={GetClass=function() return "trigger_hurt" end}
+env.ENT.ApplyPropDamage(disguise,{GetDamage=function() return 2 end,GetAttacker=function() return hazard end})
+gm.active,gm.PHRoundRoster=false,nil -- final kill already settled
+flush(2)
+assert(prop.dead and sent[2][1]==12 and sent[2][2].z==26)
+spawn(1,13):Kill() -- break
+gm.active=true
+spawn(1,0):Kill()
+spawn(1,8):Kill() -- a trail is not a death effect
+spawn(1002,13):Kill()
+spawn(2,13):KillSilent() -- no recorded death
+local late=spawn(2,13)
+gm.PHRoundRoster[2]={}
+late:Kill()
+local switched=spawn(1,13)
+switched:Kill()
+switched.side=1002
+local respawn=spawn(1,13)
+respawn:Kill()
+hooks.PlayerSpawn(respawn)
+local living=spawn(2,13)
+living:Kill()
+living.dead=false
+local gone=spawn(1,13)
+gone:Kill()
+gone.removed=true
+flush(2)
+spawn(1,13):Kill()
+gm.PHRoundGeneration=2
+flush(2)
+spawn(1,13):Kill()
+flush(3)
+
+-- Record actual particle settings. Missing or exhausted emitters are harmless.
+local now,emitters,receive,unavailable=0,{}
+env.CurTime=function() return now end
+env.EyePos=function() return vector(0,0,0) end
+env.Angle,env.AngleRand=noop,noop
+env.Color=function(r,g,b) return {r=r,g=g,b=b} end
+env.math=setmetatable({Rand=function(a,b) return (a+b)/2 end},{__index=math})
+env.net={
+    Receive=function(name,fn) assert(name=="PH_ShopDeath") receive=fn end,
+    ReadUInt=function(bits) assert(bits==8) return table.remove(packet,1) end,
+    ReadVector=function() return table.remove(packet,1) end
+}
+env.ParticleEmitter=function(_,threeD)
+    if unavailable then return end
+    local emitter={threeD=threeD}
+    emitters[#emitters+1]=emitter
+    function emitter:Add(material)
+        if #self==24 then return end
+        local p={material=material}
+        for method in ("StartSize EndSize StartLength EndLength StartAlpha EndAlpha DieTime Color Gravity Velocity Collide Angles AngleVelocity"):gmatch("%S+") do
+            p["Set"..method]=function(self,v) self[method]=v end
+        end
+        self[#self+1]=p
+        return p
+    end
+    function emitter:Finish() self.done=true end
+    return emitter
+end
+load("gamemode/cl_shop_death.lua")
+for _,message in ipairs(sent) do
+    packet=message
+    receive()
+    local e=emitters[#emitters]
+    assert(e.done and #e>0 and #e<=25)
+    for _,p in ipairs(e) do
+        assert(p.DieTime>0 and p.DieTime<=1 and p.EndAlpha==0 and p.Collide==false)
+    end
+end
+local confetti,sparks,bubbles=emitters[1],emitters[2][1],emitters[3][1]
+assert(confetti.threeD and confetti[1].material=="particles/balloon_bit" and confetti[1].Color~=confetti[3].Color)
+assert(sparks.material=="effects/spark" and sparks.StartLength>0 and sparks.Gravity.z<0)
+assert(bubbles.material=="effects/bubble" and bubbles.Gravity.z>0 and bubbles.EndSize>bubbles.StartSize)
+local function play(id,x)
+    packet={id,vector(x,0,0),vector(0,0,0)}
+    receive()
+end
+play(5,0)
+play(11,2049)
+unavailable=true
+play(13,0)
+assert(#emitters==3)
+unavailable,now=false,1
+for i=1,25 do play(12,20) end
+assert(#emitters==19)
+print("PASS death effects, silent Prop and final kills, team switches, PVS, movement and bounded particle rendering")
