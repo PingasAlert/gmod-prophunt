@@ -98,7 +98,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Schedule shuffled sounds on the server for living Props and bots. Restart the timer on successful manual taunts.
   - [x] Show private countdowns above the original HUD and hide them while TAB is held.
   - [x] Set the interval live in the developer menu, with a 45-second default and 0 for Off.
-- [ ] 4.7 Add taunt favorites and search.
+- [x] 4.7 Add [taunt favorites and search](README.md#taunt-favorites-and-search).
+  - [x] Keep original ULX favorites, including sounds missing from the current server.
+  - [x] Filter by name or folder and combine search with Favorites only.
+  - [x] Preserve sorting and cooldowns, and clear the selection when a filter hides it.
 - [ ] 4.8 Improve the spectator interface.
 - [ ] 4.9 Improve round-start and victory screens.
 - [ ] 4.10 Add configurable keybinds.

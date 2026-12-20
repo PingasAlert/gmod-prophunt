@@ -31,16 +31,18 @@ end
 local function update(frame)
     local remaining = math.ceil(frame.readyAt - CurTime())
     local ready = remaining <= 0 and CurTime() >= frame.pendingUntil
-    local selected = IsValid(frame.selected)
+    local selected = IsValid(frame.selected) and frame.selected:IsVisible()
     frame.play:SetEnabled(selected and ready)
     frame.pin:SetEnabled(shortcut:GetBool())
     local status
     if frame.empty then
-        status = "No taunts installed on this server."
+        status = "No taunts available."
     elseif remaining > 0 then
         status = "Next taunt in " .. remaining .. "s"
     elseif not ready then
         status = "Playing..."
+    elseif frame.noResults:IsVisible() then
+        status = "No matching taunts."
     elseif selected then
         status = "Ready to play"
     else
@@ -51,7 +53,7 @@ end
 
 local function play(frame, row)
     if not current(frame) then frame:Close() return end
-    if not IsValid(row) or CurTime() < frame.readyAt or CurTime() < frame.pendingUntil then return end
+    if not IsValid(row) or not row:IsVisible() or CurTime() < frame.readyAt or CurTime() < frame.pendingUntil then return end
     frame.selected = row
     frame.pendingUntil = CurTime() + 1
     net.Start("PH_TauntPlay")
@@ -70,6 +72,108 @@ local function button(frame, title, icon, action)
     return b
 end
 
+-- Keep the original ULX cookie keys, including subfolders, case and extension.
+-- A server's list may contain only a subset of the player's favorites.
+local favoritesKey = "ulx_tauntmenu_favorites"
+local function loadFavorites()
+    local saved = util.JSONToTable(cookie.GetString(favoritesKey, "{}"))
+    local favorites = {}
+    if type(saved) == "table" then
+        for path, value in pairs(saved) do
+            if value == true and type(path) == "string" and path:lower():sub(-4) == ".ogg"
+                and not path:find("..", 1, true) and not path:find("\\", 1, true) then
+                favorites[path] = true
+            end
+        end
+    end
+    return favorites
+end
+
+-- Hide rows in place. Derma keeps its sort order and each row keeps its
+-- original server index, even when two files have the same display name.
+local function filter(frame, resetScroll)
+    local list = frame.list
+    local text = frame.search:GetText()
+    local query = text:lower():match("^%s*(.-)%s*$"):gsub("^phe_taunts/", "")
+    local favoritesOnly = frame.favorites:GetChecked()
+    local matches, starred = 0, 0
+    for _, row in ipairs(list.Lines) do
+        local favorite = frame.saved[row.fileName]
+        if favorite then starred = starred + 1 end
+        local visible = (not favoritesOnly or favorite == true)
+            and (query == "" or row.searchText:find(query, 1, true) ~= nil)
+        row:SetVisible(visible)
+        if visible then matches = matches + 1 end
+    end
+    if IsValid(frame.selected) and not frame.selected:IsVisible() then
+        list:ClearSelection()
+        frame.selected = nil
+    end
+    local count = #list.Lines
+    frame.nameColumn:SetName("Taunts (" .. matches .. (matches == count and "" or " of " .. count) .. ")")
+    frame.favorites:SetText("Favorites only (" .. starred .. ")")
+    frame.clear:SetEnabled(text ~= "")
+    frame.noResults:SetVisible(matches == 0)
+    if matches == 0 then
+        local hint = "No matches. Try a different search."
+        if frame.empty then
+            hint = "This server has no taunts installed."
+        elseif favoritesOnly and starred == 0 then
+            hint = "Turn off Favorites only and click a star to add a taunt."
+        elseif favoritesOnly then
+            hint = "No matching favorites. Clear the search or show all taunts."
+        end
+        frame.noResults:SetText(hint)
+    end
+    if resetScroll then list.VBar:SetScroll(0) end
+    list:SetDirty(true)
+    list:InvalidateLayout()
+    update(frame)
+end
+
+local gold, dim = Color(255, 255, 255), Color(120, 120, 120, 95)
+local function addStar(frame, row)
+    local star = vgui.Create("DImageButton", row)
+    row.star = star
+    star:SetImage("icon16/star.png")
+    star:SetStretchToFit(false)
+    row:SetColumnText(3, star)
+    local function refresh()
+        local saved = frame.saved[row.fileName]
+        star:SetColor(saved and gold or dim)
+        star:SetTooltip(saved and "Remove from favorites" or "Add to favorites")
+        row:SetSortValue(3, (saved and "0" or "1") .. row.fileName:lower())
+    end
+    function star:DoClick()
+        if not row:IsVisible() then return end
+        local saved = frame.saved
+        saved[row.fileName] = not saved[row.fileName] or nil
+        cookie.Set(favoritesKey, util.TableToJSON(saved))
+        refresh()
+        if frame.list.sortColumn == 3 then frame.list:SortByColumn(3, frame.list.descending) end
+        filter(frame, false)
+    end
+    refresh()
+end
+
+local function addFilters(frame)
+    frame.saved = loadFavorites()
+    frame.search = vgui.Create("DTextEntry", frame)
+    frame.search:SetPlaceholderText("Search taunts by name or folder")
+    frame.search:SetUpdateOnType(true)
+    frame.search.OnValueChange = function() filter(frame, true) end
+    frame.clear = button(frame, "Clear", "cross", function()
+        frame.search:SetText("")
+        filter(frame, true)
+    end)
+    frame.favorites = vgui.Create("DCheckBoxLabel", frame)
+    frame.favorites:SetBright(true)
+    frame.favorites.OnChange = function() filter(frame, true) end
+    frame.noResults = vgui.Create("DLabel", frame)
+    frame.noResults:SetDark(true)
+    frame.noResults:SetContentAlignment(5)
+end
+
 local function place(p, x, y, w, h)
     p:SetPos(x, y)
     p:SetSize(w, h)
@@ -80,7 +184,11 @@ local function layout(frame)
     local w, h = math.min(580, frame.sw - 16), math.min(502, frame.sh - 144)
     frame:SetSize(w, h)
     frame:Center()
-    place(frame.list, 8, 32, w-16, h-148)
+    place(frame.search, 8, 32, w-242, 24)
+    place(frame.clear, w-228, 32, 80, 24)
+    place(frame.favorites, w-136, 36, 128, 16)
+    place(frame.list, 8, 62, w-16, h-178)
+    place(frame.noResults, 16, 82, w-32, h-198)
     place(frame.pitch, 12, h-110, w-130, 28)
     place(frame.reset, w-110, h-109, 102, 25)
     place(frame.shortcut, 12, h-76, w-184, 24)
@@ -108,15 +216,27 @@ local function open(token, wait, count)
     local list = vgui.Create("DListView", frame)
     frame.list = list
     list:SetMultiSelect(false)
-    list:AddColumn("Taunts (" .. count .. ")")
+    list:SetDataHeight(20)
+    frame.nameColumn = list:AddColumn("Taunts")
     list:AddColumn("Length"):SetFixedWidth(74)
+    list:AddColumn("Favorite"):SetFixedWidth(68)
+    local sort = list.SortByColumn
+    function list:SortByColumn(column, descending)
+        self.sortColumn, self.descending = column, descending
+        sort(self, column, descending)
+    end
+    addFilters(frame)
     for i = 1, count do
         local path, tenths = net.ReadString(), net.ReadUInt(16)
-        local name = path:gsub("^phe_taunts/", ""):sub(1, -5):gsub("_", " ")
+        local fileName = path:gsub("^phe_taunts/", "")
+        local name = fileName:sub(1, -5):gsub("_", " ")
         local row = list:AddLine(name, lengthText(tenths))
         row.tauntIndex = i
+        row.fileName = fileName
+        row.searchText = fileName:lower() .. "\n" .. name:lower()
         row:SetSortValue(1, name:lower())
         row:SetSortValue(2, tenths)
+        addStar(frame, row)
         if #name > 55 then row:SetTooltip(path) end
     end
     function list:OnRowSelected(_, row)
@@ -146,7 +266,7 @@ local function open(token, wait, count)
     frame.play = button(frame, "Play selected", "control_play_blue", function() play(frame, frame.selected) end)
     frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
     layout(frame)
-    update(frame)
+    filter(frame, true)
     setPinned(frame, false)
 end
 
@@ -181,6 +301,7 @@ hook.Add("Think", "PH_TauntKey", function()
     if chat.IsOpen and chat.IsOpen() then return end
     local focus = vgui.GetKeyboardFocus()
     if IsValid(focus) then
+        if IsValid(frame) and focus == frame.search then return end
         local class = focus:GetClassName()
         if class == "TextEntry" or class == "DTextEntry" then return end
     end

@@ -219,6 +219,14 @@ Select a sound and click **Play selected**, or double-click its row. Click **Len
 
 **Keep on screen** returns control to the game with the list visible. Press **C** to use the list again. You can disable the C shortcut in the menu. This preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
 
+### Taunt favorites and search
+
+Click a **star** to save or remove a taunt. Check **Favorites only** to narrow the list, or click the **Favorite** column heading to group starred sounds together. The number beside **Favorites only** counts your saved sounds available on this server.
+
+Type part of a name, filename or folder in the search box. Search ignores capitalization and matches both spaces in the displayed name and underscores in the original filename. **Clear** removes the search text and keeps your current filter and sort order. If a filter hides your selection, select a visible taunt before playing.
+
+Favorites are saved on this computer and shared between Hunters and Props. The menu reads the original ULX favorites and keeps entries from other sound packs. Your stars and search have no effect on automatic taunts.
+
 ### Automatic taunts
 
 The server starts a **45-second countdown** for each living Prop, including bots, as soon as the round is active. This includes hiding time. Hunters and spectators never taunt automatically. Each Prop gets a freshly shuffled list of sounds on spawn. During that life, automatic taunts use each track once before the list reshuffles. An empty sound pack disables automatic playback.

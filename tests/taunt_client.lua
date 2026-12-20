@@ -27,13 +27,44 @@ local function expect(message)
     sent={}
 end
 
-local w,h = 640,480
+-- Treat JSON as an opaque string and copy the saved object across each
+-- encode/decode boundary. Changing a decoded table must not save it.
+local cookieName="ulx_tauntmenu_favorites"
+local saved,writes="legacy",0
+local objects={legacy={["sub/Short.ogg"]=true,["other_pack.ogg"]=true,["example_sound.ogg"]="false",[3]=true}}
+local function copy(t)
+    if not t then return end
+    local result={}
+    for k,v in pairs(t) do result[k]=v end
+    return result
+end
+local cookie={
+    GetString=function(key,default) assert(key==cookieName) return saved or default end,
+    Set=function(key,value)
+        assert(key==cookieName and objects[value],"unexpected cookie write")
+        writes=writes+1
+        saved=value
+    end
+}
+local util={
+    JSONToTable=function(value) return copy(objects[value]) end,
+    TableToJSON=function(t)
+        local id="snapshot"..(writes+1)
+        objects[id]=copy(t)
+        return id
+    end
+}
+
+local w,h,focus = 640,480,nil
 local function noop() end
 local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
 local ui = {}
 local function create(class,parent)
     local panel=setmetatable({class=class,parent=parent},{__index=ui})
-    if class=="DListView" then panel.Lines,panel.Sorted={},{} end
+    if class=="DListView" then
+        panel.Lines,panel.Sorted={},{}
+        panel.VBar=create("DVScrollBar",panel)
+    end
     return panel
 end
 function ui:GetClassName() return self.class end
@@ -41,8 +72,25 @@ function ui:Close() self.removed=true if self.OnClose then self:OnClose() end en
 function ui:SetSkin(s) self.skin=s end
 function ui:SetText(text) self.text=text end
 function ui:GetText() return self.text or "" end
-function ui:SetValue(value) self.value=value end
-function ui:GetValue() return self.value end
+function ui:SetValue(value)
+    if self.class=="DTextEntry" then
+        if self==focus then return end
+        self:SetText(value)
+        if self.OnValueChange then self:OnValueChange(value) end
+    elseif self.class=="DCheckBoxLabel" then
+        self:SetChecked(value)
+        if self.OnChange then self:OnChange(value) end
+    else
+        self.value=value
+    end
+end
+function ui:GetValue() return self.class=="DTextEntry" and self:GetText() or self.value end
+function ui:RequestFocus() focus=self end
+function ui:SetUpdateOnType(on) self.updateOnType=on end
+function ui:SetChecked(on) self.checked=on end
+function ui:GetChecked() return self.checked==true end
+function ui:SetVisible(on) self.hidden=not on end
+function ui:IsVisible() return not self.hidden end
 function ui:SetEnabled(enabled) self.disabled=not enabled end
 function ui:IsEnabled() return not self.disabled end
 function ui:SetConVar(name) self.convar=name end
@@ -53,7 +101,16 @@ function ui:SetMouseInputEnabled(on) self.mouse=on end
 function ui:SetKeyboardInputEnabled(on) self.keyboard=on end
 function ui:MakePopup() self.mouse,self.keyboard=true,true end
 -- DListView keeps the server order in Lines while header clicks reorder Sorted.
-function ui:AddColumn() return create("DListView_Column",self) end
+function ui:AddColumn(name)
+    local column=create("DListView_Column",self)
+    column:SetText(name)
+    return column
+end
+function ui:SetColumnText(index,value) self.columns[index]=value end
+function ui:SetScroll(pos) self.scroll=pos end
+function ui:ClearSelection()
+    for _,row in ipairs(self.Lines) do row.selected=false end
+end
 function ui:AddLine(...)
     local row=create("DListView_Line",self)
     row.id,row.columns,row.sort=#self.Lines+1,{...},{}
@@ -69,18 +126,21 @@ function ui:SortByColumn(i,desc)
     end)
 end
 function ui:SelectItem(row)
+    row.selected=true
     self:OnRowSelected(row.id,row)
 end
 for name in ("SetTitle SetIcon SetScreenLock SetTooltip SetBright SetMin SetMax SetDecimals " ..
-    "SetDefaultValue SetMultiSelect SetFixedWidth SetZPos"):gmatch("%S+") do
+    "SetDefaultValue SetMultiSelect SetFixedWidth SetZPos SetPlaceholderText SetDirty InvalidateLayout " ..
+    "SetImage SetStretchToFit SetColor SetDataHeight SetName SetDark SetContentAlignment"):gmatch("%S+") do
     ui[name]=noop
 end
 
 local now,round,playing=10,1,true
-local down,enabled,focus=false,true,nil
+local down,enabled=false,true
 local blocked={}
 local env=setmetatable({
     GM=gm,GAMEMODE=gm,CLIENT=true,TEAM_HUNTERS=1,TEAM_PROPS=2,KEY_C=13,net=net,
+    cookie=cookie,util=util,Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
     IsValid=valid,LocalPlayer=function() return me end,
     ScrW=function() return w end,ScrH=function() return h end,
     CurTime=function() return now end,RealTime=function() return now end,
@@ -113,7 +173,7 @@ local function open(token,seconds,empty)
     input={{16,token},{"float",seconds},{10,empty and 0 or 2}}
     if not empty then
         input[4],input[5]={"string","phe_taunts/example_sound.ogg"},{16,831}
-        input[6],input[7]={"string","phe_taunts/sub/short.ogg"},{16,9}
+        input[6],input[7]={"string","phe_taunts/sub/Short.ogg"},{16,9}
     end
     receivers.PH_TauntList()
     tick()
@@ -121,7 +181,7 @@ local function open(token,seconds,empty)
 end
 local function checkLayout(f)
     assert(f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
-    local controls={f.list,f.pitch,f.reset,f.shortcut,f.pin,f.status,f.play,f.cancel}
+    local controls={f.search,f.clear,f.favorites,f.list,f.pitch,f.reset,f.shortcut,f.pin,f.status,f.play,f.cancel}
     for i,p in ipairs(controls) do
         assert(p.x>=0 and p.y>=0 and p.w>0 and p.h>0 and p.x+p.w<=f.w and p.y+p.h<=f.h)
         for j=1,i-1 do
@@ -232,4 +292,116 @@ assert(not valid(f),"team changes invalidate the menu")
 f=open(56,0)
 playing=false tick()
 assert(not valid(f),"round end closes the menu")
-print("PASS Taunt Menu layout, shortcut, pinning, eligibility, sorted selection, pitch, cooldown and stale replies")
+
+-- Search both the readable name and the original relative filename. Typing
+-- must update the current list without triggering the global C shortcut.
+playing,me.side=true,2
+f=open(57,0)
+local first,second=f.list.Lines[1],f.list.Lines[2]
+local function typeQuery(text)
+    assert(f.search.updateOnType,"search should apply as the player types")
+    f.search:RequestFocus()
+    f.search:SetText(text)
+    f.search:OnValueChange(text)
+end
+local function visible(a,b)
+    assert(first:IsVisible()==a and second:IsVisible()==b,"wrong rows for "..f.search:GetText())
+    assert(f.noResults:IsVisible()==(not a and not b),"wrong empty state")
+    if f.noResults:IsVisible() then assert(f.noResults:GetText()~="") end
+end
+visible(true,true)
+assert(first.star.class=="DImageButton" and first.columns[3]==first.star)
+f.list:SortByColumn(2,false)
+f.list:SelectItem(second)
+typeQuery("  SuB/sHorT.OgG  ")
+visible(false,true)
+assert(f.play:IsEnabled() and f.selected==second)
+press()
+assert(valid(f) and #sent==0,"typing C closed the menu")
+typeQuery("  ExAmPle SoUnd ")
+visible(true,false)
+assert(not second.selected and not f.play:IsEnabled(),"hidden selection still armed")
+f.play:DoClick()
+f.list:DoDoubleClick(second.id,second)
+assert(#sent==0,"a filtered row sent a playback request")
+typeQuery("example_sound")
+visible(true,false)
+typeQuery("phe_taunts/sUb/ShOrT.ogg")
+visible(false,true)
+typeQuery("[.*")
+visible(false,false)
+assert(not f.play:IsEnabled() and f.status:GetText()~="")
+f.clear:DoClick()
+assert(f.search:GetText()=="")
+visible(true,true)
+focus=nil
+assert(f.list.Sorted[1]==second and not f.play:IsEnabled(),"clearing the search restored a stale selection or lost the sort")
+
+-- Legacy favorites are case-sensitive paths including the suffix. A local
+-- star toggle must preserve tracks from other servers without playing audio.
+f.favorites:SetValue(true)
+visible(false,true)
+assert(f.favorites:GetText():find("(1)",1,true),"exclude unavailable favorites from this pack's count")
+f.list:SortByColumn(3,false)
+assert(f.list.Sorted[1]==second,"starred files sort together")
+first.star:DoClick()
+assert(writes==0,"opening or filtering saved the cookie")
+f.list:SelectItem(second)
+second.star:DoClick()
+visible(false,false)
+assert(f.list.Sorted[1]==first,"removing a star should refresh an active favorites sort")
+assert(writes==1 and not objects[saved]["sub/Short.ogg"] and objects[saved]["other_pack.ogg"])
+assert(objects[saved][3]==nil and objects[saved]["example_sound.ogg"]==nil,"retain only valid favorite entries")
+assert(not f.play:IsEnabled() and not second.selected and #sent==0)
+f.favorites:SetValue(false)
+visible(true,true)
+f.list:SortByColumn(3,true)
+first.star:DoClick()
+assert(f.list.Sorted[1]==second,"keep reverse sorting after a star click")
+second.star:DoClick()
+local favorites=objects[saved]
+assert(writes==3 and favorites["example_sound.ogg"] and favorites["sub/Short.ogg"] and favorites["other_pack.ogg"])
+assert(not favorites["phe_taunts/example_sound.ogg"] and not favorites["sub/short.ogg"])
+assert(#sent==0,"starring a taunt must stay client-side")
+f.favorites:SetValue(true)
+typeQuery("short")
+visible(false,true)
+focus=nil
+f.list:SelectItem(second)
+f.play:DoClick()
+expect("PH_TauntPlay,16/57,10/2,8/100")
+wait(57,3)
+f.clear:DoClick()
+visible(true,true)
+f.list:SelectItem(first)
+assert(not f.play:IsEnabled(),"changing filters bypassed the cooldown")
+f.list:DoDoubleClick(first.id,first)
+assert(#sent==0)
+focus=nil
+f.pin:DoClick()
+press()
+assert(valid(f) and f.keyboard and f.favorites:GetChecked())
+f:Close()
+
+-- Reload the client callbacks to prove that a different role and an empty
+-- server pack cannot erase a player's favorites.
+me.side=1
+assert(loadfile(path,"t",env))()
+f=open(58,0,true)
+f.favorites:SetValue(true)
+assert(f.noResults:IsVisible() and not f.play:IsEnabled() and writes==3)
+f:Close()
+f=open(59,0)
+first,second=f.list.Lines[1],f.list.Lines[2]
+f.favorites:SetValue(true)
+visible(true,true)
+assert(writes==3)
+f:Close()
+saved="malformed"
+assert(loadfile(path,"t",env))()
+f=open(60,0)
+first,second=f.list.Lines[1],f.list.Lines[2]
+f.favorites:SetValue(true)
+visible(false,false)
+assert(writes==3 and #sent==0,"invalid saved data should be ignored on load")
+print("PASS Taunt Menu layout, input, sorted playback, cooldown, pinning, search and saved favorites")
