@@ -25,9 +25,21 @@ The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream 
 git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hidenseek.zip original-hidenseek-b4fef29 gamemodes addon.json README.md COPYNG
 ```
 
+## Main menu
+
+The welcome screen opens when you join. Select **Choose Team** or close the window to continue to team selection. Press **F1** during play to reopen the menu. Closing it now returns you to the game.
+
+- **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
+- **Controls** shows your current bindings and chat commands. If you turn off the **P** shortcut in the Prop Selector, the menu still shows **!propselector**.
+- **Server rules** shows round timing, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
+
+From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. Living Props can also open the **Prop Selector** during a round.
+
+Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
+
 ## Team selection and balancing
 
-Open **Choose Team** when you join, or press **F2** by default to reopen it. Select **Join Hunters**, **Join Props** or **Spectate**. **Auto-assign** joins the smaller team and picks randomly on ties.
+Press **F2** to open the team picker directly. Select **Join Hunters**, **Join Props** or **Spectate**. **Auto-assign** joins the smaller team and picks randomly on ties.
 
 The picker shows live roster counts, including eliminated players. Spectators and unassigned players do not count toward either side. When a team is locked, the text below its preview explains why. The server checks your choice again when you click.
 

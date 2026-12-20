@@ -20,26 +20,33 @@ GM.Author	= "Kowalski Dragon (kowalski7cc) - Original by AMT"
 GM.Email	= "kowalski.7cc@xspacesoft.com"
 GM.Website	= "https://github.com/kowalski7cc/prophunt-hidenseek-original"
 
--- Help info
+-- Keep the legacy help string and the main menu on the same active rules.
 function GM:RefreshPropHuntHelp()
-local penalty = HUNTER_FIRE_PENALTY > 0
-    and ("You lose " .. HUNTER_FIRE_PENALTY .. " HP for each ordinary prop you damage. A shotgun blast counts once per prop.")
-    or "The wrong-prop penalty is disabled."
-local reward = HUNTER_KILL_BONUS > 0
-    and ("Eliminating a Prop restores up to " .. HUNTER_KILL_BONUS .. " HP.")
-    or "Eliminating a Prop gives no health."
-local grenades = HUNTER_SMG_GRENADES or 1
-local loadout = ("You start with %d HP and %d SMG grenade%s."):format(
-    HUNTER_START_HEALTH or 100, grenades, grenades == 1 and "" or "s")
-self.Help = [[Prop Hunt is a twist on the classic backyard game Hide and Seek.
-
-As a Prop you have ]]..HUNTER_BLINDLOCK_TIME..[[ seconds to replicate an existing prop on the map and then find a good hiding spot. Press [E] to replicate the prop you are looking at. Your health is scaled based on the size of the prop you replicate.
-
-As a Hunter you will be blindfolded for the first ]]..HUNTER_BLINDLOCK_TIME..[[ seconds of the round while the Props hide. ]]..loadout..[[ When your blindfold is taken off, find and eliminate the Props. ]]..penalty..[[ ]]..reward..[[
-
-Use your flashlight key (default [F]) to toggle the light. Props can use it while hiding. Hunters can use it once the blindfold comes off.
-
-Props can press [R] to lock their rotation. Right-click to orbit your Prop without turning it. Right-click again to return to your aim.]]
+    local penalty = HUNTER_FIRE_PENALTY > 0
+        and ("You lose " .. HUNTER_FIRE_PENALTY .. " HP for each ordinary prop you damage. A shotgun blast counts once per prop.")
+        or "The wrong-prop penalty is disabled."
+    local reward = HUNTER_KILL_BONUS > 0
+        and ("Eliminating a Prop restores up to " .. HUNTER_KILL_BONUS .. " HP.")
+        or "Eliminating a Prop gives no health."
+    local grenades = HUNTER_SMG_GRENADES or 1
+    local loadout = ("You start with %d HP and %d SMG grenade%s."):format(
+        HUNTER_START_HEALTH or 100, grenades, grenades == 1 and "" or "s")
+    local guide = {
+        hunters = ("Your blindfold lifts after %d seconds. Find every Prop before time runs out. "):format(HUNTER_BLINDLOCK_TIME)
+            .. loadout .. " " .. penalty .. " " .. reward,
+        props = ("You have %d seconds to hide before the Hunters can see. "):format(HUNTER_BLINDLOCK_TIME)
+            .. "Aim at an object and press Use to copy it. Larger props have more health. "
+            .. "Changing disguise keeps your remaining health percentage. Stay hidden until time runs out.",
+        light = "Props can use their flashlight while hiding. Hunters can turn theirs on after the blindfold lifts."
+    }
+    self.PHGuide = guide
+    self.Help = table.concat({
+        "Prop Hunt is a twist on the classic backyard game Hide and Seek.",
+        "Props\n" .. guide.props .. " The default Use key is [E].",
+        "Hunters\n" .. guide.hunters,
+        "Use your flashlight key (default [F]) to toggle the light. " .. guide.light,
+        "Props can press [R] to lock their rotation. Right-click to orbit your Prop without turning it. Right-click again to return to your aim."
+    }, "\n\n")
 end
 GM:RefreshPropHuntHelp()
 

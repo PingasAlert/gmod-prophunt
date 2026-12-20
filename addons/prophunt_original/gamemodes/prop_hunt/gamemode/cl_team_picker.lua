@@ -142,6 +142,11 @@ local function layout(frame)
 end
 
 function GM:ShowTeam()
+    -- F2 can arrive while the welcome screen or F1 menu is open.
+    if IsValid(self.PHMainMenu) then
+        self.PHMainMenu.skipPicker = true
+        self.PHMainMenu:Close()
+    end
     local frame = self.PHTeamPicker
     if IsValid(frame) then
         update(frame, self)

@@ -86,7 +86,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Show role previews, live roster counts and reasons for locked teams.
   - [x] Keep Auto-assign readable at 640×480 and explain when late joiners spawn.
   - [x] Recheck the roster on click and keep the original server rules and cooldown.
-- [ ] 4.4 Modernize the main menu.
+- [x] 4.4 Modernize the [main menu](README.md#main-menu) with default Derma.
+  - [x] Share one window between the welcome screen and F1. Open the team picker when the welcome screen closes.
+  - [x] Show current controls and active server rules, including live balance changes.
+  - [x] Keep voting and team selection available and let living Props open the Prop Selector during a round.
 - [ ] 4.5 Integrate the custom Taunt Menu.
 - [ ] 4.6 Add automatic taunt settings.
 - [ ] 4.7 Add taunt favorites and search.

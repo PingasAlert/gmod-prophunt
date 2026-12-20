@@ -1,0 +1,203 @@
+-- Run with Lua 5.4. Exercise the Prop Hunt welcome and F1 callbacks without drawing.
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+local H,P,U = 1,2,1001
+local w,h,now = 640,480,0
+local limit,left = 600,125
+local voting,voted,classes,pKey = true,false,{"Prop"},true
+local flags = {InRound=false,IsEndOfGame=false,InGamemodeVote=false}
+local me = {id=U}
+function me:Team() return self.id end
+function me:Alive() return not self.dead end
+function me:IsObserver() return self.observer or false end
+function me:GetNWBool(name) assert(name=="WantsVote") return voted end
+
+local events = {}
+local function record(name) events[#events+1]=name end
+local function expect(result)
+    local actual=table.concat(events,",")
+    assert(actual==result,"expected ["..result.."], got ["..actual.."]")
+    events={}
+end
+
+local ui={}
+local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
+local function create(class,parent)
+    return setmetatable({class=class,parent=parent,x=0,y=0,w=0,h=0},{__index=ui})
+end
+function ui:Close() self.removed=true if self.OnClose then self:OnClose() end end
+function ui:MakePopup() self.popup=true end
+function ui:Think() self.baseThink=true end
+function ui:SetSkin(s) self.skin=s end
+function ui:SetText(s) self.text=s end
+function ui:GetText() return self.text or "" end
+function ui:SetEnabled(on) self.disabled=not on end
+function ui:IsEnabled() return not self.disabled end
+function ui:SetVisible(on) self.hidden=not on end
+function ui:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
+function ui:SetSize(x,y) self.w,self.h=x,y end
+function ui:SetWide(x) self.w=x end
+function ui:SetTall(y) self.h=y end
+function ui:GetWide() return self.w end
+function ui:GetTall() return self.h end
+function ui:SetPos(x,y) self.x,self.y=x,y end
+function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
+function ui:AddSheet(name,panel)
+    panel.parent=self
+    return {Name=name,Panel=panel,Tab=create("DTab",self)}
+end
+local function noop() end
+for method in ("SetTitle SetIcon SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment " ..
+    "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding SetFadeTime SetTooltip " ..
+    "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity"):gmatch("%S+") do ui[method]=noop end
+
+local function clock(t) return ("%02d:%02d"):format(math.floor(t/60),math.floor(t%60)) end
+local function newClient()
+    local gm={Name="Prop Hunt",Author="AMT",TeamBased=true,RoundBased=true,RoundLength=300,
+        RoundPostLength=5,SelectClass=true,PHGuide={hunters="Lose 5 HP.",props="Hide for 30 seconds.",light="Flashlight"}}
+    function gm:GetTimeLimit() return limit end
+    function gm:GetGameTimeLeft() return left end
+    function gm:PropHuntTeamChoice() return true end
+    function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
+    local env=setmetatable({
+        CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
+        IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
+        ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
+        GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
+        GetConVar=function(k) return {GetBool=function()
+            if k=="ph_propselector_p_bind" then return pKey end
+            assert(k=="fretta_voting_gamemode") return voting
+        end} end,
+        game={GetMap=function() return "gm_construct" end,MaxPlayers=function() return 16 end},
+        player={GetCount=function() return 1 end},team={GetClass=function() return classes end,
+            GetColor=function() return {r=100,g=150,b=250} end,
+            GetName=function(id) return id==H and "Hunters" or "Props" end,NumPlayers=function() return 0 end},
+        Vector=noop,player_manager={TranslatePlayerModel=noop},
+        HUNTER_BLINDLOCK_TIME=30,HUNTER_START_HEALTH=100,HUNTER_SMG_GRENADES=1,
+        HUNTER_FIRE_PENALTY=5,HUNTER_KILL_BONUS=10,
+        Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
+        input={LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2"})[k] end},
+        surface={PlaySound=noop},util={ToMinutesSeconds=clock},
+        math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
+    },{__index=_G})
+    assert(loadfile(root.."cl_main_menu.lua","t",env))()
+    assert(loadfile(root.."cl_team_picker.lua","t",env))()
+    local show=gm.ShowTeam
+    function gm:ShowTeam() record("teams") show(self) end
+    return gm
+end
+local function checkRow(f,...)
+    local edge=0
+    for _,p in ipairs({...}) do
+        if p:IsVisible() then
+            assert(p.w>0 and p.x>=edge and p.x+p.w<=f.w,"overlapping or clipped "..p:GetText())
+            edge=p.x+p.w
+        end
+    end
+end
+local function refresh(gm)
+    local f=gm.PHMainMenu
+    assert(valid(f) and f.class=="DFrame" and f.skin=="Default" and f.popup)
+    now=now+2
+    f:Think()
+    assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
+    checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
+    checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.teams,f.cancel)
+    return f
+end
+local function visible(button) return valid(button) and button:IsVisible() end
+
+-- Both ways out of the welcome menu must acknowledge the splash exactly once.
+for _,close in ipairs({true,false}) do
+    local gm=newClient()
+    gm:InitPostEntity()
+    local f=refresh(gm)
+    gm:ShowHelp()
+    assert(refresh(gm)==f and f.joining and f.teams:GetText()=="Choose Team")
+    assert(not visible(f.vote) and not visible(f.cancel))
+    expect("")
+    if close then f:Close() else f.teams:DoClick() end
+    assert(not valid(f))
+    expect("seensplash,teams")
+    gm:ShowHelp()
+    f=refresh(gm)
+    gm:ShowHelp()
+    assert(refresh(gm)==f and not f.joining and f.teams:GetText()=="Change Team")
+    if close then f.cancel:DoClick() else f.teams:DoClick() end
+    assert(not valid(f))
+    expect(close and "" or "teams")
+end
+
+-- F2 can preempt the welcome window. A vote must instead suppress both menus.
+local join=newClient()
+join:InitPostEntity()
+join:ShowTeam()
+assert(not valid(join.PHMainMenu) and valid(join.PHTeamPicker))
+expect("teams,seensplash")
+join=newClient()
+join:InitPostEntity()
+flags.InGamemodeVote=true
+join.PHMainMenu:Think()
+join:ShowHelp()
+assert(not valid(join.PHMainMenu) and not valid(join.PHTeamPicker))
+expect("seensplash")
+flags.InGamemodeVote=false
+
+-- -1 seconds remaining on a timed map is different from an unlimited map.
+local gm=newClient()
+gm:ShowHelp()
+local f=refresh(gm)
+assert(f.clock:GetText()=="02:05 left")
+assert(f.hunters:GetText()==gm.PHGuide.hunters and f.selectorKey:GetText():find("P"))
+gm.PHGuide={hunters="Lose 9 HP.",props="Hide for 25 seconds.",light="Light"}
+pKey=false
+w,h,left=1920,1080,-1
+assert(refresh(gm).clock:GetText()=="Ends after this round")
+assert(f.hunters:GetText()==gm.PHGuide.hunters and f.props:GetText()==gm.PHGuide.props)
+assert(f.selectorKey:GetText()=="!propselector")
+limit=-1
+assert(refresh(gm).clock:GetText()=="No time limit")
+flags.IsEndOfGame=true
+assert(refresh(gm).clock:GetText()=="Game over")
+flags.IsEndOfGame=false
+w,h,limit,left=640,480,600,238
+assert(refresh(gm).clock:GetText()=="03:58 left")
+
+-- The vote can become unavailable after layout and before the click.
+assert(visible(f.vote) and f.vote:IsEnabled())
+voted=true
+f.vote:DoClick()
+expect("")
+assert(not refresh(gm).vote:IsEnabled())
+voting,voted=false,false
+assert(not visible(refresh(gm).vote))
+voting=true
+refresh(gm).vote:DoClick()
+expect("voteforchange")
+assert(not valid(f))
+
+me.id=P
+gm:ShowHelp()
+f=refresh(gm)
+assert(not visible(f.selector) and not visible(f.classButton))
+classes,flags.InRound={"First","Second"},true
+refresh(gm)
+assert(visible(f.classButton) and visible(f.selector) and visible(f.vote) and visible(f.teams) and visible(f.cancel))
+f.classButton:DoClick()
+expect("classes")
+classes={"Prop"}
+gm:ShowHelp()
+f=refresh(gm)
+assert(visible(f.selector))
+me.id=H
+f.selector:DoClick()
+expect("")
+assert(not visible(refresh(gm).selector))
+me.id,me.dead=P,true
+assert(not visible(refresh(gm).selector))
+me.dead,me.observer=false,true
+assert(not visible(refresh(gm).selector))
+me.observer=false
+refresh(gm).selector:DoClick()
+expect("ph_propselector")
+assert(not valid(f))
+print("PASS main menu, welcome, F1, time limits, voting and selector availability")
