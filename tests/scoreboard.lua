@@ -1,0 +1,239 @@
+-- Run with Lua 5.4. Drive the real TAB callbacks with a changing roster.
+local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_scoreboard.lua"
+local H, P, S, U, C = 1, 2, 1002, 1001, 0
+local roster, team = {}, {}
+local function add(name,id,kills,deaths,ping)
+    local p = {id=id, name=name, kills=kills, deaths=deaths, ping=ping, index=#roster+1}
+    function p:IsBot() return self.bot or false end
+    function p:Alive() return not self.dead end
+    function p:Name() return self.name end
+    function p:Team() return self.id end
+    function p:Frags() return self.kills end
+    function p:Deaths() return self.deaths end
+    function p:Ping() return self.ping end
+    function p:EntIndex() return self.index end
+    function p:GetNWBool(key) return key=="WantsVote" and self.vote or false end
+    roster[#roster+1]=p
+    return p
+end
+function team.GetPlayers(id)
+    local result={}
+    for _,p in ipairs(roster) do
+        if p.id==id and not p.removed then result[#result+1]=p end
+    end
+    return result
+end
+function team.GetName(id)
+    return ({[H]="Hunters",[P]="Props",[S]="Spectator",[U]="Unassigned",[C]="Connecting"})[id]
+end
+local score={[H]=2,[P]=1}
+function team.GetScore(id) return score[id] end
+function team.GetColor(id) return {r=100,g=150,b=255} end
+
+local w,h,now=640,480,0
+local gm,panels,ui={Name="Prop Hunt",TeamBased=true},{},{}
+local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
+local function create(class,parent)
+    local p=setmetatable({class=class,parent=parent,x=0,y=0,w=0,h=0},{__index=ui})
+    panels[#panels+1]=p
+    return p
+end
+function ui:Remove() self.removed=true end
+function ui:ParentToHUD() self.hud=true end
+function ui:SetSkin(s) self.skin=s end
+function ui:SetKeyboardInputEnabled(v) self.keyboard=v end
+function ui:SetMouseInputEnabled(v) self.mouse=v end
+function ui:SetVisible(v) self.hidden=not v end
+function ui:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
+function ui:SetPos(x,y) self.x,self.y=x,y end
+function ui:GetPos() return self.x,self.y end
+function ui:SetSize(a,b) self.w,self.h=a,b end
+function ui:GetSize() return self.w,self.h end
+function ui:SetText(s) self.text=tostring(s) end
+function ui:SizeToContents() self:SetSize(#self.text*7,14) end
+function ui:GetWide() return self.w end
+function ui:SetImage(path) self.image=path end
+function ui:SetPlayer(p) self.player=p end
+local function noop() end
+for method in ("SetAlpha SetDark SetFont SetContentAlignment SetBackgroundColor SetPaintBackground"):gmatch("%S+") do
+    ui[method]=noop
+end
+local pressed={}
+local me=add("Hunter Nickname",H,-3,12,125)
+local env=setmetatable({
+    CLIENT=true, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S,
+    TEAM_UNASSIGNED=U, TEAM_CONNECTING=C, team=team, LocalPlayer=function() return me end,
+    input={IsKeyDown=function(key) return pressed[key]==true end}, KEY_PAGEUP=11, KEY_PAGEDOWN=12,
+    color_white={r=255,g=255,b=255}, Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end, game={GetMap=function() return "gm_construct" end},
+    vgui={Create=create}, IsValid=valid, GetHostName=function() return "LAN Test" end,
+    ScrW=function() return w end, ScrH=function() return h end,
+    RealTime=function() return now end, CurTime=function() return now end,
+    surface={SetFont=noop,GetTextSize=function(s) return #s*7,14 end},
+    math=setmetatable({Clamp=function(v,a,b) return math.max(a,math.min(b,v)) end},{__index=math}),
+},{__index=_G})
+assert(loadfile(file,"t",env))()
+
+local function refresh()
+    now=now+2
+    local board=assert(env.g_ScoreBoard)
+    board:Think()
+    assert(not gm.ScoreboardVisible,"Fretta suppresses the native HUD when this flag is set")
+    assert(valid(board) and board:IsVisible(),"missing TAB scoreboard")
+    assert(board.hud and board.skin=="Default" and board.mouse==false and board.keyboard==false)
+    local x,y=board:GetPos()
+    local width,height=board:GetSize()
+    assert(width>0 and height>0 and x>=0 and y>=0 and x+width<=w and y+height<=h-96,
+        "scoreboard leaves the screen or covers the original bottom HUD")
+    assert(math.abs(x*2+width-w)<=1,"scoreboard not horizontally centered")
+    assert(y+height<=h*0.60,"scoreboard overlaps the default chat area")
+end
+local function labels(text)
+    local result={}
+    for _,p in ipairs(panels) do
+        if valid(p) and p:IsVisible() and p.text and p.text:gsub("%s+"," ")==text then
+            result[#result+1]=p
+        end
+    end
+    return result
+end
+local function one(text)
+    local found=labels(text)
+    assert(#found==1,"expected one label for "..text..", got "..#found)
+    return found[1]
+end
+-- Compare absolute positions across the nested team and player panels.
+local function origin(p)
+    local x,y=0,0
+    while p do x,y,p=x+p.x,y+p.y,p.parent end
+    return x,y
+end
+local function checkColumns()
+    local name=one(me.name)
+    local left,row=origin(name)
+    assert(name.w>=env.surface.GetTextSize(me.name),"short player name clipped")
+    local edge=left+name.w
+    for _,pair in ipairs({{"Kills",me.kills},{"Deaths",me.deaths},{"Ping",me.ping}}) do
+        local value
+        for _,p in ipairs(labels(tostring(pair[2]))) do
+            if p.parent==name.parent then value=p break end
+        end
+        assert(value,"missing "..pair[1].." in the local player's row")
+        local x,y=origin(value)
+        assert(y==row and x>=edge and x+value.w<=w,"overlapping or off-screen stats")
+        local aligned=false
+        for _,heading in ipairs(labels(pair[1])) do
+            local a,b=origin(heading)
+            assert(heading.w>=env.surface.GetTextSize(pair[1]),"clipped "..pair[1])
+            if b<row and a==x and heading.w==value.w then aligned=true end
+        end
+        assert(aligned,pair[1].." heading misaligned")
+        edge=x+value.w
+    end
+end
+
+gm:ScoreboardShow()
+refresh()
+one("Hunters (1 Player)")
+one("Props (0 Players)")
+checkColumns()
+me.vote=true
+refresh()
+checkColumns()
+for _,title in ipairs({"Name","Kills","Deaths","Ping"}) do
+    assert(#labels(title)==2,"both teams need a readable "..title.." heading")
+end
+
+-- Hold TAB while a player joins, scores change and teams swap.
+local other=add("Other",H,5,0,90)
+local prop=add("Crate",P,7,4,42)
+other.bot=true
+score[H]=9
+me.ping=212
+refresh()
+one("Hunters (2 Players)")
+one("Props (1 Player)")
+one("212")
+one("Score 9")
+assert(#labels("Score 2")==0,"stale team score")
+assert(#labels("125")==0,"stale ping")
+me.id,other.id,prop.id=P,P,H
+refresh()
+one("Hunters (1 Player)")
+one("Props (2 Players)")
+checkColumns()
+assert(origin(one(prop.name))<w/2 and origin(one(me.name))>w/2,"player rows did not swap sides")
+local function firstAbove(a,b)
+    local _,ay=origin(one(a.name))
+    local _,by=origin(one(b.name))
+    assert(ay<by,"wrong order for "..a.name.." and "..b.name)
+end
+firstAbove(other,me)
+other.kills=me.kills
+refresh()
+firstAbove(other,me) -- fewer deaths
+other.deaths=me.deaths
+refresh()
+firstAbove(me,other) -- alphabetical tie break
+other.removed=true
+prop.id=S
+local choosing,joining=add("Waiting",U),add("Joining",C)
+refresh()
+one("Spectator Crate")
+one("Unassigned Waiting")
+one("Connecting Joining")
+one("Hunters (0 Players)")
+one("Props (1 Player)")
+assert(#labels(other.name)==0,"disconnected player left on scoreboard")
+gm:ScoreboardHide()
+assert(#labels(me.name)==0,"TAB release left the scoreboard visible")
+
+w,h=1920,1080
+gm:ScoreboardShow()
+refresh()
+checkColumns()
+w,h=640,480
+refresh()
+checkColumns()
+
+-- A full server must still be readable when only a few rows fit.
+prop.removed,choosing.removed,joining.removed=true,true,true
+local members={}
+for i=1,15 do members[i]=add("Player "..i,P,24-i,0,60) end
+refresh()
+one("Props (16 Players)")
+local first=members[1].name
+assert(#labels(first)==1 and #labels(members[#members].name)==0,"expected the top scorer on the first page")
+local function press(key)
+    pressed[key]=true
+    refresh()
+    pressed[key]=nil
+    refresh()
+end
+press(env.KEY_PAGEDOWN)
+assert(#labels(first)==0,"Page Down did not advance")
+press(env.KEY_PAGEUP)
+one(first)
+
+-- Two full teams should fit without paging even at the smallest resolution.
+for i=1,8 do members[i].id=H end
+for _,size in ipairs({{640,480},{800,600},{1280,720},{1920,1080},{2560,1080}}) do
+    w,h=size[1],size[2]
+    refresh()
+    one("Hunters (8 Players)")
+    one("Props (8 Players)")
+    for _,p in ipairs(members) do one(p.name) end
+    checkColumns()
+end
+w,h=640,480
+
+-- An observer list can require a second page even with no active team overflow.
+for _,p in ipairs(members) do p.removed=true end
+local watchers={}
+for i=1,3 do watchers[i]=add(("Observer%02d"):format(i)..string.rep("x",20),S) end
+refresh()
+one("Spectator "..watchers[1].name..", "..watchers[2].name)
+press(env.KEY_PAGEDOWN)
+one("Spectator "..watchers[3].name)
+one(me.name)
+gm:ScoreboardHide()
+print("PASS TAB scoreboard, HUD clearance, narrow and wide layouts, paging, live stats, ties, role swaps and observers")

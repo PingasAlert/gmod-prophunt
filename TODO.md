@@ -78,9 +78,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Extend the native health HUD with a [rotation lock indicator](docs/disguises.md#rotation-lock) for living Props.
   - [x] Use default Derma for the release countdown and orbit hint. Preserve the original info bar and its 32-pixel bottom margin on both teams.
 - [x] Refresh the [Prop Selector](docs/disguises.md#prop-selector) with default Derma, larger previews, material filters and sorting by name or HP.
-- [ ] 4.2 Redesign the scoreboard.
-  - [ ] Give player names more room at 640×480 and keep the column headings readable.
-  - [ ] Use “1 Player” for a team with one player.
+- [x] 4.2 Redesign the [scoreboard](README.md#scoreboard) with default Derma.
+  - [x] Give player names more room at 640×480 and keep the column headings readable.
+  - [x] Use “1 Player” for a team with one player.
+  - [x] Fit two teams of eight above chat and the original HUD. Page through larger rosters while holding TAB.
 - [ ] 4.3 Improve team selection.
 - [ ] 4.4 Modernize the main menu.
 - [ ] 4.5 Integrate the custom Taunt Menu.
