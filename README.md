@@ -27,7 +27,9 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hi
 
 ## Team selection and balancing
 
-**Auto-assign** joins the smaller of Hunters and Props, with a random choice on ties. You can also pick a side or spectate. The picker shows roster counts, including eliminated players. Spectators and unassigned players do not count toward either side.
+Open **Choose Team** when you join, or press **F2** by default to reopen it. Select **Join Hunters**, **Join Props** or **Spectate**. **Auto-assign** joins the smaller team and picks randomly on ties.
+
+The picker shows live roster counts, including eliminated players. Spectators and unassigned players do not count toward either side. When a team is locked, the text below its preview explains why. The server checks your choice again when you click.
 
 The first round waits for someone to join Hunters or Props. One player is enough for solo testing. Joining during a round keeps the current round running, and you spawn at the start of the next one.
 
@@ -35,7 +37,7 @@ The server checks each request against the same [team rules](addons/prophunt_ori
 
 Before spawning, the server corrects gaps larger than one with the fewest possible changes. It prioritizes bots, then players least recently reassigned, then newer arrivals. With normal role rotation enabled, a player selected for balance stays on their current side for that round. The correction never kills or respawns a player. Setting `SWAP_TEAMS_EVERY_ROUND` to `0` in the original configuration disables rotation even after a team scores.
 
-Run `lua tests/teams.lua` from the repository root with Lua 5.4 to test roster sizes from zero to 16, team picker callbacks and round announcements.
+Run `lua tests/teams.lua` from the repository root with Lua 5.4 to check rosters of up to 16 players, round announcements, team picker layout and choices made while the roster changes.
 
 ## Scoreboard
 

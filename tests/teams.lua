@@ -1,5 +1,5 @@
 -- Run with Lua 5.4 from the project root. The dedicated test also uses real Fretta.
-local source = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_teams.lua"
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S, U = 1, 2, 1002, 1001
 local roster, active, localPlayer = {}, false
 local function add(id, bot)
@@ -28,17 +28,23 @@ end
 function team.NumPlayers(id) return #team.GetPlayers(id) end
 function team.GetName(id) return ({[H]="Hunters", [P]="Props", [S]="Spectator"})[id] end
 function team.Joinable(id) return id ~= U end
-function team.GetColor(id) return id end
+function team.GetColor(id) return {r=100,g=150,b=255,a=255} end
 
 local function loadTeams(client)
     local gm = {TeamBased=true, ForceJoinBalancedTeams=true, AllowAutoTeam=true, AllowSpectating=true}
     local env = setmetatable({
-        GM=gm, CLIENT=client, team=team, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S,
+        GM=gm, CLIENT=client, team=team, TEAM_SPECTATOR=S, TEAM_UNASSIGNED=U,
         SWAP_TEAMS_EVERY_ROUND=1, IsValid=function(obj) return obj ~= nil end,
         LocalPlayer=function() return localPlayer end,
         GetGlobalBool=function(key) assert(key=="InRound") return active end
     }, {__index=_G})
-    assert(loadfile(source, "t", env))()
+    env.include=function(name)
+        assert(client and name=="cl_team_picker.lua")
+        return assert(loadfile(root..name,"t",env))()
+    end
+    assert(loadfile(root.."sh_teams.lua", "t", env))()
+    -- GM:CreateTeams sets these after the shared scripts have loaded.
+    env.TEAM_HUNTERS,env.TEAM_PROPS=H,P
     return gm,env
 end
 
@@ -131,41 +137,172 @@ local other = add(S)
 gm:AutoTeam(other)
 assert(other.id ~= localPlayer.id and team.NumPlayers(H) == team.NumPlayers(P))
 
--- Run the actual picker callbacks against stand-ins for Fretta's panel.
+-- Use real client choices and commands with a small stock Derma stand-in.
 local client, env = loadTeams(true)
-local buttons, command = {}, {}
-local panel = {}
+local frame, now, commands = nil, 0, {}
+local w, h = 640, 480
+local ui = {}
+local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
+function ui:Close() self.removed=true if self.OnClose then self:OnClose() end end
+function ui:MakePopup() self.popups=(self.popups or 0)+1 end
+function ui:Think() self.baseThink=true end
+function ui:SetSkin(skin) self.skin=skin end
+function ui:SetModel(path) self.model=path end
+function ui:SetText(s) self.text=s end
+function ui:GetText() return self.text or "" end
+function ui:SetEnabled(on) self.disabled=not on end
+function ui:IsEnabled() return not self.disabled end
+function ui:SetSize(a,b) self.w,self.h=a,b end
+function ui:SetPos(x,y) self.x,self.y=x,y end
+function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 local function noop() end
-panel.SetHeaderText, panel.AddSpacer, panel.AddCancelButton, panel.MakePopup = noop, noop, noop, noop
-function panel:AddSelectButton(label, action)
-    local b = {click=action}
-    function b:SetText(text) self.label = text end
-    function b:SetDisabled(disabled) self.disabled = disabled end
-    function b:SetTooltip(text) self.tooltip = text end
-    buttons[label] = b
-    return b
+for name in ("SetTitle SetIcon SetFont SetDark SetContentAlignment SetScreenLock " ..
+    "SetBackgroundColor SetMouseInputEnabled SetKeyboardInputEnabled " ..
+    "GetEntity SetFOV SetCamPos SetLookAt SetAnimated"):gmatch("%S+") do
+    ui[name]=noop
 end
-env.vgui = {CreateFromTable=function() return panel end}
-env.RunConsoleCommand = function(...) command={...} end
-local function refresh() for _,b in pairs(buttons) do b:Think() end end
-localPlayer = add(U)
+env.vgui = {Create=function(class,parent)
+    local p=setmetatable({class=class,parent=parent,children={},x=0,y=0,w=0,h=0},{__index=ui})
+    if parent then parent.children[#parent.children+1]=p end
+    if class=="DFrame" then
+        assert(not valid(frame),"ShowTeam created a duplicate picker")
+        frame=p
+    end
+    return p
+end}
+env.IsValid=valid
+env.RealTime=function() return now end
+env.ScrW,env.ScrH=function() return w end,function() return h end
+env.Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end
+env.Vector=function(x,y,z) return {x=x,y=y,z=z} end
+env.player_manager={TranslatePlayerModel=function(model) return "models/player/"..model..".mdl" end}
+local bind="f2"
+env.input={LookupBinding=function(key) assert(key=="gm_showteam") return bind end}
+env.surface={PlaySound=noop}
+env.RunConsoleCommand=function(...) commands[#commands+1]={...} end
+
+-- Exercise the real layout at each mock resolution. Text widths are estimates,
+-- with the exact glyph sizes checked in the rendered client.
+local function checkLayout(panel)
+    for i,p in ipairs(panel.children) do
+        assert(p.w>0 and p.h>0 and p.x>=0 and p.y>=0 and p.x+p.w<=panel.w and p.y+p.h<=panel.h,
+            p.class.." outside "..panel.class)
+        for j=1,i-1 do
+            local other=panel.children[j]
+            assert(p.x+p.w<=other.x or other.x+other.w<=p.x or p.y+p.h<=other.y or other.y+other.h<=p.y,
+                p.class.." overlaps "..other.class)
+        end
+        if p.class=="DLabel" then
+            assert(p.w>=#p:GetText()*6 and p.h>=14,"insufficient space for "..p:GetText())
+        end
+        checkLayout(p)
+    end
+end
+local function refresh()
+    now=now+1
+    frame:Think()
+    assert(frame.baseThink,"keep DFrame dragging and screen lock")
+    assert(frame.x>=0 and frame.y>=0 and frame.x+frame.w<=w and frame.y+frame.h<=h)
+    checkLayout(frame)
+    return frame.choices
+end
+local function open()
+    client:ShowTeam()
+    assert(valid(frame) and frame.skin=="Default" and frame.popups==1)
+    return refresh()
+end
+local function choose(id)
+    local button=frame.choices[id].button
+    assert(button.class=="DButton" and button:IsEnabled())
+    local n=#commands
+    button:DoClick()
+    assert(#commands==n+1 and not valid(frame),"one accepted click must send one command and close")
+    local cmd=commands[n+1]
+    if id=="auto" then
+        assert(#cmd==1 and cmd[1]=="autoteam")
+    else
+        assert(#cmd==2 and cmd[1]=="changeteam" and cmd[2]==tostring(id))
+    end
+end
+
+localPlayer=add(U)
+local choices=open()
+assert(choices[P].title:GetText()=="Props (3 Players)")
+assert(choices.auto.hint:GetText():find("smaller team",1,true),"Auto-assign should explain balancing")
+assert(frame.status:GetText():find("F2",1,true))
+local waiting=localPlayer
+localPlayer=nil
+refresh()
+for _,choice in pairs(choices) do assert(not choice.button:IsEnabled(),"wait for the local player") end
+localPlayer=waiting
+active=true
 client:ShowTeam()
+assert(frame.popups==2 and frame.choices==choices,"reopen the existing picker")
+assert(frame.status:GetText():find("next round",1,true),"reopen refreshes join timing immediately")
+active=false
 refresh()
-assert(not buttons["Auto-assign"].disabled and buttons.Props.label=="Props (3)")
-buttons["Auto-assign"].click()
-assert(command[1]=="autoteam")
-buttons.Props.click()
-assert(command[1]=="changeteam" and command[2]==tostring(P))
-localPlayer.id = P
-active = true
+assert(frame.status:GetText():find("F2",1,true),"no stale live-round message")
+choose("auto")
+open()
+choose(P)
+
+localPlayer.id=P
+active=true
+choices=open()
+assert(not choices.auto.button:IsEnabled() and not choices[P].button:IsEnabled())
+assert(not choices[H].button:IsEnabled() and choices[S].button:IsEnabled())
+local locked=choices[H].hint:GetText()
+assert(locked:find("between rounds",1,true),"explain why the opposite team is locked")
+assert(not frame.status:GetText():find("next round",1,true),"current players have already joined")
+active=false
 refresh()
-assert(buttons["Auto-assign"].disabled and buttons.Props.disabled and buttons.Hunters.disabled)
-assert(not buttons.Spectator.disabled)
-active = false
-refresh()
-assert(not buttons.Hunters.disabled)
-localPlayer.id = S
+assert(choices[H].button:IsEnabled() and choices[H].hint:GetText()~=locked)
+localPlayer.id=S
 add(H)
 refresh()
-assert(buttons.Hunters.disabled and not buttons.Props.disabled and buttons.Spectator.disabled)
+assert(not choices[H].button:IsEnabled() and choices[P].button:IsEnabled() and not choices[S].button:IsEnabled())
+assert(choices[H].title:GetText()=="Hunters (4 Players)" and choices.auto.button:IsEnabled())
+
+-- A late join can invalidate a button before its next scheduled refresh.
+local n=#commands
+add(P)
+add(P)
+choices[P].button:DoClick()
+assert(valid(frame) and #commands==n,"stale team click bypassed balance")
+refresh()
+assert(not choices[P].button:IsEnabled() and choices[H].button:IsEnabled())
+active=true
+refresh()
+assert(frame.status:GetText():find("next round",1,true))
+choose(H) -- spectators may still join a live round
+localPlayer.id=H
+open()
+choose(S)
+
+roster={}
+localPlayer=add(U)
+active=false
+w,h=1920,1080
+choices=open()
+assert(choices[P].title:GetText()=="Props (0 Players)")
+w,h=640,480
+add(P,true)
+refresh()
+assert(choices[P].title:GetText()=="Props (1 Player)" and not choices[P].button:IsEnabled())
+localPlayer.id=H
+n=#commands
+choices.auto.button:DoClick()
+assert(valid(frame) and #commands==n,"stale auto-assign click must not change sides")
+frame.cancel:DoClick()
+assert(not valid(frame))
+bind=nil
+for _,flags in ipairs({{true,false},{false,true},{false,false}}) do
+    client.AllowAutoTeam,client.AllowSpectating=flags[1],flags[2]
+    choices=open()
+    assert(choices[H] and choices[P])
+    assert((choices.auto~=nil)==flags[1] and (choices[S]~=nil)==flags[2])
+    assert(frame.status:GetText()=="","no F2 reminder when the key is unbound")
+    frame:Close()
+end
+assert(#commands==n,"cancelling should not join a team")
 print("PASS " .. cases .. " roster cases, round announcements, switch rules, auto-assign, spectator and picker controls")

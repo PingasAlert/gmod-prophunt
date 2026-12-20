@@ -35,46 +35,7 @@ function GM:PropHuntTeamChoice(ply, id)
 end
 
 if CLIENT then
-    local picker
-    function GM:ShowTeam()
-        if IsValid(picker) then picker:MakePopup() return end
-        picker = vgui.CreateFromTable(vgui_Splash)
-        picker:SetHeaderText("Choose Team")
-        local function addTeam(id)
-            local name = team.GetName(id)
-            local button = picker:AddSelectButton(name, function()
-                RunConsoleCommand("changeteam", tostring(id))
-            end)
-            button.m_colBackground = team.GetColor(id)
-            button.Think = function(b)
-                local allowed, reason = self:PropHuntTeamChoice(LocalPlayer(), id)
-                b:SetText(string.format("%s (%d)", name, team.NumPlayers(id)))
-                b:SetDisabled(not allowed)
-                if b.reason ~= reason then
-                    b.reason = reason
-                    b:SetTooltip(reason or "")
-                end
-            end
-        end
-        if self.AllowAutoTeam then
-            local auto = picker:AddSelectButton("Auto-assign", function()
-                RunConsoleCommand("autoteam")
-            end, "Join the smaller team. Ties are decided at random.")
-            auto.Think = function(b)
-                local ply = LocalPlayer()
-                b:SetDisabled(not IsValid(ply) or playing(ply:Team()) or
-                    not (self:PropHuntTeamChoice(ply, TEAM_HUNTERS) or self:PropHuntTeamChoice(ply, TEAM_PROPS)))
-            end
-        end
-        addTeam(TEAM_HUNTERS)
-        addTeam(TEAM_PROPS)
-        if self.AllowSpectating then
-            picker:AddSpacer(10)
-            addTeam(TEAM_SPECTATOR)
-        end
-        picker:AddCancelButton()
-        picker:MakePopup()
-    end
+    include("cl_team_picker.lua")
     return
 end
 

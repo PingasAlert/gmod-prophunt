@@ -82,7 +82,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Give player names more room at 640×480 and keep the column headings readable.
   - [x] Use “1 Player” for a team with one player.
   - [x] Fit two teams of eight above chat and the original HUD. Page through larger rosters while holding TAB.
-- [ ] 4.3 Improve team selection.
+- [x] 4.3 Improve [team selection](README.md#team-selection-and-balancing) with default Derma.
+  - [x] Show role previews, live roster counts and reasons for locked teams.
+  - [x] Keep Auto-assign readable at 640×480 and explain when late joiners spawn.
+  - [x] Recheck the roster on click and keep the original server rules and cooldown.
 - [ ] 4.4 Modernize the main menu.
 - [ ] 4.5 Integrate the custom Taunt Menu.
 - [ ] 4.6 Add automatic taunt settings.
