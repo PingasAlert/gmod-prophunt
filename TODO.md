@@ -27,6 +27,7 @@ The two-player LAN check is tracked under 1.8.
 - [x] 2.3 [Compare disguise hit registration with original physics objects](docs/disguises.md#hit-registration).
 - [x] Reproduce the [movement delay](docs/disguises.md#movement-delay) for the owner and a remote Prop.
 - [x] Align the server disguise after movement and draw the local disguise at the owner's predicted position. Retest turns, locked rotation and moving hit registration.
+- [x] Keep the owner's [disguise shadow](docs/disguises.md#disguise-shadows) aligned during movement, turns and jumps.
 - [x] 2.4 [Reject transformations that would trap the player](docs/disguises.md#transformation-clearance).
 - [x] 2.5 [Review health calculations across model sizes and repeated changes](docs/disguises.md#disguise-health).
 - [x] 2.6 [Improve rotation locking](docs/disguises.md#rotation-lock).

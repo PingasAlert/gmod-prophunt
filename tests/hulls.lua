@@ -227,7 +227,7 @@ do
 end
 
 -- Render the real disguise with a stale network position. Only the active
--- owner should see the predicted position, and only during DrawModel.
+-- owner should see the predicted position, and only while rendering.
 vec.__index=vec
 function vec:Rotate(angle)
     local a=math.rad(angle.y)
@@ -245,6 +245,13 @@ function vec:DistToSqr(other)
 end
 local lightPos, blend = Vector(10.1,20,94), 0.8
 local model = {owner=client, model="offset", network=Vector(99,99,99)}
+local hooks,lookups,updates={},0,0
+local remote={GetOwner=function() return server end}
+local function disguises(class)
+    assert(class=="ph_prop")
+    lookups=lookups+1
+    return {remote,model}
+end
 function model:GetOwner() return self.owner end
 function model:GetModel() return self.model end
 function model:OBBCenter() return Vector(5,8,6) end
@@ -252,6 +259,10 @@ function model:OBBMins() return Vector(-5,-12,-9) end
 function model:GetAngles() return {y=90} end
 function model:SetRenderOrigin(v) self.override=v end
 function model:SetupBones() self.bones=self.override end
+function model:UpdateShadow()
+    updates=updates+1
+    self.shadow=assert(self.override,"shadow refreshed at the network position")
+end
 function model:DrawModel(flags)
     self.drawn, self.flags, self.blend = self.override or self.network, flags, blend
 end
@@ -259,6 +270,7 @@ local shadow, ssao = 0x40000000, 0x08000000
 local inEye, chase, roaming = 4, 5, 6
 local drawPath="addons/prophunt_original/gamemodes/prop_hunt/entities/entities/ph_prop/cl_init.lua"
 assert(loadfile(drawPath,"t",{ENT=model,include=noop,LocalPlayer=function() return client end,
+    TEAM_PROPS=2,ipairs=ipairs,hook={Add=function(event,_,fn) hooks[event]=fn end},ents={FindByClass=disguises},
     OBS_MODE_IN_EYE=inEye,OBS_MODE_CHASE=chase,OBS_MODE_ROAMING=roaming,
     STUDIO_SHADOWDEPTHTEXTURE=shadow,STUDIO_SSAODEPTHTEXTURE=ssao,
     bit={band=function(a,b) return a & b end},EyePos=function() return lightPos end,
@@ -267,6 +279,69 @@ assert(loadfile(drawPath,"t",{ENT=model,include=noop,LocalPlayer=function() retu
 model:Draw()
 assert(math.abs(model.drawn.x-18)<0.001 and math.abs(model.drawn.y-15)<0.001 and model.drawn.z==39)
 assert(model.bones==model.drawn and not model.override, "render origin leaked")
+
+-- Source can build shadows before calling Draw. A culled disguise may never
+-- receive a draw at all, and a light and the main view may draw it twice.
+do
+    local getPos,team=client.GetPos,client.Team
+    local function frame(x,draw)
+        function client:GetPos() return Vector(x,20,30) end
+        local expected=Vector(x+8,15,39) -- bottom-center offset rotated 90 degrees
+        model.drawn=nil
+        hooks.PreRender()
+        assert(model.override and model.override:DistToSqr(expected)<1e-8,"late or stale predicted pose")
+        assert(model.bones==model.override and model.shadow==model.override,"shadow and bones disagree")
+        if draw then
+            model:Draw(shadow)
+            assert(model.override and model.drawn==model.shadow,"depth pass discarded frame pose")
+            model:Draw(1)
+            assert(model.override and model.drawn==model.shadow,"visible pose disagrees with shadow")
+        end
+        hooks.PostRender()
+        assert(not model.override and model.network==Vector(99,99,99),"frame pose leaked into gameplay")
+    end
+    frame(10,true)
+    frame(38,true)
+    frame(12,false)
+    frame(12,true)
+    assert(updates==3 and lookups==1,"stationary shadow refresh or repeated owner search")
+    client.light,client.PHHullHeight=true,97
+    hooks.PreRender()
+    model.drawn=nil
+    model:Draw(shadow)
+    assert(not model.drawn and model.override,"flashlight pass lost the frame pose or blocked the light")
+    model:Draw(1)
+    assert(model.drawn==model.shadow and model.blend<0.4 and blend==0.8,"flashlight fade moved the disguise")
+    hooks.PostRender()
+    assert(not model.override)
+    client.light,client.PHHullHeight=false,nil
+    hooks.PreRender()
+    model.owner=server
+    model:Draw(1)
+    assert(not model.override and model.drawn==model.network,"ownership changed during render")
+    hooks.PostRender()
+    model.owner=client
+    local function skipped()
+        hooks.PreRender()
+        assert(not model.override and updates==3,"inactive disguise received predicted shadow")
+        hooks.PostRender()
+    end
+    client.GetPos=getPos
+    client.dead=true
+    skipped()
+    client.dead,client.observing=false,true
+    skipped()
+    client.observing=false
+    function client:Team() return 1 end
+    skipped()
+    assert(lookups==1,"searched for a disguise outside living Prop play")
+    client.Team=team
+    model.owner=server
+    skipped()
+    model.owner=client
+    print("PASS predicted shadow through movement, reversal, multiple passes, culling and owner changes")
+end
+
 client.light,client.PHHullHeight=true,97
 model.drawn, model.bones=nil,nil
 model:Draw(shadow | 1)

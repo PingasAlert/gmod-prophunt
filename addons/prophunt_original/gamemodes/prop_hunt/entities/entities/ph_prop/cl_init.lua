@@ -2,15 +2,66 @@
 include("shared.lua")
 
 
--- Only the owner moves on the predicted timeline. Other players see the
--- server pose, including its clearance checks and rotation lock.
+-- Predict translation only. Turns and rotation locks still use the server's yaw.
+local function predictedOrigin(prop, pl)
+	local feet = pl:GetPos()
+	if prop:GetModel() == "models/player/kleiner.mdl" then return feet end
+	local offset = prop:OBBCenter()
+	offset.z = prop:OBBMins().z
+	offset:Rotate(Angle(0, prop:GetAngles().y, 0))
+	return feet - offset
+end
+
+local function playing(pl)
+	return IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
+end
+
+local owned, prepared, lastOrigin
+local function clearOrigin()
+	if IsValid(prepared) then prepared:SetRenderOrigin(nil) end
+	prepared = nil
+end
+
+-- Source positions the ground shadow before ENT:Draw. Give both passes the
+-- same origin, then release it even if the model was culled this frame.
+hook.Add("PreRender", "PH_DisguiseOrigin", function()
+	if prepared then clearOrigin() end
+	local pl = LocalPlayer()
+	if not playing(pl) then
+		owned, lastOrigin = nil, nil
+		return
+	end
+	if not IsValid(owned) or owned:GetOwner() ~= pl then
+		owned, lastOrigin = nil, nil
+		for _, prop in ipairs(ents.FindByClass("ph_prop")) do
+			if prop:GetOwner() == pl then
+				owned = prop
+				break
+			end
+		end
+		if not owned then return end
+	end
+
+	prepared = owned
+	local origin = predictedOrigin(owned, pl)
+	owned:SetRenderOrigin(origin)
+	owned:SetupBones()
+	if origin ~= lastOrigin then
+		owned:UpdateShadow()
+		lastOrigin = origin
+	end
+end)
+hook.Add("PostRender", "PH_DisguiseOrigin", clearOrigin)
+
 function ENT:Draw(flags)
 	local pl = LocalPlayer()
 	local owner = self:GetOwner()
+	local predicted = owner == pl and playing(pl)
+	if prepared == self and not predicted then clearOrigin() end
 	-- In first person the spectator's camera is inside this player's disguise.
 	if IsValid(pl) and pl:GetObserverMode() == OBS_MODE_IN_EYE and IsValid(owner)
 		and pl:GetObserverTarget() == owner then return end
-	if not IsValid(pl) or owner ~= pl or not pl:Alive() or pl:IsObserver() then
+	if not predicted then
 		self:DrawModel(flags)
 		return
 	end
@@ -21,15 +72,12 @@ function ENT:Draw(flags)
 	local shadow = flags and bit.band(flags, STUDIO_SHADOWDEPTHTEXTURE) ~= 0
 	if lit and shadow and EyePos():DistToSqr(pl:EyePos()) < 32 * 32 then return end
 
-	local origin = pl:GetPos()
-	if self:GetModel() ~= "models/player/kleiner.mdl" then
-		local offset = self:OBBCenter()
-		offset.z = self:OBBMins().z
-		offset:Rotate(Angle(0, self:GetAngles().y, 0))
-		origin = origin - offset
+	-- A draw outside the main render pass still needs a temporary override.
+	local temporary = prepared ~= self
+	if temporary then
+		self:SetRenderOrigin(predictedOrigin(self, pl))
+		self:SetupBones()
 	end
-	self:SetRenderOrigin(origin)
-	self:SetupBones()
 	-- A tall disguise can fill the space between the third-person camera
 	-- and the lit wall. Fade just this draw, never the networked model.
 	local depth = shadow or (flags and bit.band(flags, STUDIO_SSAODEPTHTEXTURE) ~= 0)
@@ -41,5 +89,5 @@ function ENT:Draw(flags)
 	else
 		self:DrawModel(flags)
 	end
-	self:SetRenderOrigin(nil)
+	if temporary then self:SetRenderOrigin(nil) end
 end

@@ -132,7 +132,17 @@ On a private LAN server, one game client and three bots tested straight movement
 
 Server alignment error was zero at the recorded precision in 2,066 moving samples, and the locked angle held. A separate comparison across five directions matched the reference barrel on all 2,220 hit and miss decisions. The reference object itself missed some center traces. This checks consistency with the game's physics mesh.
 
-Run `lua tests/hulls.lua` to check the owner-only render override, including cleanup, observer and remote views. The dedicated hit registration test also checks for trailing movement before the next Think update.
+The dedicated hit registration test also checks for trailing movement before the next Think update.
+
+### Disguise shadows
+
+The original movement fix changed the local model's position inside `ENT:Draw`. By then the game could already have placed its ground shadow at the older network position. In a sideways barrel test, the two positions differed by about 47 Source units. Reversing direction moved the detached shadow to the opposite side.
+
+The owner's client now prepares one predicted position in [PreRender](https://wiki.facepunch.com/gmod/GM:PreRender) and requests a [shadow update](https://wiki.facepunch.com/gmod/Entity:UpdateShadow) when that position changes. The model and its shadow use the same position until the end of the frame. The renderer clears the override even when the model was outside the view.
+
+In an isolated game, all 1,695 samples taken before opaque drawing matched the expected model origin during movement. The test covered a barrel, couch, can and the default disguise. Separate screenshots confirmed the barrel's shadow stayed beneath it during a moving jump.
+
+Run `lua tests/hulls.lua` to check movement, reversal, rotation offsets, flashlight passes, cleanup and spectator views. In game, strafe in both directions across a bright floor, jump and repeat in orbit mode. The shadow should follow the disguise and remain visible on the ground during the jump.
 
 ## Transformation clearance
 
