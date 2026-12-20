@@ -2,9 +2,10 @@ local shop = GM.PHShop
 local OPEN, BUY, EQUIP, REMOVE = 0, 1, 2, 3
 local hints = {
     badge = "Your badge appears next to your name on the scoreboard.",
-    trail = "Hunter trails show after release. Only you see your Prop trail, even in hiding.",
+    trail = "Hunter trails show after release. Prop trails are private.",
     death = "An effect plays at the spot where you are eliminated.",
-    hat = "Accessories appear only on living Hunters after release."
+    hat = "Accessories appear only on living Hunters after release.",
+    tag = "Tags go before your name in chat. Staff tags are admin-only."
 }
 local earnings = "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win."
 
@@ -118,9 +119,16 @@ local function preview(row, item)
         end
         model:Remove()
     end
-    if item.material then
+    if item.material or item.slot == "tag" then
         row.swatch = vgui.Create("DPanel", row)
         row.swatch:SetBackgroundColor(Color(48, 52, 58))
+    end
+    if item.slot == "tag" then
+        local sample = label(row.swatch, "[" .. item.name .. "]", true)
+        sample:SetContentAlignment(5)
+        sample:SetTextColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
+        place(sample, 0, 0, 120, 24)
+    elseif item.material then
         local sample = vgui.Create("DImage", row.swatch)
         sample:SetImage(item.material)
         sample:SetImageColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
@@ -220,12 +228,12 @@ function GM:AddShopTab(frame)
         update(panel)
     end)
     function panel:PerformLayout(w, h)
-        local step = math.floor((w-168) / #self.categories)
+        local step = math.floor((w-12) / #self.categories)
         for i, control in ipairs(self.categories) do
             place(control, 8+(i-1)*step, 6, step-4, 24)
         end
-        place(self.balance, w-152, 6, 140, 24)
-        place(self.hint, 12, 30, w-24, 22)
+        place(self.balance, w-152, 30, 140, 22)
+        place(self.hint, 12, 30, w-172, 22)
         place(self.list, 8, 56, w-16, h-100)
         place(self.status, 12, h-40, w-216, 36)
         place(self.confirm, w-194, h-36, 92, 28)

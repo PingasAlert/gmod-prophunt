@@ -158,7 +158,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Let players choose any RGB tint and adjust opacity with a live preview.
   - [x] Anchor sprays to clear wall and floor surfaces and show them to everyone until the round ends.
   - [x] Check placement, replacement, cooldowns, late sync and cleanup in local Garry's Mod.
-- [ ] Custom chat tags.
+- [x] 5.9 [Chat tags](README.md#chat-tags).
+  - [x] Preview and buy five cosmetic tags with GPoints. Save one equipped tag independently of other cosmetics.
+  - [x] Show Admin and Superadmin tags automatically using current permissions. Keep staff tags out of the shop.
+  - [x] Verify tag switching, changes in staff roles and private team chat in a local game.
 - [ ] Player preference saving.
 - [ ] Optional ULX integration.
 - [ ] Modular feature enable/disable settings.

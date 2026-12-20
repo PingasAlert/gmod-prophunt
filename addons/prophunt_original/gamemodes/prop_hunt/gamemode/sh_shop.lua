@@ -32,6 +32,13 @@ shop.categories = {
             model="models/props_junk/watermelon01.mdl", scale=0.66, height=10},
         {id=16, name="Box Hat", icon="icon16/box.png", price=80,
             model="models/props_junk/cardboard_box004a.mdl", scale=0.92, height=9.5}
+    }},
+    {slot="tag", name="Chat tags", items={
+        {id=17, name="Decoy",      icon="icon16/tag_blue.png",   price=10,  rgb={115,205,255}},
+        {id=18, name="Sleuth",     icon="icon16/tag_green.png",  price=25,  rgb={120,235,165}},
+        {id=19, name="Mimic",      icon="icon16/tag_purple.png", price=40,  rgb={205,165,255}},
+        {id=20, name="Trickster",  icon="icon16/tag_pink.png",   price=60,  rgb={255,155,205}},
+        {id=21, name="Mastermind", icon="icon16/tag_yellow.png", price=100, rgb={255,220,110}}
     }}
 }
 

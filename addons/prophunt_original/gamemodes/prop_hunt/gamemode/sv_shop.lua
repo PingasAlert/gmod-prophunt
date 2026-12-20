@@ -1,4 +1,4 @@
--- One write updates the balance, inventory and all four equipped slots.
+-- One write updates the balance, inventory and all equipped slots.
 local shop = GM.PHShop
 local key = "prop_hunt.shop.v1"
 local maxValue = 4294967295
@@ -72,6 +72,7 @@ local function applyEquipment(pl, account)
     pl:SetNWInt("PH_ShopBadge", slots.badge or 0)
     pl:SetNWInt("PH_ShopTrail", slots.trail or 0)
     pl:SetNWInt("PH_ShopHat", slots.hat or 0)
+    pl:SetNWInt("PH_ShopTag", slots.tag or 0)
     pl.PHShopDeath = slots.death or 0
 end
 

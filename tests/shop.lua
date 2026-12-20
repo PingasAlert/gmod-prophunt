@@ -45,7 +45,7 @@ local function player(id)
     function pl:SteamID64() return self.id end
     function pl:ChatPrint(message) self.chat=message end
     function pl:SetNWInt(key,n)
-        local slot = assert(({PH_ShopBadge="badge",PH_ShopTrail="trail",PH_ShopHat="hat"})[key])
+        local slot = assert(({PH_ShopBadge="badge",PH_ShopTrail="trail",PH_ShopHat="hat",PH_ShopTag="tag"})[key])
         self[slot]=n
     end
     function pl:GetPData(key)
@@ -78,12 +78,13 @@ local function state(p,revision,balance,equipped,owned)
         for n in owned:gmatch("%d") do ids[tonumber(n)]=true end
         owned=ids
     end
-    assert(p[1] and #p==8+#shop.items and p[3]==revision and p[4]==balance)
+    local offset=4+#shop.categories
+    assert(p[1] and #p==offset+#shop.items and p[3]==revision and p[4]==balance)
     for i,category in ipairs(shop.categories) do
         assert(p[4+i]==(equipped[category.slot] or 0),"wrong equipped "..category.slot)
     end
     for i in ipairs(shop.items) do
-        assert(p[8+i]==(owned[i]==true),"wrong ownership for "..i)
+        assert(p[offset+i]==(owned[i]==true),"wrong ownership for "..i)
     end
 end
 local function denied(p)
@@ -157,10 +158,15 @@ end
 for _,raw in ipairs({
     "broken", record({},0,-1), record({255}), record({},1), record({1,1}),
     record({1},255), record({bogus=1}), record({[1]=1,[3]=2}),
-    record({1,7},1), record({7},{badge=7}), record({1},{trail=7}), record({1},{invalid=1})
+    record({1,7},1), record({7},{badge=7}), record({1},{trail=7}), record({1},{invalid=1}),
+    record({17},17), record({1},{tag=1}), record({17},{badge=17}), record({17},{tag=18}),
+    record({"Admin"},{tag="Admin"}), record({17},{tag="Superadmin"}), record({17},{staff=17})
 }) do
     now=now+1
     data[b.id]=raw
+    b.tag=17
+    hooks.PlayerAuthed(b)
+    assert(b.tag==0,"invalid record left a tag visible")
     denied(request(b,1,1,1))
     assert(not gm:CreditGPoints(b,10) and data[b.id]==raw and writes==7)
 end
@@ -172,8 +178,8 @@ data[c.id]=old
 local equipped,owned={badge=2},{true,true}
 hooks.PlayerInitialSpawn(c)
 state(request(c),1,200,equipped,owned)
-assert(data[c.id]==old and c.badge==2 and c.trail==0 and c.hat==0 and c.PHShopDeath==0)
-assert(#shop.items==16 and #shop.categories==4)
+assert(data[c.id]==old and c.badge==2 and c.trail==0 and c.hat==0 and c.PHShopDeath==0 and c.tag==0)
+assert(#shop.items==21 and #shop.categories==5)
 for i,item in ipairs(shop.items) do assert(i==item.id and item.price>0) end
 local balance,revision=200,1
 local function change(action,id)
@@ -191,7 +197,7 @@ assert(balance==55 and c.badge==2 and c.trail==8 and c.hat==14 and c.PHShopDeath
 state(request(c,3,7,revision),revision,balance,equipped,owned) -- cannot clear a different trail
 c=player(c.id)
 hooks.PlayerAuthed(c)
-assert(c.badge==2 and c.trail==8 and c.hat==14 and c.PHShopDeath==11)
+assert(c.badge==2 and c.trail==8 and c.hat==14 and c.PHShopDeath==11 and c.tag==0)
 change(2,7)
 change(3,11)
 assert(c.trail==7 and c.PHShopDeath==0 and c.badge==2 and c.hat==14)
@@ -200,4 +206,33 @@ c.failWrite=true
 denied(request(c,3,14,revision))
 assert(c.hat==14 and c.PHShopDeath==11)
 state(request(c),revision,balance,equipped,owned)
-print("PASS Points Shop upgrades, independent equipment, private accounts, purchase limits, chat and storage failures")
+
+-- A four-slot account can buy and switch chat tags without disturbing other cosmetics.
+for i,name in ipairs({"Decoy","Sleuth","Mimic","Trickster","Mastermind"}) do
+    local item=shop.items[16+i]
+    assert(item.slot=="tag" and item.name==name and item.price==({10,25,40,60,100})[i])
+end
+c=player(c.id)
+hooks.PlayerInitialSpawn(c)
+assert(c.tag==0)
+change(1,17)
+change(1,18)
+assert(c.tag==18 and balance==20)
+state(request(c,1,19,revision),revision,balance,equipped,owned) -- unaffordable
+state(request(c,2,19,revision),revision,balance,equipped,owned) -- unowned
+state(request(c,3,17,revision),revision,balance,equipped,owned) -- inactive
+assert(c.tag==18)
+c=player(c.id)
+hooks.PlayerAuthed(c)
+assert(c.tag==18 and c.badge==2 and c.trail==7 and c.hat==14 and c.PHShopDeath==11)
+c.failWrite=true
+denied(request(c,2,17,revision))
+assert(c.tag==18)
+c.failWrite=false
+change(2,17)
+assert(c.tag==17)
+change(3,17)
+assert(c.tag==0 and c.badge==2 and c.trail==7 and c.hat==14 and c.PHShopDeath==11)
+hooks.PlayerAuthed(c)
+assert(c.tag==0 and balance==20)
+print("PASS Points Shop upgrades, independent equipment, chat tags, private accounts, purchase limits and storage failures")

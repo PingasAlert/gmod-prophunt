@@ -8,7 +8,7 @@ local function create(class, parent)
     return p
 end
 local function noop() end
-for f in ("SetDark SetFont SetContentAlignment SetWrap Dock DockMargin SetBackgroundColor " ..
+for f in ("SetDark SetFont SetWrap Dock DockMargin " ..
     "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetLookAt SetCamPos"):gmatch("%S+") do
     ui[f] = noop
 end
@@ -22,6 +22,8 @@ function ui:SetModel(model) self.model = model end
 function ui:GetEntity() return self end
 function ui:GetRenderBounds() return vector(-5,-4,-5), vector(5,4,8) end
 function ui:SetIcon(icon) self.icon = icon end
+function ui:SetBackgroundColor(color) self.background = color end
+function ui:SetContentAlignment(align) self.align = align end
 function ui:SetTextColor(color) self.textColor = color end
 function ui:SetTextInset(x, y) self.inset = x end
 function ui:GetText() return self.text or "" end
@@ -150,7 +152,13 @@ local function checkLayout(p)
             else
                 assert(row.icon.image==item.icon)
             end
-            if item.material then
+            if item.slot=="tag" then
+                bounds(row.swatch)
+                assert(table.concat(row.swatch.background, ",")=="48,52,58")
+                local sample = row.swatch.children[1]
+                assert(sample.class=="DLabel" and sample.text=="["..item.name.."]" and sample.align==5)
+                assert(#sample.text*7<=sample.w and table.concat(sample.textColor,",")==table.concat(item.rgb,","))
+            elseif item.material then
                 bounds(row.swatch)
                 local sample = row.swatch.children[1]
                 surface.drawn = false
@@ -237,8 +245,8 @@ local stale = p.rows[1].action
 stale:DoClick()
 assert(p.selected.id==1)
 local count = #sent
-assert(#p.categories==4 and #gm.PHShop.items==16)
-for index, slot in ipairs({"badge","trail","death","hat"}) do
+assert(#p.categories==5 and #gm.PHShop.items==21)
+for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
     if index>1 then
         p.list:SetScroll(60)
         p.categories[index]:DoClick()
@@ -268,12 +276,19 @@ for index, category in ipairs(gm.PHShop.categories) do
     local row = p.rows[index==1 and 6 or 1]
     assert(row.action.text=="Remove" and row.price.text=="Equipped")
 end
-local hat = p.rows[1]
-hat.action:DoClick()
-assert(sent[#sent]=="3,"..hat.item.id..","..revision)
-equipped.hat = 0
-reply("", revision+1, balance, equipped, owned)
-assert(hat.action.text=="Equip" and p.state.equipped.trail==equipped.trail)
-hat.action:DoClick()
-assert(sent[#sent]=="2,"..hat.item.id..","..(revision+1))
-print("PASS Points Shop F1, four categories, previews, private slots, purchase confirmation, rewards and retries")
+for _, index in ipairs({4,5}) do
+    p.categories[index]:DoClick()
+    local row, slot = p.rows[1], p.category.slot
+    row.action:DoClick()
+    assert(sent[#sent]=="3,"..row.item.id..","..revision)
+    equipped[slot], revision = 0, revision+1
+    reply("", revision, balance, equipped, owned)
+    assert(row.action.text=="Equip" and row.price.text=="Owned")
+    for name, id in pairs(equipped) do assert(p.state.equipped[name]==id) end
+    row.action:DoClick()
+    assert(sent[#sent]=="2,"..row.item.id..","..revision)
+    equipped[slot], revision = row.item.id, revision+1
+    reply("", revision, balance, equipped, owned)
+    assert(#replies==0 and row.action.text=="Remove" and p.state.balance==balance)
+end
+print("PASS Points Shop F1, five categories, chat tag previews, private slots, purchase confirmation, rewards and retries")

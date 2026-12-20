@@ -33,7 +33,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **Controls** lets you choose a [player model](#player-models), [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
-- **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects and Hunter accessories.
+- **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects, Hunter accessories and [chat tags](#chat-tags).
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
 - **[Taunt access](#taunt-access)** lets the host and superadmins manage manual and automatic sounds across maps.
 
@@ -326,12 +326,23 @@ Hunters and Props earn **10 GPoints** for completing a scored round and **5 more
 | Trails | Smoke 30, Laser 50, Plasma 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
 | Death effects | Confetti 25, Sparks 50, Bubbles 75 | Nearby players see a brief burst where a player was eliminated. |
 | Accessories | Traffic Cone 40, Watermelon 60, Box Hat 80 | Living Hunters wear these after release. They stay off Props and out of first-person views. |
+| [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, Trickster 60, Mastermind 100 | A colored tag appears before your name in public and team chat. |
 
 Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally using stock assets. They have no collision and do not change hit detection.
 
 The server saves your balance, purchases and equipped items under your Steam account in Garry's Mod player data. These persist across maps and restarts on that server. Phase 5.6 balances and badges carry over automatically. Data from the old ULX shop stays separate. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
 
 Run `lua tests/shop.lua`, `lua tests/shop_rewards.lua` and `lua tests/shop_client.lua` from the repository root. Check visibility and cleanup with `lua tests/shop_wearables.lua` and `lua tests/shop_death.lua`. The round, main menu and scoreboard suites cover how the shop fits into play.
+
+### Chat tags
+
+Open **F1 → Points Shop → Chat tags** to preview each tag in its chat color. Buying one equips it immediately. Use **Remove** to hide it or **Equip** to switch back for free. Your scoreboard badge and other cosmetics stay equipped.
+
+The game adds **[Admin]** or **[Superadmin]** automatically based on the speaker's current permissions. Staff tags appear before cosmetic tags, so an admin who equips Decoy appears as **[Admin] [Decoy]** followed by their name. Staff tags are reserved for those roles and have no shop price or item ID.
+
+Tags appear only on messages Garry's Mod delivers to you. Team chat stays private, and the game keeps the usual team and dead markers, name colors and text filtering. Add-ons that replace chat formatting may handle those messages themselves.
+
+Run `lua tests/chat_tags.lua` to check tag order, role changes, native chat markers and filtering.
 
 ## Moving sprays
 
