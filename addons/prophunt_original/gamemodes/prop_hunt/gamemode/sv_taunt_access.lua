@@ -22,8 +22,9 @@ local function decode(raw)
         if type(fileName) ~= "string" or type(mask) ~= "number" or mask % 1 ~= 0
             or mask < 0 or mask > all then return end
         local key = fileName:lower()
+        local ext = key:sub(-4)
         if result[key] or #key > 244 or key:find("..", 1, true) or key:find("[%c\\]")
-            or key:sub(1, 1) == "/" or not (key:match("%.ogg$") or key:match("%.wav$")) then return end
+            or key:sub(1, 1) == "/" or not (ext == ".ogg" or ext == ".wav" or ext == ".mp3") then return end
         result[key] = mask
     end
     return result

@@ -91,7 +91,7 @@ local function loadFavorites()
     if type(saved) == "table" then
         for path, value in pairs(saved) do
             local ext = type(path) == "string" and path:sub(-4):lower()
-            if value == true and (ext == ".ogg" or ext == ".wav")
+            if value == true and (ext == ".ogg" or ext == ".wav" or ext == ".mp3")
                 and not path:find("..", 1, true) and not path:find("\\", 1, true) then
                 favorites[path] = true
             end

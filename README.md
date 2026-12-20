@@ -378,7 +378,7 @@ Click a **star** to save or remove a taunt. Check **Favorites only** to narrow t
 
 Type part of a name, filename or folder in the search box. Search ignores capitalization and matches both spaces in the displayed name and underscores in the original filename. **Clear** removes the search text and keeps your current filter and sort order. If a filter hides your selection, select a visible taunt before playing.
 
-Favorites are saved on this computer and shared between Hunters and Props. The menu reads the original ULX favorites and keeps entries from other sound packs and teams. If an Ogg and a WAV share a name, the menu shows their extensions and remembers each star separately. Your stars and search have no effect on automatic taunts.
+Favorites are saved on this computer and shared between Hunters and Props. The menu reads the original ULX favorites and keeps entries from other sound packs and teams. If an OGG, WAV or MP3 shares a name with another clip, the menu shows their extensions and remembers each star separately. Your stars and search have no effect on automatic taunts.
 
 ### Taunt access
 
@@ -414,13 +414,34 @@ Run `lua tests/auto_taunts.lua`, `lua tests/round_hud.lua` and `lua tests/phdev.
 
 ### Installing the sound pack
 
-Place custom Ogg Vorbis or WAV files under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. Export WAVs as 8-bit or 16-bit integer PCM, mono or stereo, at 11,025, 22,050 or 44,100 Hz. The server logs and skips unsupported WAVs.
+Place custom sounds under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. All three formats work with favorites, per-team permissions and automatic taunts.
+
+| Format | Files you can install directly |
+| --- | --- |
+| OGG | Ogg Vorbis. For Opus inside an OGG file, use the importer below. |
+| WAV | 8-bit or 16-bit integer PCM, mono or stereo, at 11,025, 22,050 or 44,100 Hz. |
+| MP3 | Constant or variable bitrate MPEG Layer III at 11,025, 22,050 or 44,100 Hz, up to 16,000 frames per clip (about seven minutes at 44,100 Hz). |
+
+The server logs skipped WAVs and MP3s. It measures MP3 frames for the automatic timer because [Garry's Mod's SoundDuration](https://wiki.facepunch.com/gmod/Global.SoundDuration) only supports constant-bitrate MP3s. The measured time includes encoder padding.
 
 Audio and access settings stay outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
 
 The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
 
 Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua`, `lua tests/taunt_client.lua`, `lua tests/taunt_access.lua` and `lua tests/taunt_access_client.lua` with Lua 5.4 to check sound discovery, playback rules and both menus.
+
+#### Importing other audio formats
+
+The optional [taunt importer](tools/import_taunts.py) converts **FLAC, M4A, AAC, Opus, OGG, WAV and MP3** to mono 44,100 Hz Ogg Vorbis. Use it on your computer with Python 3 and FFmpeg with `libvorbis` on your PATH. The game server needs only the resulting sounds. You can install compatible clips directly to avoid re-encoding them.
+
+In PowerShell, open the repository folder. Replace the first path with your file or folder and the second with a separate destination. Preview the batch first, then run the second command to convert it.
+
+```powershell
+py -3 tools/import_taunts.py "C:\Taunt sources" "C:\My pack\sound\phe_taunts" --dry-run
+py -3 tools/import_taunts.py "C:\Taunt sources" "C:\My pack\sound\phe_taunts"
+```
+
+The importer preserves subfolders and leaves originals untouched. It skips existing output files and duplicate names, even if the capitalization differs. Give clips like `bell.flac` and `bell.m4a` different names if you want both in one folder. Install the converted pack as described above. Run `py -3 tests/test_import_taunts.py` to check the importer using synthetic sounds.
 
 ## Map voting
 

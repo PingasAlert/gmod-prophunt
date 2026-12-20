@@ -140,6 +140,9 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Load PCM WAV files alongside Ogg Vorbis and keep existing favorites.
   - [x] Let hosts and superadmins set Hunter, Prop and automatic playback independently in F1.
   - [x] Apply changes live, save permissions across maps and reject outdated selections.
+  - [x] Add direct MP3 playback, favorites and access controls alongside WAV and OGG.
+  - [x] [Import FLAC, M4A, AAC, Opus and OGG](README.md#importing-other-audio-formats) into a sound pack without overwriting existing files.
+  - [x] Verify 12 clips through the in-game menu and check automatic MP3 playback.
 - [x] 5.5 [Roll the Dice](README.md#roll-the-dice).
   - [x] Replace the old effects with four shared outcomes and two more for each team.
   - [x] Offer private rolls through F1 and chat after Hunter release, with 60 seconds between rolls.

@@ -4,7 +4,7 @@ local path, backup = "prop_hunt/taunt_access.json", "prop_hunt/taunt_access_prev
 local catalog = {
     {path="phe_taunts/A.ogg", duration=1},
     {path="phe_taunts/Sub/B.wav", duration=2},
-    {path="phe_taunts/C.ogg", duration=3}
+    {path="phe_taunts/C.Mp3", duration=3}
 }
 local function copy(t)
     if not t then return end
@@ -130,7 +130,7 @@ local newer
 newer,ok,masks=access(hunter,rev,split)
 assert(ok and newer~=rev and masks=="124" and not access(hunter,newer,split))
 assert(hunter.PH_TauntReset[1]==h and prop.PH_TauntReset[1]==p and not guest.PH_TauntReset)
-local saved=encode({["a.ogg"]=1,["sub/b.wav"]=2,["c.ogg"]=4})
+local saved=encode({["a.ogg"]=1,["sub/b.wav"]=2,["c.mp3"]=4})
 assert(files[path]==saved and not files[backup])
 rev,ok,masks=access(prop,rev,{7,7,7})
 assert(not ok and rev==newer and masks=="124" and files[path]==saved)
@@ -194,7 +194,7 @@ assert(ok and masks=="777" and files[path]=="{}" and files[backup]==saved)
 
 -- Preserve assignments for an unmounted pack. Never apply a draft when the
 -- previous file could not be backed up or the new one could not be written.
-local missing=encode({["other/away.wav"]=3})
+local missing=encode({["other/away.wav"]=3,["other/away.mp3"]=1})
 files[path]=missing
 start()
 rev=access(hunter)
@@ -209,7 +209,12 @@ failWrite=nil
 now=now+1
 rev,ok,masks=access(hunter,rev,split)
 assert(ok and masks=="124" and files[backup]==missing and records[files[path]]["other/away.wav"]==3)
-for _,bad in ipairs({encode({["a.ogg"]=8}),encode({["a.ogg"]=2.5}),encode({["../b.wav"]=1}),""}) do
+assert(records[files[path]]["other/away.mp3"]==1)
+start()
+rev,ok,masks=access(hunter)
+assert(ok and masks=="124","saved MP3 settings did not survive restart")
+for _,bad in ipairs({encode({["a.ogg"]=8}),encode({["a.ogg"]=2.5}),encode({["../b.wav"]=1}),
+    encode({["../c.mp3"]=1}),encode({["other/away.flac"]=1}),""}) do
     files[path]=bad
     start()
     rev,ok,masks=access(hunter)

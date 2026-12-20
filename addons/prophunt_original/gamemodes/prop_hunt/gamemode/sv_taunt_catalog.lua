@@ -2,6 +2,7 @@
 local MAX_ITEMS, MAX_BYTES = 512, 48 * 1024
 local MAX_PAGE = 27 + 255 + 255 * 255 -- Ogg header, lacing table and payload
 local MAX_WAV_CHUNKS = 64
+local MAX_MP3_FRAMES = 16000 -- 64,000 bytes of frame headers, over six minutes at 44.1 kHz
 
 local function uint16(data, offset)
     local a, b = data:byte(offset, offset + 1)
@@ -92,6 +93,90 @@ local function wavDuration(stream)
     return nil, "too many WAV chunks"
 end
 
+-- ID3v2 stores its payload length as four seven-bit digits. Seek past artwork
+-- and other tags without loading them. Only v2.4 can have a matching footer.
+local function mp3Start(stream, size)
+    if size < 10 then return nil, "incomplete MP3 header" end
+    local head = stream:Read(10)
+    if not head or #head ~= 10 then return nil, "unreadable MP3 header" end
+    if head:sub(1, 3) ~= "ID3" then return 0 end
+    local version, revision, flags = head:byte(4, 6)
+    if version < 2 or version > 4 or revision == 255 or flags % (2 ^ (8 - version)) ~= 0 then
+        return nil, "invalid ID3v2 header"
+    end
+    local length = 0
+    for i = 7, 10 do
+        local digit = head:byte(i)
+        if digit >= 128 then return nil, "invalid ID3v2 size" end
+        length = length * 128 + digit
+    end
+    local offset = 10 + length
+    if offset > size then return nil, "truncated ID3v2 tag" end
+    if version == 4 and flags % 32 >= 16 then
+        if offset + 10 > size then return nil, "truncated ID3v2 footer" end
+        stream:Seek(offset)
+        if stream:Read(10) ~= "3DI" .. head:sub(4) then return nil, "invalid ID3v2 footer" end
+        offset = offset + 10
+    end
+    return offset
+end
+
+local MPEG1_KBPS = {32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320}
+local MPEG2_KBPS = {8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160}
+-- Second header byte with the CRC bit removed, for Layer III at rate index 0.
+local MP3_RATES = {[0xFA] = 44100, [0xF2] = 22050, [0xE2] = 11025}
+
+-- The first frame can carry a seek table instead of audio. Do not trust
+-- its advertised frame count, since a partial download can still contain it.
+local function mp3InfoFrame(stream, offset, length, mpeg1, mono)
+    local side = mpeg1 and (mono and 17 or 32) or (mono and 9 or 17)
+    stream:Seek(offset + 4 + side)
+    local marker = stream:Read(4)
+    if marker == "Xing" or marker == "Info" then return true end
+    if side == 32 then return marker == "VBRI" end
+    if length < 40 then return false end
+    stream:Seek(offset + 36)
+    return stream:Read(4) == "VBRI"
+end
+
+-- SoundDuration only supports constant bitrate MP3. Walk the exact frame
+-- boundaries so bitrate changes and padding don't affect auto-taunt timing.
+local function mp3Duration(stream)
+    local size = stream:Size()
+    local offset, reason = mp3Start(stream, size)
+    if not offset then return nil, reason end
+    local frames, rate, samples, metadata = 0, nil, nil, 0
+    while offset < size do
+        if offset + 4 > size then return nil, "incomplete MP3 frame header" end
+        stream:Seek(offset)
+        local header = stream:Read(4)
+        if not header or #header ~= 4 then return nil, "unreadable MP3 frame header" end
+        if size - offset == 128 and header:sub(1, 3) == "TAG" then break end -- ID3v1
+        if frames >= MAX_MP3_FRAMES then return nil, "too many MP3 frames" end
+        local sync, version, format, mode = header:byte(1, 4)
+        local frequency = MP3_RATES[version - version % 2]
+        if sync ~= 255 or not frequency or mode % 4 == 2 then return nil, "invalid MPEG Layer III frame" end
+        if format % 16 >= 4 or (rate and frequency ~= rate) then
+            return nil, "use a fixed sample rate of 11025, 22050 or 44100 Hz"
+        end
+        rate = frequency
+        local mpeg1 = rate == 44100
+        samples = mpeg1 and 1152 or 576
+        local kbps = (mpeg1 and MPEG1_KBPS or MPEG2_KBPS)[math.floor(format / 16)]
+        if not kbps then return nil, "invalid or free-format MP3 bitrate" end
+        local padding = math.floor(format / 2) % 2
+        local length = math.floor(samples * 125 * kbps / rate) + padding
+        if offset + length > size then return nil, "truncated MP3 frame" end
+        if frames == 0 and mp3InfoFrame(stream, offset, length, mpeg1, mode >= 192) then metadata = 1 end
+        frames = frames + 1
+        offset = offset + length
+    end
+    if frames <= metadata then return nil, "missing MP3 audio frames" end
+    return (frames - metadata) * samples / rate
+end
+
+local durations = {[".ogg"] = vorbisDuration, [".wav"] = wavDuration, [".mp3"] = mp3Duration}
+
 local function safeName(name)
     return name ~= "" and name:sub(1, 1) ~= "." and not name:find("..", 1, true)
         and not name:find('[%c/\\:*?"<>|]')
@@ -102,14 +187,13 @@ local catalog, seen, bytes = {}, {}, 0
 local function register(path)
     local cost = #path + 4 -- path terminator, duration and one spare byte
     if bytes + cost > MAX_BYTES then return end
-    local wav = path:lower():sub(-4) == ".wav"
+    local ext = path:sub(-4):lower()
     local stream = file.Open("sound/" .. path, "rb", "GAME")
     if not stream then
-        if wav then print("[Prop Hunt] Could not open taunt " .. path) end
+        if ext ~= ".ogg" then print("[Prop Hunt] Could not open taunt " .. path) end
         return
     end
-    local duration = wav and wavDuration or vorbisDuration
-    local seconds, reason = duration(stream)
+    local seconds, reason = durations[ext](stream)
     stream:Close()
     if not seconds then
         print("[Prop Hunt] Skipped taunt " .. path .. " (" .. reason .. ")")
@@ -125,7 +209,7 @@ local function collect(folder)
     local names = {}
     for _, name in ipairs(files or {}) do
         local ext = name:lower():sub(-4)
-        if safeName(name) and (ext == ".ogg" or ext == ".wav") then names[#names + 1] = name end
+        if safeName(name) and durations[ext] then names[#names + 1] = name end
     end
     for _, dir in ipairs(dirs or {}) do
         if safeName(dir) then names[#names + 1] = dir .. "/" end

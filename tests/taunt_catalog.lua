@@ -31,6 +31,18 @@ local mono = chunk("fmt ", pcm(11025, 1, 8))
 local stereo = chunk("fmt ", pcm(44100, 2, 16))
 local oneSecond = wav(mono .. chunk("data", string.rep("x", 11025)))
 
+-- Layer III fixtures use known frame lengths, including a padded 192 kbps frame.
+local function frame(version, format, mode, length)
+    return string.char(255, version, format, mode) .. string.rep("\0", length - 4)
+end
+local cbr = frame(0xFB, 0x90, 0, 417)
+local padded = frame(0xFA, 0xB2, 64, 627)
+local low = frame(0xF3, 0x10, 192, 26)
+local lowest = frame(0xE3, 0x20, 0, 104)
+local function marker(audio, offset, text)
+    return audio:sub(1, offset) .. text .. audio:sub(offset + #text + 1)
+end
+
 local function build(files, dirs, contents)
     local registered, closed, opened = {}, 0, 0
     local notices = {}
@@ -45,7 +57,7 @@ local function build(files, dirs, contents)
         local data = contents[path:sub(#root + 1)]
         if data == false then return end
         data = data or example
-        local isWav = path:lower():sub(-4) == ".wav"
+        local ext = path:sub(-4):lower()
         -- A sparse fixture advertises the full file size but only supplies
         -- its headers. Any attempt to read sample bytes fails the test.
         local size = type(data) == "table" and data.size or #data
@@ -59,7 +71,9 @@ local function build(files, dirs, contents)
         end
         function stream:Read(n)
             total = total + n
-            local limit = isWav and (12 + 64 * 8 + 18) or (58 + 65307)
+            local limit = ext == ".wav" and (12 + 64 * 8 + 18)
+                or ext == ".mp3" and (16000 * 4 + 32) or (58 + 65307)
+            if ext == ".mp3" then assert(n <= 10, "MP3 scan read audio payload") end
             assert(n > 0 and total <= limit and pos + n <= #data, "unbounded read")
             pos = pos + n
             return data:sub(pos - n + 1, pos)
@@ -105,23 +119,25 @@ assert(list[2].path == "phe_taunts/C.OGG" and list[2].duration == 0.25)
 assert(list[3].path == "phe_taunts/clips/more/one.ogg" and list[3].duration == 0)
 assert(list[4].path == "phe_taunts/Zulu.ogg" and list[4].duration == 0)
 
--- Sort both extensions together and preserve the original path for downloads.
+-- Sort all extensions together and preserve the original path for downloads.
 local notices
 list, notices = build({
-    [""] = {"Zulu.ogg", "a.wav", "A.WAV", "untitled.mp3", ".wav", "../bad.wav"},
-    ["clips/"] = {"b.ogg", "C.Wav", "D.wav"}
+    [""] = {"Zulu.ogg", "a.wav", "A.WAV", "untitled.txt", ".wav", "../bad.wav"},
+    ["clips/"] = {"b.ogg", "C.Wav", "D.wav", "b.Mp3", "b.mp3", "../bad.mp3"}
 }, {[""] = {"clips"}}, {
     ["A.WAV"] = oneSecond,
+    ["clips/b.Mp3"] = cbr:rep(100),
     ["clips/C.Wav"] = wav(chunk("JUNK", "odd") .. stereo .. chunk("LIST", "info")
         .. chunk("data", string.rep("x", 44100)) .. chunk("LIST", "after")),
     ["clips/D.wav"] = wav(chunk("fmt ", pcm(22050, 1, 16) .. uint16(0)) .. chunk("data", string.rep("x", 22050)))
 })
-assert(#list == 5 and #notices == 0)
+assert(#list == 6 and #notices == 0)
 assert(list[1].path == "phe_taunts/A.WAV" and list[1].duration == 1)
-assert(list[2].path == "phe_taunts/clips/b.ogg" and list[2].duration == 2.5)
-assert(list[3].path == "phe_taunts/clips/C.Wav" and list[3].duration == 0.25)
-assert(list[4].path == "phe_taunts/clips/D.wav" and list[4].duration == 0.5)
-assert(list[5].path == "phe_taunts/Zulu.ogg")
+assert(list[2].path == "phe_taunts/clips/b.Mp3" and list[2].duration == 100 * 1152 / 44100)
+assert(list[3].path == "phe_taunts/clips/b.ogg" and list[3].duration == 2.5)
+assert(list[4].path == "phe_taunts/clips/C.Wav" and list[4].duration == 0.25)
+assert(list[5].path == "phe_taunts/clips/D.wav" and list[5].duration == 0.5)
+assert(list[6].path == "phe_taunts/Zulu.ogg")
 
 local bytes = 44100 * 4 * 4000
 local sparse = "RIFF" .. uint32(bytes + 36) .. "WAVE" .. stereo .. "data" .. uint32(bytes)
@@ -152,6 +168,36 @@ end
 list = build({[""] = {"limit.wav"}}, {}, {["limit.wav"] = wav(mono .. string.rep(junk, 62) .. audio)})
 assert(#list == 1, "64 chunks should be accepted")
 
+local id3v1 = "TAG" .. string.rep("\0", 125)
+local id3v2 = "ID3\3\0\0\0\4\0\0" .. string.rep("a", 65536)
+local footer = "\4\0\16\0\0\0\3"
+local tagged = "ID3" .. footer .. "abc3DI" .. footer
+local xing = marker(cbr, 36, "Xing\0\0\0\1\0\0\0\99") -- misleading frame count
+for _, clip in ipairs({
+    {id3v2 .. cbr .. padded .. cbr .. id3v1, 3 * 1152 / 44100},
+    {xing .. padded .. cbr, 2 * 1152 / 44100},
+    {tagged .. marker(low, 13, "Info") .. low .. low, 2 * 576 / 22050},
+    {marker(lowest, 36, "VBRI") .. lowest, 576 / 11025},
+    {lowest .. lowest, 2 * 576 / 11025},
+    {low:rep(16000) .. id3v1, 16000 * 576 / 22050}
+}) do
+    list, notices = build({[""] = {"good.mp3"}}, {}, {["good.mp3"] = clip[1]})
+    assert(#notices == 0 and #list == 1 and list[1].duration == clip[2], "wrong MP3 duration")
+end
+
+for i, bad in ipairs({
+    false, "short", example, oneSecond, id3v1, id3v2, xing, xing .. cbr:sub(1, -2),
+    "ID3\3\0\0\0\0\0\128" .. cbr, "ID3\3\0\0\0\1\0\0" .. cbr, "ID3" .. footer .. "abc" .. cbr,
+    frame(0xFD, 0x90, 0, 417), frame(0xEB, 0x90, 0, 417), -- wrong layer, reserved version
+    frame(0xFB, 0x94, 0, 384), frame(0xFB, 0x98, 0, 576), -- 48 and 32 kHz
+    frame(0xFB, 0, 0, 417), frame(0xFB, 0xF0, 0, 417), -- free and reserved rates
+    cbr .. low, cbr .. "junk" .. cbr, cbr .. "x", cbr:sub(1, -2), low:rep(16001)
+}) do
+    list, notices = build({[""] = {"bad.mp3", "valid.ogg"}}, {}, {["bad.mp3"] = bad})
+    assert(#list == 1 and list[1].path == "phe_taunts/valid.ogg", "accepted bad MP3 " .. i)
+    assert(#notices == 1 and notices[1]:find("phe_taunts/bad.mp3", 1, true), "missing MP3 diagnostic")
+end
+
 local many = {}
 for i = 600, 1, -1 do many[#many + 1] = ("%03d.ogg"):format(i) end
 list = build({[""] = many}, {}, {})
@@ -162,4 +208,4 @@ assert(#list == 512 and list[1].duration == 1 and list[512].path == "phe_taunts/
 for i, name in ipairs(many) do many[i] = string.rep("a", 160) .. name end
 list = build({[""] = many}, {}, {[many[#many]] = oneSecond})
 assert(#list == math.floor(48 * 1024 / (#list[1].path + 4)))
-print("PASS taunt catalog, downloads, mixed Vorbis and PCM WAV, bounded reads, rejected clips and payload limits")
+print("PASS taunt catalog, downloads, mixed Vorbis, PCM WAV and MP3, bounded reads, rejected clips and payload limits")

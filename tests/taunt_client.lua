@@ -31,7 +31,8 @@ end
 -- encode/decode boundary. Changing a decoded table must not save it.
 local cookieName="ulx_tauntmenu_favorites"
 local saved,writes="legacy",0
-local objects={legacy={["sub/Short.ogg"]=true,["other_pack.ogg"]=true,["example_sound.ogg"]="false",[3]=true}}
+local objects={legacy={["sub/Short.ogg"]=true,["other_pack.ogg"]=true,["example_sound.ogg"]="false",
+    ["other_pack.MP3"]=true,["other_pack.flac"]=true,[3]=true}}
 local function copy(t)
     if not t then return end
     local result={}
@@ -343,9 +344,14 @@ local function typeQuery(text)
     f.search:SetText(text)
     f.search:OnValueChange(text)
 end
-local function visible(a,b)
-    assert(first:IsVisible()==a and second:IsVisible()==b,"wrong rows for "..f.search:GetText())
-    assert(f.noResults:IsVisible()==(not a and not b),"wrong empty state")
+local function visible(...)
+    local any=false
+    assert(#f.list.Lines==select("#",...))
+    for i,row in ipairs(f.list.Lines) do
+        assert(row:IsVisible()==select(i,...),"wrong rows for "..f.search:GetText())
+        any=any or row:IsVisible()
+    end
+    assert(f.noResults:IsVisible()==(not any),"wrong empty state")
     if f.noResults:IsVisible() then assert(f.noResults:GetText()~="") end
 end
 visible(true,true)
@@ -390,6 +396,7 @@ second.star:DoClick()
 visible(false,false)
 assert(f.list.Sorted[1]==first,"removing a star should refresh an active favorites sort")
 assert(writes==1 and not objects[saved]["sub/Short.ogg"] and objects[saved]["other_pack.ogg"])
+assert(objects[saved]["other_pack.MP3"] and not objects[saved]["other_pack.flac"])
 assert(objects[saved][3]==nil and objects[saved]["example_sound.ogg"]==nil,"retain only valid favorite entries")
 assert(not f.play:IsEnabled() and not second.selected and #sent==0)
 f.favorites:SetValue(false)
@@ -440,35 +447,47 @@ f:Close()
 
 -- Duplicate labels must distinguish formats without changing the server's
 -- playback index or the legacy keys used by the favorites cookie.
+local third
 local function mixed(token)
-    input={{16,token},{"float",0},{10,2},
+    input={{16,token},{"float",0},{10,3},
         {"string","phe_taunts/sub/Short.ogg"},{16,9},
-        {"string","phe_taunts/sub/Short.WaV"},{16,15}}
+        {"string","phe_taunts/sub/Short.WaV"},{16,15},
+        {"string","phe_taunts/sub/Short.Mp3"},{16,32}}
     receivers.PH_TauntList()
     assert(#input==0)
     f=gm.PHTauntMenu
-    first,second=f.list.Lines[1],f.list.Lines[2]
+    first,second,third=table.unpack(f.list.Lines)
 end
 mixed(62)
 assert(first.columns[1]=="sub/Short.ogg" and second.columns[1]=="sub/Short.WaV")
 assert(second.tooltip=="phe_taunts/sub/Short.WaV")
 assert(first.sort[1]=="sub/short.ogg" and second.sort[1]=="sub/short.wav")
+assert(third.columns[1]=="sub/Short.Mp3" and third.sort[1]=="sub/short.mp3")
 second.star:DoClick()
+third.star:DoClick()
 assert(objects[saved]["sub/Short.WaV"] and objects[saved]["sub/Short.ogg"] and objects[saved]["other_pack.ogg"])
+assert(objects[saved]["sub/Short.Mp3"] and objects[saved]["other_pack.MP3"])
 f:Close()
 mixed(63)
 f.favorites:SetValue(true)
-visible(true,true)
+visible(true,true,true)
 first.star:DoClick()
-visible(false,true)
-assert(objects[saved]["sub/Short.WaV"] and not objects[saved]["sub/Short.ogg"])
+visible(false,true,true)
+assert(objects[saved]["sub/Short.WaV"] and objects[saved]["sub/Short.Mp3"] and not objects[saved]["sub/Short.ogg"])
 f.favorites:SetValue(false)
 f.list:SortByColumn(1,true)
 typeQuery("short.wav")
-visible(false,true)
+visible(false,true,false)
 focus=nil
 f.list:DoDoubleClick(second.id,second)
 expect("PH_TauntPlay,16/63,10/2,8/100")
+now=now+1
+f.list:SortByColumn(1,false)
+typeQuery("short.mp3")
+visible(false,false,true)
+focus=nil
+f.list:DoDoubleClick(third.id,third)
+expect("PH_TauntPlay,16/63,10/3,8/100")
 local function reset(token)
     input={{16,token}}
     receivers.PH_TauntReset()
@@ -484,7 +503,7 @@ me.side=2
 f=open(64,0,true)
 assert(f.noResults:GetText():find("Props") and not f.play:IsEnabled())
 reset(64)
-assert(not valid(f) and #hints==2 and writes==5)
+assert(not valid(f) and #hints==2 and writes==6)
 
 saved="malformed"
 assert(loadfile(path,"t",env))()
@@ -492,5 +511,5 @@ f=open(60,0)
 first,second=f.list.Lines[1],f.list.Lines[2]
 f.favorites:SetValue(true)
 visible(false,false)
-assert(writes==5 and #sent==0,"invalid saved data should be ignored on load")
-print("PASS Taunt Menu layout, remapped input, sorted playback, cooldown, pinning, search, WAV and Ogg favorites and access changes")
+assert(writes==6 and #sent==0,"invalid saved data should be ignored on load")
+print("PASS Taunt Menu layout, remapped input, sorted playback, cooldown, pinning, search, WAV, MP3 and Ogg favorites and access changes")
