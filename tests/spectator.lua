@@ -40,6 +40,7 @@ function ui:SetText(s) self.text=s end
 local function noop() end
 for method in ("SetImage SetDark SetFont SetContentAlignment SetBackgroundColor"):gmatch("%S+") do ui[method]=noop end
 local env=setmetatable({
+    include=noop,net={Receive=noop},
     CLIENT=true, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S, TEAM_UNASSIGNED=U,
     OBS_MODE_DEATHCAM=1, OBS_MODE_FREEZECAM=2, OBS_MODE_IN_EYE=4, OBS_MODE_CHASE=5, OBS_MODE_ROAMING=6,
     team={GetName=function(id) return id==H and "Hunters" or "Props" end,
@@ -67,6 +68,7 @@ do
     function me:GetNWString(_,default) return default end
     function me:GetNWFloat(_,default) return default end
 end
+assert(loadfile("addons/prophunt_original/gamemodes/fretta/gamemode/cl_deathnotice.lua","t",env))()
 assert(loadfile(file,"t",env))()
 
 local function refresh()
@@ -105,11 +107,20 @@ feed:SetPos(0,25)
 notice:SetPos(400,102)
 notice:SetSize(215,30)
 function feed:GetItems() return {false,notice} end
+function feed:GetSpacing() return 4 end
 env.g_DeathNotify=feed
 local normalY=gm.PHSpectatorHUD.y
 check(true)
 assert(gm.PHSpectatorHUD.y+32>=feed.y+notice.y+notice.h+6,"elimination overlaps spectator controls")
 assert(gm.PHSpectatorHUD.y+32+gm.PHSpectatorHUD.h<h/2,"spectator controls cover crosshair")
+local panel=gm.PHSpectatorHUD
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    env.g_FrettaHUD:SetSize(w-64,h-64)
+    notice:SetPos(w-240,102)
+    check(true)
+    assert(gm.PHSpectatorHUD==panel and panel.y==(w<=800 and 131 or 0),"stale spectator panel after resize")
+end
 notice:Remove()
 check(true)
 assert(gm.PHSpectatorHUD.y==normalY,"expired notices left a gap")

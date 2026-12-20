@@ -248,7 +248,7 @@ one(first)
 
 -- Two full teams should fit without paging even at the smallest resolution.
 for i=1,8 do members[i].id=H end
-for _,size in ipairs({{640,480},{800,600},{1280,720},{1920,1080},{2560,1080}}) do
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=size[1],size[2]
     refresh()
     one("Hunters (8 Players)")

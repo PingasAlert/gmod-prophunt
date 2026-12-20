@@ -117,10 +117,10 @@ local function checkRow(f,...)
         end
     end
 end
-local function refresh(gm)
+local function refresh(gm,dt)
     local f=gm.PHMainMenu
     assert(valid(f) and f.class=="DFrame" and f.skin=="Default" and f.popup)
-    now=now+2
+    now=now+(dt or 2)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
     checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
@@ -241,6 +241,12 @@ classes,flags.InRound={"First","Second"},true
 refresh(gm)
 assert(visible(f.classButton) and visible(f.selector) and visible(f.vote) and visible(f.teams) and visible(f.cancel))
 assert(visible(f.taunts))
+-- All four actions must fit on the first resized frame, before the periodic refresh.
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    assert(refresh(gm,0)==f and math.abs(2*f.x+f.w-w)<=1 and math.abs(2*f.y+f.h-h)<=1)
+    assert(f.vote:GetText()==(w==640 and "Vote" or "Vote for Change"))
+end
 f.classButton:DoClick()
 expect("classes")
 classes={"Prop"}

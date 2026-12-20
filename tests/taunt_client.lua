@@ -248,6 +248,13 @@ assert(f.play:IsEnabled())
 f.pin:DoClick()
 assert(not f.mouse and not f.keyboard)
 assert(f.title:find("Press C") and f.pin.tooltip:find("Press C"))
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    tick()
+    checkLayout(f)
+    assert(f.pinned and not f.mouse and not f.keyboard and f.selected==row and #sent==0,
+        "resizing a pinned list must preserve selection without taking input or replaying a taunt")
+end
 blocked.chat=true press() blocked.chat=false
 focus=create("TextEntry") press() focus=nil
 assert(valid(f) and not f.mouse and not f.keyboard,"typing C must not activate the pinned menu")

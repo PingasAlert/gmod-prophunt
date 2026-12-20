@@ -374,7 +374,8 @@ end
 
 function SKIN:SchemeGameNoticeLabel( panel )
 
-	panel:SetFontInternal( "FRETTA_NOTIFY" );
+	local size = math.Clamp( math.floor( ScreenScale( 10 ) ), 16, 20 )
+	panel:SetFontInternal( "FRETTA_NOTIFY_" .. size )
 	DLabel.ApplySchemeSettings( panel )
 	
 end

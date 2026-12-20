@@ -51,9 +51,8 @@ end)
 -- Keep all nine settings and the hull toggle visible at 720p.
 local rowHeight = 36
 local function makeSlider(parent, y, f, model)
-    local row = create("DPanel", parent, 0, y, parent:GetWide(), rowHeight)
+    local row = create("DPanel", parent, 0, y, 0, rowHeight)
     local center = math.floor(rowHeight / 2)
-    local w = row:GetWide()
     local suffix = f.unit and f.unit ~= "" and " " .. f.unit or ""
     row.Paint = function(_, width)
         local changed = model.draft[f.key] ~= model.saved[f.key]
@@ -68,9 +67,9 @@ local function makeSlider(parent, y, f, model)
         model.draft[f.key] = math.Clamp(math.Round(value), f.min, f.max)
         model.note = ""
     end
-    button(row, w - 132, center - 15, 30, 30, "-", function() set(model.draft[f.key] - 1) end)
-    button(row, w - 30, center - 15, 30, 30, "+", function() set(model.draft[f.key] + 1) end)
-    local bar = create("DPanel", row, 179, 0, w - 326, rowHeight)
+    local minus = button(row, 0, 0, 30, 30, "-", function() set(model.draft[f.key] - 1) end)
+    local plus = button(row, 0, 0, 30, 30, "+", function() set(model.draft[f.key] + 1) end)
+    local bar = create("DPanel", row, 179, 0, 0, rowHeight)
     bar:SetMouseInputEnabled(true)
     bar:SetCursor("hand")
     local function slide(self)
@@ -93,6 +92,14 @@ local function makeSlider(parent, y, f, model)
         draw.RoundedBox(2, 8, center - 2, width - 16, 4, line)
         draw.RoundedBox(2, 8, center - 2, math.max(1, pos - 8), 4, mint)
         draw.RoundedBox(7, pos - 7, center - 7, 14, 14, self.drag and hover or ink)
+    end
+    return function(width)
+        -- A resize can move the pointer independently of the player's drag.
+        if bar.drag then bar:OnMouseReleased() end
+        row:SetWide(width)
+        bar:SetWide(width - 326)
+        minus:SetPos(width - 132, center - 15)
+        plus:SetPos(width - 30, center - 15)
     end
 end
 
@@ -121,12 +128,9 @@ local function show(model)
     local hullTop = y + 10
     local bodyHeight = hullTop + 46 + 10
     local fullHeight = bodyHeight + 205
-    local w, h = math.min(704, ScrW() - 24), math.min(fullHeight, ScrH() - 24)
-    frame:SetSize(w, h)
     frame:SetTitle("")
     frame:ShowCloseButton(false)
-    frame:Center()
-    frame:MakePopup()
+    frame:SetScreenLock(true)
     frame.Paint = function(_, width, height)
         draw.RoundedBox(12, 0, 0, width, height, panel)
         label("Prop Hunt", "Title", 22, 26)
@@ -135,8 +139,8 @@ local function show(model)
         surface.SetDrawColor(line)
         surface.DrawRect(0, height - 69, width, 1)
     end
-    button(frame, w - 49, 11, 30, 30, "×", function() frame:Close() end)
-    local card = create("DPanel", frame, 20, 55, w - 40, 67)
+    local close = button(frame, 0, 0, 30, 30, "×", function() frame:Close() end)
+    local card = create("DPanel", frame, 20, 55, 0, 67)
     card.Paint = function(_, width, height)
         local active = GetGlobalBool("InRound", false)
         local now, start = CurTime(), GetGlobalFloat("RoundStartTime", 0)
@@ -150,8 +154,8 @@ local function show(model)
         label("ROUND " .. GetGlobalInt("RoundNumber", 0) .. "   /   " .. phase, "Key", 116, 22, mint)
         label(string.sub(game.GetMap(), 1, 26), "Small", 116, 44, muted)
     end
-    local minus = button(card, w - 228, 16, 80, 35, "-30 s", function() clockChange(false) end)
-    local plus = button(card, w - 140, 16, 84, 35, "+30 s", function() clockChange(true) end)
+    local minus = button(card, 0, 0, 80, 35, "-30 s", function() clockChange(false) end)
+    local plus = button(card, 0, 0, 84, 35, "+30 s", function() clockChange(true) end)
     for _, b in ipairs({minus, plus}) do
         b:SetTooltip("Changes the current round immediately")
         b.Think = function(self)
@@ -160,23 +164,23 @@ local function show(model)
         end
     end
 
-    local scroll = create("DScrollPanel", frame, 20, 130, w - 40, h - 205)
-    local body = create("DPanel", scroll:GetCanvas(), 0, 0, w - (h < fullHeight and 61 or 40), bodyHeight)
+    local scroll = create("DScrollPanel", frame, 20, 130, 0, 0)
+    local body = create("DPanel", scroll:GetCanvas(), 0, 0, 0, bodyHeight)
     body.Paint = function()
         for _, section in ipairs(sections) do
             label(section.title, "Key", 2, section.y + headerHeight / 2, mint)
             label(section.note, "Small", 151, section.y + headerHeight / 2, muted)
         end
     end
-    local fields = {}
+    local fields, sliders = {}, {}
     for _, f in ipairs(D.fields) do fields[f.key] = f end
     for _, section in ipairs(sections) do
         for i, key in ipairs(section.keys) do
-            makeSlider(body, section.y + headerHeight + (i - 1) * rowHeight, fields[key], model)
+            sliders[#sliders+1] = makeSlider(body, section.y + headerHeight + (i - 1) * rowHeight, fields[key], model)
         end
     end
 
-    local hull = create("DButton", body, 0, hullTop, body:GetWide(), 46)
+    local hull = create("DButton", body, 0, hullTop, 0, 46)
     hull:SetText("")
     hull.DoClick = function() D.showHull = not D.showHull end
     hull.Paint = function(self, width)
@@ -186,21 +190,18 @@ local function show(model)
         draw.RoundedBox(9, width - (D.showHull and 29 or 45), 14, 18, 18, D.showHull and panel or ink)
     end
 
-    local footer = create("DPanel", frame, 20, h - 69, w - 40, 68)
-    footer.Paint = function()
-        if not D.valid(model.draft) then
-            label("Leave 5 s to hunt after hiding.", "Small", 2, 34, amber)
-        else
-            label(model.note ~= "" and model.note or "Apply changes this map only", "Small", 2, 34, muted)
-        end
-    end
+    local footer = create("Panel", frame, 0, 0, 0, 68)
+    local status = create("DLabel", footer, 2, 4, 0, 60)
+    status:SetFont("PHDev.Small")
+    status:SetContentAlignment(4)
+    status:SetWrap(true)
     local function stage(source)
         model.draft = table.Copy(source)
         model.note = ""
     end
-    button(footer, w - 360, 16, 95, 36, "Defaults", function() stage(model.initial) end)
-    button(footer, w - 257, 16, 83, 36, "Revert", function() stage(model.saved) end)
-    local apply = button(footer, w - 166, 16, 126, 36, "Apply", function()
+    local defaults = button(footer, 0, 0, 95, 36, "Defaults", function() stage(model.initial) end)
+    local revert = button(footer, 0, 0, 83, 36, "Revert", function() stage(model.saved) end)
+    local apply = button(footer, 0, 0, 126, 36, "Apply", function()
         if not D.valid(model.draft) then return end
         net.Start("PHDev.Apply")
         net.WriteUInt(model.version, 32)
@@ -218,9 +219,48 @@ local function show(model)
         for _, f in ipairs(D.fields) do
             if model.draft[f.key] ~= model.saved[f.key] then changed = true break end
         end
-        self:SetEnabled(not model.pending and changed and D.valid(model.draft))
+        local valid = D.valid(model.draft)
+        self:SetEnabled(not model.pending and changed and valid)
+        local text = model.note ~= "" and model.note or "Apply changes this map only"
+        if not valid then text = "Leave 5 s to hunt after hiding." end
+        if status:GetText() ~= text then
+            status:SetText(text)
+            status:SetTextColor(valid and muted or amber)
+        end
     end
+
+    -- Keep the same controls and draft, including any Apply awaiting a reply.
+    function frame:FitScreen()
+        -- Release native drags before moving the window or hiding the scrollbar.
+        if self.Dragging then self:OnMouseReleased() end
+        local scrollbar = scroll:GetVBar()
+        if scrollbar.Dragging then scrollbar:OnMouseReleased() end
+        local w, h = math.min(704, ScrW() - 24), math.min(fullHeight, ScrH() - 24)
+        self:SetSize(w, h)
+        self:SetPos(math.floor((ScrW() - w) / 2), math.floor((ScrH() - h) / 2))
+        close:SetPos(w - 49, 11)
+        card:SetWide(w - 40)
+        minus:SetPos(w - 228, 16)
+        plus:SetPos(w - 140, 16)
+        scroll:SetSize(w - 40, h - 205)
+        local width = w - (h < fullHeight and 61 or 40)
+        body:SetWide(width)
+        for _, resize in ipairs(sliders) do resize(width) end
+        hull:SetWide(width)
+        footer:SetPos(20, h - 69)
+        footer:SetWide(w - 40)
+        status:SetWide(w - 370)
+        defaults:SetPos(w - 360, 16)
+        revert:SetPos(w - 257, 16)
+        apply:SetPos(w - 166, 16)
+    end
+    frame:FitScreen()
+    frame:MakePopup()
 end
+
+hook.Add("OnScreenSizeChanged", "PHDev.Resize", function()
+    if IsValid(D.frame) and D.frame.FitScreen then D.frame:FitScreen() end
+end)
 
 local function readState(bits)
     -- Version, two complete settings arrays and at least the note terminator.

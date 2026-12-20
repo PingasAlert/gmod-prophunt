@@ -107,9 +107,20 @@ c.draw = { RoundedBox = noop, SimpleText = function(text, font)
     elseif painting.auto then autoText = text end
 end }
 local widget = {
-    SetMouseInputEnabled = noop, SetCursor = noop, MouseCapture = noop, SetTitle = noop,
-    ShowCloseButton = noop, Center = noop, MakePopup = noop, SetText = noop, SetTooltip = noop,
+    SetMouseInputEnabled = noop, SetCursor = noop, SetTitle = noop,
+    MouseCapture = function(self,active) self.captured = active end,
+    OnMouseReleased = function(self)
+        assert(self.Dragging, "released an idle control during layout")
+        self.Dragging = nil
+        self:MouseCapture(false)
+    end,
+    GetVBar = function(self) return self.vbar end,
+    ShowCloseButton = noop, SetScreenLock = noop, MakePopup = noop, SetTooltip = noop,
+    SetFont = noop, SetContentAlignment = noop, SetTextColor = noop,
+    SetText = function(self,text) self.text = text end, GetText = function(self) return self.text end,
+    SetWrap = function(self,wrap) self.wrap = wrap end,
     SetSize = function(self,w,h) self.w,self.h = w,h end,
+    SetWide = function(self,w) self.w = w end,
     SetPos = function(self,x,y) self.x,self.y = x,y end,
     GetCanvas = function(self) return self end, IsHovered = function() return false end,
     GetWide = function(self) return self.w end, CursorPos = function(self) return self.pointer,0 end,
@@ -120,6 +131,7 @@ local widget = {
 c.MOUSE_LEFT = 1
 c.vgui = {Create = function(kind,parent)
     local p = setmetatable({kind = kind,parent = parent}, {__index = widget})
+    if kind == "DScrollPanel" then p.vbar = setmetatable({}, {__index = widget}) end
     nodes[#nodes+1] = p
     return p
 end}
@@ -181,6 +193,9 @@ c.deliver()
 s.commands.phdev_revoke(nil, "phdev_revoke", {"5"})
 c.deliver()
 assert(not D.allowed(guest) and ui.frame.removed)
+local removed = ui.frame
+c.hooks["PHDev.Resize"]()
+assert(ui.frame == removed and removed.removed and #messages == 0, "resize reopened a closed menu")
 nodes = {}
 s.commands.phdev(owner)
 assert(messages[1].name == "PHDev.Open4", "old clients must not read a nine-field snapshot")
@@ -205,8 +220,19 @@ now = 38.1
 paint()
 assert(clockText == "04:21" and roundText:find("HUNTING") and buttons["-30 s"]:IsEnabled())
 local function checkLayout(scrolling)
-    local bars = {}
-    for _,p in ipairs(nodes) do if p.OnCursorMoved then bars[#bars+1] = p end end
+    local frame = ui.frame
+    assert(frame.x >= 12 and frame.y >= 12 and math.abs(frame.x*2+frame.w-c.ScrW()) <= 1
+        and math.abs(frame.y*2+frame.h-c.ScrH()) <= 1, "menu outside the new screen")
+    local bars, status = {}, nil
+    for _,p in ipairs(nodes) do
+        if p.OnCursorMoved then bars[#bars+1] = p end
+        if p.kind == "DLabel" then status = p end
+        if p.parent then
+            assert(p.x >= 0 and p.w > 0 and p.x+p.w <= p.parent.w, "clipped "..p.kind)
+            assert(p.y >= 0 and p.h > 0 and (p.parent.kind == "DScrollPanel" or p.y+p.h <= p.parent.h),
+                "control outside "..p.parent.kind)
+        end
+    end
     assert(#bars == 9, "show both Hunter settings and both taunt controls")
     -- Wire order and visual order differ. Exercise controls in top-to-bottom order.
     table.sort(bars, function(a,b) return a.parent.y < b.parent.y end)
@@ -215,18 +241,40 @@ local function checkLayout(scrolling)
     assert(scroll.kind == "DScrollPanel" and (body.h > scroll.h) == scrolling)
     assert(body.w <= scroll.w - (scrolling and 16 or 0), "leave room for scrollbar")
     assert(scroll.y + scroll.h <= buttons.Apply.parent.y, "keep the footer visible")
+    assert(status.parent == buttons.Apply.parent and status.wrap and status.h >= 45)
+    local edge = status.x + status.w
+    for _,name in ipairs({"Defaults", "Revert", "Apply"}) do
+        local button = buttons[name]
+        assert(edge+8 <= button.x, "status or previous button covers "..name)
+        edge = button.x + button.w
+    end
     local bottom = 0
     for _, bar in ipairs(bars) do
         local row = bar.parent
         assert(row.y >= bottom and row.w <= body.w, "overlapping setting rows")
         assert(bar.y >= 0 and bar.y + bar.h <= row.h and bar.w > 16, "clipped slider")
+        assert(bar.x+bar.w < row.subtractButton.x and row.addButton.x+row.addButton.w == row.w,
+            "slider and stepper layout")
         bottom = row.y + row.h
     end
     local hull = buttons["Show my prop's movement bounds"]
     assert(hull.parent == body and hull.y >= bottom and hull.y + hull.h <= body.h, "clipped hull toggle")
-    return bars
+    return bars, status, scroll:GetVBar()
 end
-local sliders = checkLayout(false)
+local function resize(w,h,scrolling)
+    local frame,model,count,packets = ui.frame,ui.model,#nodes,#messages
+    local draft,version,note,pending,hull = model.draft,model.version,model.note,model.pending,ui.showHull
+    c.ScrW, c.ScrH = function() return w end, function() return h end
+    c.hooks["PHDev.Resize"]()
+    paint()
+    assert(ui.frame == frame and #nodes == count and c.IsValid(frame), "resize replaced or duplicated controls")
+    assert(ui.model == model and model.draft == draft and model.version == version and model.note == note
+        and model.pending == pending and ui.showHull == hull, "resize lost menu state")
+    assert(#messages == packets, "resize sent a request")
+    local _,status = checkLayout(scrolling)
+    return status:GetText()
+end
+local sliders, _, scrollbar = checkLayout(false)
 local function slide(i, fraction)
     local bar = sliders[i]
     bar.pointer = 8 + (bar:GetWide() - 16) * fraction
@@ -274,9 +322,33 @@ slide(6, 0)
 assert(ui.model.draft.hunterHealth == 200 and ui.model.draft.hunterGrenades == 0)
 slide(7, 0)
 assert(ui.model.draft.duration == 30 and not buttons.Apply:IsEnabled())
+sliders[7]:OnMousePressed(1)
+assert(resize(640,480,true) == "Leave 5 s to hunt after hiding.")
+sliders[7].pointer = sliders[7]:GetWide()
+sliders[7]:OnCursorMoved()
+assert(not sliders[7].drag and not sliders[7].captured and ui.model.draft.duration == 30, "resize moved a held slider")
 slide(8, 0)
 assert(buttons.Apply:IsEnabled())
+buttons["Show my prop's movement bounds"]:DoClick()
+assert(ui.showHull)
+ui.frame.Dragging = {200, 12}
+ui.frame:MouseCapture(true)
+resize(800,600,true)
+assert(not ui.frame.Dragging and not ui.frame.captured, "window drag kept the old screen offsets")
+scrollbar.Dragging = true
+scrollbar:MouseCapture(true)
+resize(1280,720,false)
+assert(not scrollbar.Dragging and not scrollbar.captured, "hidden scrollbar kept the mouse")
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    local w,h = table.unpack(size)
+    assert(resize(w,h,h<720) == "Apply changes this map only")
+    assert(ui.model.draft.duration == 30 and ui.model.draft.hide == 3 and ui.model.saved.duration == 300)
+    assert(buttons.Apply:IsEnabled())
+end
+ui.model.note = "hunterGrenades must be an integer from 0 to 3."
+assert(resize(640,480,true) == ui.model.note, "long server response was lost")
 buttons.Apply:DoClick()
+assert(resize(1920,1080,false) == "Saving..." and not buttons.Apply:IsEnabled())
 assert(messages[1].name == "PHDev.Apply" and messages[1].bits == 176)
 assert(table.concat(messages[1].items, ",") == "0,10,3,30,3,8,0,200,0,0", "Apply wire order")
 s.deliver(guest)
@@ -308,7 +380,9 @@ paint()
 buttons.Apply:DoClick()
 s.deliver(owner)
 assert(messages[1].name == "PHDev.Result4")
+assert(resize(640,480,true) == "Saving..." and not buttons.Apply:IsEnabled())
 c.deliver()
+assert(resize(1280,720,false) == "Saved for this map." and not ui.model.pending and not buttons.Apply:IsEnabled())
 assert(ui.model.version == 1 and config.values.duration == 30)
 assert(ui.model.saved.reward == 0 and ui.model.initial.reward == 100)
 assert(ui.model.saved.taunt == 3 and config.active.taunt == 3 and s.TAUNT_DELAY == 3, "taunt delay is live")
@@ -507,4 +581,4 @@ assert(not current.apply(changed, 11) and current.apply(changed, 12))
 assert(legacy.AUTO_TAUNT_DELAY == 600 and legacy.HUNTER_START_HEALTH == 120)
 assert(loadfile(mode .. "sv_config.lua", "t", legacy))()
 assert(current.version == 13 and legacy.AUTO_TAUNT_DELAY == 600)
-print("PASS permissions, menu layout, packet validation, live taunt settings, Hunter loadouts, persistence, reload and round transitions")
+print("PASS permissions, live menu resizing, packet validation, live taunt settings, Hunter loadouts, persistence, reload and round transitions")

@@ -43,6 +43,7 @@ local function global(key,default)
     return state[key]
 end
 local env=setmetatable({
+    include=noop,net={Receive=noop},
     CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_SPECTATOR=S,HUNTER_BLINDLOCK_TIME=30,
     LocalPlayer=function() return me end,IsValid=valid,PHDevMenu={},
     team={GetName=function(id) return assert(names[id]) end,GetScore=function(id) return assert(scores[id]) end,
@@ -55,6 +56,7 @@ local env=setmetatable({
     input={LookupBinding=function(action) assert(action=="+use") return use end},
     hook={Add=function(event,name,fn) hooks[event]=fn end}
 },{__index=_G})
+assert(loadfile("addons/prophunt_original/gamemodes/fretta/gamemode/cl_deathnotice.lua","t",env))()
 local function loadHUD() assert(loadfile(file,"t",env))() end
 loadHUD()
 hooks.InitPostEntity()
@@ -141,7 +143,7 @@ end
 local notice=create("GameNotice")
 notice:SetPos(516,102)
 notice:SetSize(99,30)
-env.g_DeathNotify={y=25,GetItems=function() return {false,notice} end}
+env.g_DeathNotify={y=25,GetSpacing=function() return 4 end,GetItems=function() return {false,notice} end}
 local startY=gm.PHRoundScreen.y
 check(true)
 assert(gm.PHRoundScreen.y==startY,"short names already clear the panel")
@@ -173,6 +175,15 @@ notice:SetSize(180,30)
 check(true)
 assert(gm.PHRoundScreen.y>=25+notice.y+notice.h+6,"round start under the elimination feed")
 assert(gm.PHRoundScreen.y+gm.PHRoundScreen.h<h/2,"round start covers crosshair")
+-- The same panel can fit a taller feed at a larger size without a HUD reset.
+local panel=gm.PHRoundScreen
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    notice:SetPos(w-205,102)
+    check(true)
+    local expectedY = w==640 and 163 or w==800 and 60 or 32
+    assert(gm.PHRoundScreen==panel and panel.y==expectedY,"stale round screen after resize")
+end
 gm:UpdateHUD_RoundResult(me,false)
 assert(gm.fallback==me,"non-team results must still reach Fretta")
 print("PASS round starts, team swaps, remapped Use, overlays, victories, live scores, draw and reload")

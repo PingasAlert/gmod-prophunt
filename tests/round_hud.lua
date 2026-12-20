@@ -129,7 +129,7 @@ local auto,manual="Auto taunt in 00:45","Manual taunt in 00:02"
 sendClock(4,88.5,45.5)
 check(43.75,last,orbit)
 round=4
-for _,res in ipairs({{640,480},{800,600},{1024,768},{1280,1024},{1280,720},{1920,1080},{3440,1440},{3840,2160}}) do
+for _,res in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(res)
     check(43.75,last,orbit,auto,manual)
     local notices=gm.PHHUDNotices

@@ -372,8 +372,9 @@ local function open(gm, joining)
             self:Close()
             return
         end
-        if self.screenW ~= ScrW() or self.screenH ~= ScrH() then layout(self) end
-        if RealTime() >= self.nextUpdate then refresh(self, gm) end
+        local resized = self.screenW ~= ScrW() or self.screenH ~= ScrH()
+        if resized then layout(self) end
+        if resized or RealTime() >= self.nextUpdate then refresh(self, gm) end
     end
     layout(frame)
     refresh(frame, gm)

@@ -116,7 +116,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Save keys for the Prop Selector, Taunt Menu and both scoreboard page directions.
   - [x] Check for conflicts, preserve existing menu preferences and allow restoring the defaults.
   - [x] Update menu hints and the scoreboard footer when keys change. Ignore shortcuts while typing.
-- [ ] 4.11 Support different resolutions and aspect ratios.
+- [x] 4.11 Support different [resolutions and aspect ratios](README.md#resolution-and-aspect-ratio).
+  - [x] Keep F1 actions, the Prop Selector, prop details and developer settings accessible after resizing.
+  - [x] Keep kill notices clear of round announcements and spectator controls.
+  - [x] Test menus, the scoreboard and the original HUD from 640×480 through 4K, including ultrawide.
 
 ## Phase 5 — Customization and administration
 

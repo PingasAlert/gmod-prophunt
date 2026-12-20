@@ -105,6 +105,7 @@ function PANEL:PerformLayout()
 	local maxName = math.floor( ScrW() * 0.21 )
 	for _, item in ipairs( self.Items ) do
 		if not item.isKillIcon then
+			item:ApplySchemeSettings()
 			item:SizeToContents()
 			if item:GetWide() > maxName then item:SetWide( maxName ) end
 		end

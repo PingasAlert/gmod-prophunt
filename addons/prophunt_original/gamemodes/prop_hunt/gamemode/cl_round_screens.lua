@@ -145,16 +145,10 @@ hook.Add("Think", "PH_RoundScreen", function()
     end
     local x = math.floor((ScrW() - width) / 2)
     local y = result ~= 0 and math.floor(ScrH() * 0.2) or (x < 280 and 60 or 32)
-    -- Leave a gap below any notice that extends over the panel on narrow screens.
-    if IsValid(g_DeathNotify) then
-        for _, item in ipairs(g_DeathNotify:GetItems()) do
-            if IsValid(item) and item.x < x + width then
-                y = math.max(y, g_DeathNotify.y + item.y + item:GetTall() + 6)
-            end
-        end
-        local bottom = result ~= 0 and ScrH() * 0.6 or ScrH() / 2 - 6
-        y = math.min(y, math.floor(bottom) - panel:GetTall())
-    end
+    -- Keep a gap below the feed and leave the crosshair clear during play.
+    local bottom = result ~= 0 and ScrH() * 0.6 or ScrH() / 2 - 6
+    local limit = math.floor(bottom) - panel:GetTall() - 6
+    y = math.max(y, gm:DeathNoticeBottom(x + width, limit) + 6)
     if panel.x ~= x or panel.y ~= y then panel:SetPos(x, y) end
     if not panel:IsVisible() then panel:SetVisible(true) end
 end)

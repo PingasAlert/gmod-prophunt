@@ -114,14 +114,8 @@ local function refresh()
     -- the release notice and leave space for the elimination feed.
     local x = math.floor((ScrW() - 64 - panel:GetWide()) / 2)
     local y = x < 256 and 28 or 0
-    if IsValid(g_DeathNotify) then
-        for _, item in ipairs(g_DeathNotify:GetItems()) do
-            if IsValid(item) and item.x < x + 32 + panel:GetWide() then
-                y = math.max(y, g_DeathNotify.y + item.y + item:GetTall() + 6 - 32)
-            end
-        end
-        y = math.min(y, math.floor(ScrH() / 2) - panel:GetTall() - 32 - 6)
-    end
+    local limit = math.floor(ScrH() / 2) - 6 - panel:GetTall() - 6
+    y = math.max(y, gm:DeathNoticeBottom(x + 32 + panel:GetWide(), limit) + 6 - 32)
     if panel.x ~= x or panel.y ~= y then panel:SetPos(x, y) end
     local target
     if mode == OBS_MODE_CHASE or mode == OBS_MODE_IN_EYE then

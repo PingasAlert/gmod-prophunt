@@ -52,18 +52,55 @@ local function snap(frame)
     position(frame, math.Round(x/24)*24, math.Round(y/24)*24)
 end
 
-local function window(title, w, h, minW, minH)
+-- Preserve manual sizing across a temporary reduction in screen space.
+-- A dimension the player hasn't changed still follows its usual default.
+local function fit(frame, w, h)
+    -- Mouse capture and drag offsets belong to the old screen coordinates.
+    if frame.Dragging or frame.Sizing then frame:OnMouseReleased() end
+    local bar = frame.scrollBar
+    if IsValid(bar) and bar.Dragging then bar:OnMouseReleased() end
+    local width, height = frame:GetSize()
+    if frame.fitW and width ~= frame.fitW then frame.preferredW = width end
+    if frame.fitH and height ~= frame.fitH then frame.preferredH = height end
+    frame.fitW = math.min(frame.preferredW or w, ScrW()-16)
+    frame.fitH = math.min(frame.preferredH or h, ScrH()-16)
+    frame:SetSize(frame.fitW, frame.fitH)
+    -- Use the viewport that supplied the size, even while the parent is resizing.
+    frame:SetPos(math.floor((ScrW()-frame.fitW)/2), math.floor((ScrH()-frame.fitH)/2))
+    frame.link = nil
+end
+
+local function layoutDetails()
+    fit(details, 340, 470)
+    local x, y = selector:GetPos()
+    local right = x + selector:GetWide() + 8
+    if right + details:GetWide() <= ScrW() then
+        position(details, right, y)
+    elseif x >= details:GetWide() + 8 then
+        position(details, x-details:GetWide()-8, y)
+    end
+end
+
+local function layoutWindows()
+    if not IsValid(selector) then return end
+    -- Combo menus are separate popups anchored to the old screen position.
+    if IsValid(selector.material) then selector.material:CloseMenu() end
+    if IsValid(selector.sort) then selector.sort:CloseMenu() end
+    -- Leave the original bottom HUD visible when the screen has room.
+    fit(selector, 960, math.Clamp(ScrH()-176, 456, 740))
+    if IsValid(details) then layoutDetails() end
+end
+hook.Add("OnScreenSizeChanged", "PH_SelectorWindows", layoutWindows)
+
+local function window(title, minW, minH)
     local frame = vgui.Create("DFrame")
     frame:SetSkin("Default")
     frame:SetIcon("icon16/box.png")
     frame:SetTitle(title)
-    frame:SetSize(math.min(w, ScrW()-16), math.min(h, ScrH()-16))
-    frame:SetMinWidth(math.min(minW, frame:GetWide()))
-    frame:SetMinHeight(math.min(minH, frame:GetTall()))
+    frame:SetMinWidth(math.min(minW, ScrW()-16))
+    frame:SetMinHeight(math.min(minH, ScrH()-16))
     frame:SetSizable(true)
     frame:SetScreenLock(true)
-    frame:Center()
-    frame:MakePopup()
     local think, released = frame.Think, frame.OnMouseReleased
     function frame:Think()
         local x, y = self:GetPos()
@@ -75,8 +112,10 @@ local function window(title, w, h, minW, minH)
         end
     end
     function frame:OnMouseReleased(key)
+        local dragged = self.Dragging or self.Sizing
         released(self, key)
-        snap(self)
+        -- A resize cancels the drag without a mouse button release.
+        if key and dragged then snap(self) end
     end
     return frame
 end
@@ -132,15 +171,10 @@ end
 
 local function showInfo(data)
     if IsValid(details) then details:Close() end
-    details = window("Prop details", 340, 470, 300, 340)
+    details = window("Prop details", 300, 340)
     details.OnClose = function() details = nil end
-    local x, y = selector:GetPos()
-    local right = x + selector:GetWide() + 8
-    if right + details:GetWide() <= ScrW() then
-        position(details, right, y)
-    elseif x >= details:GetWide() + 8 then
-        position(details, x-details:GetWide()-8, y)
-    end
+    layoutDetails()
+    details:MakePopup()
     surface.PlaySound("buttons/button15.wav")
 
     local choose = button(details, "Choose prop", "accept", function()
@@ -169,6 +203,7 @@ local function showInfo(data)
     end
 
     local scroll = vgui.Create("DScrollPanel", panel)
+    details.scrollBar = scroll:GetVBar()
     scroll:Dock(FILL)
     local function line(text, font)
         local lbl = label(scroll, text, font)
@@ -370,6 +405,7 @@ local function catalogue(frame, models, usesLeft)
     panel:DockMargin(3, 0, 3, 0)
     panel:DockPadding(6, 6, 6, 6)
     scroll = vgui.Create("DScrollPanel", panel)
+    frame.scrollBar = scroll:GetVBar()
     scroll:Dock(FILL)
     local grid = vgui.Create("Panel", scroll)
     grid:Dock(TOP)
@@ -474,8 +510,9 @@ end
 
 local function open(usesLeft, models)
     if IsValid(selector) then selector:Close() end
-    -- Leave the original bottom HUD visible when the screen has room.
-    selector = window("Prop Selector", 960, math.Clamp(ScrH()-176, 456, 740), 420, 384)
+    selector = window("Prop Selector", 420, 384)
+    layoutWindows()
+    selector:MakePopup()
     selector.round = GetGlobalInt("RoundNumber", 0)
     function selector:OnClose()
         if IsValid(details) then details:Close() end

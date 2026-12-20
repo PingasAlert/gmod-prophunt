@@ -48,11 +48,17 @@ function ui:GetTall() return self.h or 480 end
 function ui:GetSize() return self:GetWide(),self:GetTall() end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:GetPos() return self.x or 0,self.y or 0 end
-function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 function ui:SetVisible(v) self.hidden=not v end
 function ui:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
 function ui:SetEnabled(v) self.disabled=not v end
 function ui:GetVBar() return self end
+function ui:OnMouseReleased()
+    self.Dragging,self.Sizing,self.captured=nil,nil,false
+end
+function ui:CloseMenu()
+    if valid(self.Menu) then self.Menu:Remove() end
+    self.Menu=nil
+end
 function ui:GetScroll() return self.scroll or 0 end
 function ui:SetScroll(value) self.scroll=value end
 function ui:ChooseOptionID(index)
@@ -69,7 +75,7 @@ end
 function ui:GetSelected() return self.Choices[self.selected],self.Data[self.selected] end
 function ui:SetSortItems(v) self.sorted=v end
 -- The harness exercises input, filtering and actions, skipping paint and preview rendering.
-for name in ("SetTitle SetMinWidth SetMinHeight SetSizable SetScreenLock MakePopup Think OnMouseReleased " ..
+for name in ("SetTitle SetMinWidth SetMinHeight SetSizable SetScreenLock MakePopup Think " ..
     "Dock DockMargin DockPadding SetFont SetPlaceholderText SetUpdateOnType " ..
     "SetContentAlignment SetMouseInputEnabled SetFOV SetTooltip GetEntity SetWrap SetAutoStretchVertical " ..
     "SetIcon SetImage SetDark SetBright SetKeyboardInputEnabled InvalidateLayout"):gmatch("%S+") do
@@ -240,9 +246,69 @@ choose(sort,3) order(65535,42)
 filter(frame,"Pop can") order()
 choose(material,1) order(71)
 filter(frame,"anvil") order(65535)
+choose(material,3) order(65535)
 find("DButton",65535):DoRightClick()
 local chooseProp=assert(find("DButton","choose prop"))
 assert(not chooseProp.disabled and #sent==3)
+
+-- Resize the display without rebuilding either popup or discarding the current offer.
+do
+    local info=assert(find("DFrame"))
+    local function resize(width,height)
+        w,h=width,height
+        hooks.OnScreenSizeChanged()
+        for _,p in ipairs({frame,info}) do
+            assert(valid(p) and p.x>=0 and p.y>=0 and p.x+p.w<=w and p.y+p.h<=h,"window off screen")
+        end
+        assert(math.abs(frame.x*2+frame.w-w)<=1 and math.abs(frame.y*2+frame.h-h)<=1,"selector off center")
+        if w>=1920 then assert(info.x>=frame.x+frame.w,"details overlap the selector on a wide screen") end
+        assert(frame.search:GetText()=="anvil" and material.selected==3 and sort.selected==3)
+        assert(valid(chooseProp) and find("DButton","choose prop")==chooseProp and #sent==3)
+        frame.grid:Think()
+        order(65535)
+    end
+    for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+        resize(table.unpack(size))
+        assert(frame.w==math.min(960,w-16) and frame.h==math.min(740,math.max(456,h-176)))
+        assert(info.w==340 and info.h==math.min(470,h-16))
+    end
+    for _,combo in ipairs({material,sort}) do
+        local menu=create("DMenu")
+        combo.Menu=menu
+        resize(1920,1080)
+        assert(not valid(menu) and not combo.Menu,"dropdown left behind on resize")
+        resize(640,480)
+    end
+    for _,window in ipairs({frame,info}) do
+        for _,field in ipairs({"Dragging","Sizing"}) do
+            window[field],window.captured={11,17},true
+            resize(1920,1080)
+            assert(not window.captured and not window[field],"window kept an obsolete drag")
+            local x,y=window:GetPos()
+            window:OnMouseReleased(107)
+            assert(window.x==x and window.y==y,"late mouse release snapped a recentered window")
+            resize(640,480)
+        end
+        local bar=window.scrollBar
+        bar.Dragging,bar.captured=true,true
+        resize(1920,1080)
+        assert(not bar.Dragging and not bar.captured,"scrollbar kept an obsolete drag")
+        resize(640,480)
+    end
+    frame:SetPos(7,8)
+    frame.Dragging,frame.captured={4,6},true
+    frame:OnMouseReleased(107)
+    assert(frame.x==0 and frame.y==0 and not frame.captured,"normal release no longer snaps to grid")
+    -- A temporary clamp must not replace the dimensions chosen by the player.
+    frame:SetSize(830,510)
+    info:SetSize(384,530)
+    frame.link,info.link=info,frame
+    resize(640,480)
+    assert(not frame.link and not info.link,"old snap link survived repositioning")
+    resize(1920,1080)
+    assert(frame.w==830 and frame.h==510 and info.w==384 and info.h==530,"lost custom sizing")
+    resize(1280,720)
+end
 chooseProp:DoClick()
 assert(not find("DFrame") and #sent==4 and sent[4][1]=="PH_SelectorChoose" and sent[4][2]==65535,
     "details must choose the filtered item's original 16-bit ID")

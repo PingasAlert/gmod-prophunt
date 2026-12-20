@@ -38,7 +38,10 @@ surface.CreateLegacyFont( "Trebuchet MS", 19, 700, true, false, "FRETTA_MEDIUM" 
 surface.CreateLegacyFont( "Trebuchet MS", 19, 700, true, false, "FRETTA_MEDIUM_SHADOW", true )
 surface.CreateLegacyFont( "Trebuchet MS", 16, 700, true, false, "FRETTA_SMALL" )
 
-surface.CreateLegacyFont( "Trebuchet MS", math.Clamp( ScreenScale( 10 ), 16, 20 ), 700, true, false, "FRETTA_NOTIFY", true )
+-- Register the bounded range once so a resize can switch fonts in place.
+for size = 16, 20 do
+	surface.CreateLegacyFont( "Trebuchet MS", size, 700, true, false, "FRETTA_NOTIFY_" .. size, true )
+end
 
 surface.CreateLegacyFont( "csd", ScreenScale(30), 500, true, true, "CSKillIcons" )
 surface.CreateLegacyFont( "csd", ScreenScale(60), 500, true, true, "CSSelectIcons" )

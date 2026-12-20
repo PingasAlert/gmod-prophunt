@@ -65,7 +65,12 @@ pl.hp=100
 assert(paint() and tint==off)
 w,h=1280,720
 assert(paint() and box[1]==180 and box[3]==54)
-w,h=640,480
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    local x,y,width,height=table.unpack(paint())
+    assert(x>=0 and y>=0 and x+width<=w and y+height<=h and width==height)
+    assert(x+width<=w/2-190 or y+height<h-80,"rotation lock covers the info bar")
+end
 assert(paint() and box[2]+box[4]<432,"avoid center bar")
 visible=false
 assert(not paint())

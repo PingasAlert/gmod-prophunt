@@ -210,9 +210,17 @@ The Hunter release countdown and the orbit shortcut use Garry's Mod's default De
 
 Run `lua tests/round_hud.lua` and `lua tests/rotation_hud.lua` from the repository root. In Garry's Mod, test orbit while hiding, open and close TAB, then equip the SMG as a Hunter with a grenade in reserve. At 640×480 and 1920×1080, check that the bar stays centered at the same height for Props and Hunters.
 
+### Resolution and aspect ratio
+
+Changing resolution keeps the Prop Selector search, filters and current details open. The details window sits beside the selector when space allows. If a smaller screen forces either window to shrink, it returns to your chosen size when space is available again. The LAN developer menu keeps unsaved settings and shows a scrollbar on shorter screens.
+
+The [display tests](tests/support/display_sizes.lua) exercise open menus and HUD panels from 640×480 through 3840×2160, including 5:4, 4:3, 16:10, 16:9 and ultrawide displays. To check resizing in game, filter the selector, right-click a prop and change resolution with both windows open. Check the filter and **Choose prop** button, then restore the previous size. Repeat with a pending change in the developer menu and use **Revert** to discard it.
+
 ### Kill feed
 
 Each box in the upper right centers the weapon or skull icon alongside the player names. Long names end in an ellipsis so both players and the icon fit. Self-eliminations show the player once.
+
+When eliminations would cover a round announcement or spectator controls, the oldest notices disappear first. Notices that fit beside the panel keep their usual display time.
 
 Run `lua tests/kill_feed.lua` to check icon sizes, spacing, long names and changes in resolution. In game, check several eliminations together while the round or spectator panel is visible.
 

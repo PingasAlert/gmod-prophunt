@@ -285,7 +285,10 @@ active=false
 w,h=1920,1080
 choices=open()
 assert(choices[P].title:GetText()=="Props (0 Players)")
-w,h=640,480
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    assert(refresh()==choices and frame.popups==1,"resize reopened the team picker")
+end
 add(P,true)
 refresh()
 assert(choices[P].title:GetText()=="Props (1 Player)" and not choices[P].button:IsEnabled())
