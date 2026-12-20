@@ -4,7 +4,8 @@ local H,P,U = 1,2,1001
 local w,h,now = 640,480,0
 local limit,left = 600,125
 local voting,voted,classes,pKey,cKey = true,false,{"Prop"},true,true
-local flags = {InRound=false,IsEndOfGame=false,InGamemodeVote=false}
+local flags = {InRound=false,IsEndOfGame=false,InGamemodeVote=false,PH_MapVoteAvailable=true}
+local votingEnabled=true
 local me = {id=U}
 function me:Team() return self.id end
 function me:Alive() return not self.dead end
@@ -72,12 +73,14 @@ local function newClient()
     end
     function gm:PropHuntTeamChoice() return true end
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
+    function gm:ShowMapVote() record("ballot") end
     local env=setmetatable({
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
         GetConVar=function(k)
+            if k=="fretta_voting_enabled" then return {GetBool=function() return votingEnabled end} end
             assert(k=="fretta_voting_gamemode")
             return {GetBool=function() return voting end}
         end,
@@ -166,8 +169,9 @@ join:InitPostEntity()
 flags.InGamemodeVote=true
 join.PHMainMenu:Think()
 join:ShowHelp()
+join:ShowTeam()
 assert(not valid(join.PHMainMenu) and not valid(join.PHTeamPicker))
-expect("seensplash")
+expect("seensplash,ballot,teams")
 flags.InGamemodeVote=false
 
 -- -1 seconds remaining on a timed map is different from an unlimited map.
@@ -227,6 +231,15 @@ assert(refresh(gm).clock:GetText()=="03:58 left")
 
 -- The vote can become unavailable after layout and before the click.
 assert(visible(f.vote) and f.vote:IsEnabled())
+flags.PH_MapVoteAvailable=false
+f.vote:DoClick()
+expect("")
+assert(not visible(refresh(gm).vote),"one eligible map")
+flags.PH_MapVoteAvailable=true
+votingEnabled=false
+assert(not visible(refresh(gm).vote),"master switch")
+votingEnabled=true
+refresh(gm)
 voted=true
 f.vote:DoClick()
 expect("")
@@ -250,7 +263,7 @@ assert(visible(f.taunts))
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0)==f and math.abs(2*f.x+f.w-w)<=1 and math.abs(2*f.y+f.h-h)<=1)
-    assert(f.vote:GetText()==(w==640 and "Vote" or "Vote for Change"))
+    assert(f.vote:GetText()==(w==640 and "Vote" or "Vote for map"))
 end
 f.classButton:DoClick()
 expect("classes")

@@ -257,6 +257,7 @@ function GM:GetScoreboard()
 end
 
 function GM:ScoreboardShow()
+    if GetGlobalBool("InGamemodeVote", false) then return end
     local board = self:GetScoreboard()
     -- Opening TAB with a paging key already held should still show page one.
     keys.Sync("previous")

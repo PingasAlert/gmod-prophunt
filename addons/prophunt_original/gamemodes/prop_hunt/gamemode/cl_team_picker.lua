@@ -142,6 +142,7 @@ local function layout(frame)
 end
 
 function GM:ShowTeam()
+    if GetGlobalBool("InGamemodeVote", false) then return end
     -- F2 can arrive while the welcome screen or F1 menu is open.
     if IsValid(self.PHMainMenu) then
         self.PHMainMenu.skipPicker = true

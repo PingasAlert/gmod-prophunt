@@ -70,11 +70,13 @@ function keys.Pressed(id)
 end
 gm.PHKeys=keys
 local me=add("Hunter Nickname",H,-3,12,125)
+local inVote=false
 local env=setmetatable({
     CLIENT=true, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S,
     TEAM_UNASSIGNED=U, TEAM_CONNECTING=C, team=team, LocalPlayer=function() return me end,
     color_white={r=255,g=255,b=255}, Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end, game={GetMap=function() return "gm_construct" end},
     vgui={Create=create}, IsValid=valid, GetHostName=function() return "LAN Test" end,
+    GetGlobalBool=function(key) assert(key=="InGamemodeVote") return inVote end,
     ScrW=function() return w end, ScrH=function() return h end,
     RealTime=function() return now end, CurTime=function() return now end,
     surface={SetFont=noop,GetTextSize=function(s) return #s*7,14 end},
@@ -140,6 +142,10 @@ local function checkColumns()
     end
 end
 
+inVote=true
+gm:ScoreboardShow()
+assert(not valid(env.g_ScoreBoard),"TAB covered map voting")
+inVote=false
 gm:ScoreboardShow()
 refresh()
 one("Hunters (1 Player)")

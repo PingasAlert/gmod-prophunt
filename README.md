@@ -34,7 +34,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
 
-From **F1**, choose **Change Team** or **Vote for Change** if voting is enabled. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
+From **F1**, choose **Change Team** or request a [map vote](#map-voting) when the server has a choice of maps. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
 Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
 
@@ -298,6 +298,26 @@ Place the server's custom Ogg Vorbis files under `garrysmod/sound/phe_taunts/` o
 The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
 
 Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua` and `lua tests/taunt_client.lua` with Lua 5.4 to check sound discovery, playback rules and the menu.
+
+## Map voting
+
+At the end of a match, players choose the next map and stay in Prop Hunt. The server looks for installed maps with the original `ph_`, `cs_` and `de_` prefixes. With one eligible map it skips the vote and loads that map directly. With none it restarts the current map.
+
+Each choice shows a local preview from `maps/thumb/<map>.png` or `maps/<map>.png`. If neither preview loads, the ballot shows Garry's Mod's map icon.
+
+To request an earlier vote, use **F1 → Vote for map** or enter `voteforchange` in the game console. TAB marks each request with a green check. The server counts connected human players, including spectators, at the round break. By default at least 75% must have requested a vote and the map must have been running for 30 seconds. The current round always finishes first.
+
+Click a map to vote. You can switch your choice until the countdown ends. Closing the ballot keeps your vote. Press **F1** to reopen it. The list shows up to 12 maps, including **Replay** when the current map qualifies. Larger pools get a random selection of other maps. Ties are decided randomly among the leaders. If nobody votes, a different map is chosen at random. The winner appears for five seconds before the level changes.
+
+| Server setting | Default | Effect |
+| --- | --- | --- |
+| `fretta_voting_enabled` | 1 | Set to 0 to disable ballots and requests. Eligible maps then rotate in alphabetical order. |
+| `fretta_voting_gamemode` | 1 | Set to 0 to disable early requests while keeping end-of-match map voting. |
+| `fretta_votesneeded` | 0.75 | Fraction of human players needed for an early vote, rounded up to a whole player. |
+| `fretta_votegraceperiod` | 30 | Seconds from map start before an early vote can begin. |
+| `fretta_votetime` | 20 | Seconds to vote, limited to 5–120. |
+
+Restart the server or reload the map after installing this version to clear Fretta's old gamemode chooser. Run `lua tests/map_rotation.lua`, `lua tests/map_ballot.lua` and `lua tests/map_vote_client.lua` with Lua 5.4 to check rotation, counting and the ballot. For an in-game check, finish a match with two eligible maps, switch your vote and confirm the winner loads in Prop Hunt. With one eligible map, the F1 request button and ballot should both be absent.
 
 ## Server configuration
 

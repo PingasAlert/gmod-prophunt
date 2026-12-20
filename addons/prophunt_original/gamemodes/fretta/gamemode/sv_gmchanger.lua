@@ -11,6 +11,10 @@ fretta_votesneeded = CreateConVar( "fretta_votesneeded", "0.75", { FCVAR_ARCHIVE
 fretta_votetime = CreateConVar( "fretta_votetime", "20", { FCVAR_ARCHIVE } )
 fretta_votegraceperiod = CreateConVar( "fretta_votegraceperiod", "30", { FCVAR_ARCHIVE } )
 
+-- Prop Hunt keeps the Fretta settings, but runs a map-only vote. Avoid
+-- registering a second changer or sending unrelated gamemodes to clients.
+if engine.ActiveGamemode() == "prop_hunt" then return end
+
 
 local function SendAvailableGamemodes( ply )
 

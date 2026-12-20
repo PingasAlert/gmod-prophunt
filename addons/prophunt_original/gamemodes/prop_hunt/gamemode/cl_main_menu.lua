@@ -240,8 +240,9 @@ local function hasClasses(gm, pl)
 end
 
 local function canVote(pl)
-    local voting = GetConVar("fretta_voting_gamemode")
-    return IsValid(pl) and voting ~= nil and voting:GetBool() and not GetGlobalBool("IsEndOfGame", false)
+    return IsValid(pl) and GetGlobalBool("PH_MapVoteAvailable", false)
+        and GetConVar("fretta_voting_enabled"):GetBool() and GetConVar("fretta_voting_gamemode"):GetBool()
+        and not GetGlobalBool("IsEndOfGame", false)
 end
 
 local function addActions(frame, gm)
@@ -250,12 +251,13 @@ local function addActions(frame, gm)
         if not frame.joining then gm:ShowTeam() end
     end)
     frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
-    frame.vote = button(frame, "Vote for Change", "tick", function()
+    frame.vote = button(frame, "Vote for map", "tick", function()
         local pl = LocalPlayer()
         if frame.joining or not canVote(pl) or pl:GetNWBool("WantsVote", false) then return end
         frame:Close()
         RunConsoleCommand("voteforchange")
     end)
+    frame.vote:SetTooltip("Request a map vote after this round.")
     frame.classButton = button(frame, "Change Class", "user", function()
         local pl = LocalPlayer()
         if frame.joining or not hasClasses(gm, pl) then return end
@@ -316,7 +318,7 @@ local function refresh(frame, gm)
     end
     -- Servers with multiple player classes may need to fit all four actions.
     local compact = frame:GetWide() < 710 and hasClasses(gm, pl) and canChooseProp(pl) and canVote(pl)
-    frame.vote:SetText(compact and "Vote" or "Vote for Change")
+    frame.vote:SetText(compact and "Vote" or "Vote for map")
     frame.classButton:SetText(compact and "Class" or "Change Class")
     action(frame.vote, canVote(pl), compact and 80 or 132)
     frame.vote:SetEnabled(IsValid(pl) and not pl:GetNWBool("WantsVote", false))
@@ -395,5 +397,6 @@ function GM:ShowSplash()
 end
 
 function GM:ShowHelp()
+    if GetGlobalBool("InGamemodeVote", false) then return self:ShowMapVote() end
     open(self, false)
 end

@@ -36,7 +36,10 @@ local function loadTeams(client)
         GM=gm, CLIENT=client, team=team, TEAM_SPECTATOR=S, TEAM_UNASSIGNED=U,
         SWAP_TEAMS_EVERY_ROUND=1, IsValid=function(obj) return obj ~= nil end,
         LocalPlayer=function() return localPlayer end,
-        GetGlobalBool=function(key) assert(key=="InRound") return active end
+        GetGlobalBool=function(key)
+            if key=="InGamemodeVote" then return false end
+            assert(key=="InRound") return active
+        end
     }, {__index=_G})
     env.include=function(name)
         assert(client and name=="cl_team_picker.lua")

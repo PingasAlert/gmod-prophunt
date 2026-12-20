@@ -127,8 +127,12 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Let hosts and superadmins edit all nine settings without ULX or the LAN developer add-on.
   - [x] Validate revisions and permissions on the server. Keep shared profile changes in the server console.
   - [x] Check immediate and next-round changes, stale edits and recovery after a timeout.
-- [ ] 5.2 Map voting.
-- [ ] Map-specific configurations.
+- [x] 5.2 [Map voting](README.md#map-voting).
+  - [x] Keep the original `ph_`, `cs_` and `de_` rotation and skip the ballot with fewer than two eligible maps.
+  - [x] Show each map's local preview or a stock map icon when artwork is missing.
+  - [x] Take early requests through F1 and wait until the round ends. Keep Prop Hunt active after the change.
+  - [x] Show live counts, allow vote changes and handle ties, disconnects and empty ballots.
+- [ ] 5.3 Map-specific configurations.
 - [ ] Custom taunt support.
 - [ ] Roll the Dice.
 - [ ] Pingas Points shop.
