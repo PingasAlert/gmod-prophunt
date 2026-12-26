@@ -118,6 +118,8 @@ The content test registered a stock Combine model under a new name and rejected 
 
 The updated `base` profile passed 12 checks with 32 starter sounds and no custom audio. The `pack` profile passed 15 checks with both starter groups, one selected WAV, one extra spray, five extra cosmetics and three extra dice pairs. Both bots received 33 taunts. The separate [two-bot dice test](../README.md#roll-the-dice) passed 21 checks.
 
+For the private LAN profile, the gamemode's Ogg reader measured all 47 selected files and skipped the other 73. A separate dedicated server test used silent files matching all 120 filenames. All 16 checks passed. Both teams received exactly 79 entries, including the 32 starter sounds. The automatic taunt list also contained 79 entries. This test covered selection and timing metadata. Listening in a game client is still pending.
+
 To repeat `pack`, follow the add-on test below with the [fixture add-on](../tests/support/addon_fixture). Put two valid PCM files named `click.wav` and `skip.wav` under its `sound/prop_hunt/taunts/qa/` folder. Silence is fine. In `garrysmod/data/prop_hunt/`, save `{"custom":["QA/Click.wav"]}` as `taunt_pack.json` and copy the example arrays into [shop.json](shop.md#add-server-cosmetics) and [dice.json](dice.md#add-custom-pairs). The test checks that only `click.wav` joins the starter sounds and that the role lists and shop include the extra items.
 
 ### Repeat the add-on test

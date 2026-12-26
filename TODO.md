@@ -199,7 +199,9 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Check the menu logo and the Hunter icon on light and dark backgrounds at both icon sizes.
 - [ ] Finish the starter content before packaging.
   - [x] Offer 16 Classic and 16 GMod [taunts](README.md#taunts) and allow servers to select custom clips by filename.
-  - [ ] Review the LAN clips and include only approved selections suitable for distribution.
+  - [x] Review the 120 LAN clips and [verify the private selection](docs/phase6.md#starter-content-checks). Keep 47 alongside the 32 starter sounds.
+  - [ ] Install the reviewed `taunt_pack.json` with the next LAN deployment. Verify that both teams see 79 sounds.
+  - [ ] Confirm which optional clips can be distributed before adding any to a public release.
   - [x] Keep the 15 stock Garry's Mod logos and personal spray. Refresh the picker when a personal spray finishes loading. Keep [server artwork](README.md#server-artwork) optional.
   - [x] Test [14 rolls](docs/dice.md) with team effects, shared health gains and nonlethal losses. Allow servers to add paired rolls.
   - [x] [Review all 21 cosmetics and round rewards](docs/shop.md) and support custom items in all five categories. Keep current prices for the multiplayer test.
