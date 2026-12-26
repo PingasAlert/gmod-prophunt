@@ -9,12 +9,19 @@ for i = 0, 7 do
     directions[i+1] = Vector(math.Round(math.cos(angle), 6), math.Round(math.sin(angle), 6), 0)
 end
 
-local function eligible(gm, pl, now)
-    if not gm:InRound() or not timer.Exists("RoundEndTimer") or not pl:Alive()
-        or pl:IsObserver() or pl:IsFrozen() or pl:InVehicle() or pl:GetMoveType() ~= MOVETYPE_WALK
-        or IsValid(pl:GetParent()) then return false end
-    if pl:Team() == TEAM_PROPS then return gm:HasLiveDisguise(pl) end
-    return pl:Team() == TEAM_HUNTERS and now >= GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME
+-- All players in one timer pass share the round clock and Hunter release.
+local function roundState(gm)
+    if not gm:InRound() or not timer.Exists("RoundEndTimer") then return end
+    local now = CurTime()
+    return now, now >= GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME
+end
+
+local function eligible(gm, pl, released)
+    if not pl:Alive() or pl:IsObserver() or pl:IsFrozen() or pl:InVehicle()
+        or pl:GetMoveType() ~= MOVETYPE_WALK or IsValid(pl:GetParent()) then return false end
+    local id = pl:Team()
+    if id == TEAM_PROPS then return gm:HasLiveDisguise(pl) end
+    return id == TEAM_HUNTERS and released
 end
 
 local function bounds(pl)
@@ -127,13 +134,8 @@ end
 
 -- Both the periodic check and !unstuck require a persistent, stationary
 -- obstruction. A player standing perfectly still in the clear is just hiding.
-function GM:CheckUnstuck(pl, manual)
-    if not self:FeatureEnabled("unstuck") then
-        pl.PHStuck = nil
-        return false, "Unstuck is disabled on this server."
-    end
-    local now = CurTime()
-    if not eligible(self, pl, now) then
+local function check(gm, pl, manual, now, released)
+    if not now or not eligible(gm, pl, released) then
         pl.PHStuck = nil
         return false, "Unstuck is only available while you can play."
     end
@@ -152,9 +154,9 @@ function GM:CheckUnstuck(pl, manual)
     end
     local state = pl.PHStuck
     local shape = IsValid(prop) and prop.PHShape or nil
-    if not state or state.round ~= self.PHRoundGeneration or state.shape ~= shape
+    if not state or state.round ~= gm.PHRoundGeneration or state.shape ~= shape
         or state.low ~= low or state.high ~= high or state.pos:DistToSqr(pos) > 4 then
-        state = {since = now, pos = pos, low = low, high = high, shape = shape, round = self.PHRoundGeneration}
+        state = {since = now, pos = pos, low = low, high = high, shape = shape, round = gm.PHRoundGeneration}
         pl.PHStuck = state
     end
     if manual then state.requested = true end
@@ -176,10 +178,19 @@ function GM:CheckUnstuck(pl, manual)
     return true, "You're unstuck."
 end
 
+function GM:CheckUnstuck(pl, manual)
+    if not self:FeatureEnabled("unstuck") then
+        pl.PHStuck = nil
+        return false, "Unstuck is disabled on this server."
+    end
+    return check(self, pl, manual, roundState(self))
+end
+
 timer.Create("PH_Unstuck", 0.25, 0, function()
     if not GAMEMODE:FeatureEnabled("unstuck") then return end
+    local now, released = roundState(GAMEMODE)
     for _, pl in player.Iterator() do
-        local moved, message, requested = GAMEMODE:CheckUnstuck(pl)
+        local moved, message, requested = check(GAMEMODE, pl, false, now, released)
         if moved or requested then pl:ChatPrint(message) end
     end
 end)

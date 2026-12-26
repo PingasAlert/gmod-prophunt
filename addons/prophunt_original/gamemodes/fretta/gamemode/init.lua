@@ -58,13 +58,9 @@ function GM:Think()
 
 	self.BaseClass:Think()
 
-	for k,v in pairs( player.GetAll() ) do
-
-		local Class = v:GetPlayerClass()
-		if ( !Class ) then return end
-
+	-- CallClassFunction already resolves the player's current class.
+	for _,v in player.Iterator() do
 		v:CallClassFunction( "Think" )
-
 	end
 
 	-- Game time related

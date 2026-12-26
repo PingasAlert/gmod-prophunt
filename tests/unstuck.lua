@@ -143,4 +143,31 @@ advance(2)
 assert(moves==3 and pl.PHStuck and not pl.PHStuck.requested,"new obstruction must settle from scratch")
 advance(0.25)
 assert(moves==4)
+
+-- One second of checks with both teams. Shared state should scale with
+-- timer passes while hull probes must still scale with eligible players.
+local roster, reads = {}, 0
+for i=1,32 do
+    roster[i]=setmetatable({team=1+i%2},{__index=pl})
+end
+hooks.PlayerSpawn(pl)
+env.player.Iterator=function() return ipairs(roster) end
+for _,pair in ipairs({{gm,"FeatureEnabled"},{gm,"InRound"},{env.timer,"Exists"},
+    {env,"CurTime"},{env,"GetGlobalFloat"}}) do
+    local t,key=table.unpack(pair)
+    local original=t[key]
+    t[key]=function(...) reads=reads+1 return original(...) end
+end
+stuck=false
+before=traces
+advance(1)
+print(("32 players x 4 passes: %d shared checks, %d probes"):format(reads,traces-before))
+assert(reads==5*4 and traces-before==32*4)
+start=now
+stuck=true
+tick()
+assert(traces-before==32*4+16 and roster[1].PHStuck and not roster[2].PHStuck,"Hunters wait until release")
+gm.waiting=true
+tick()
+assert(not roster[1].PHStuck and traces-before==32*4+16,"clear pending requests between rounds")
 print("PASS unstuck eligibility, chat, timer, cooldown, failed exits and lifecycle resets")
