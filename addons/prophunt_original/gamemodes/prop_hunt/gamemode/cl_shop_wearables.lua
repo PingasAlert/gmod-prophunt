@@ -31,25 +31,27 @@ local function released()
 end
 
 local function alive(pl)
-    return IsValid(pl) and pl:Alive() and not pl:IsObserver()
+    return pl:Alive() and not pl:IsObserver()
         and not pl:IsDormant() and not pl:GetNoDraw()
 end
 
 local function visibleHunter(pl, viewer)
-    if pl:Team() ~= TEAM_HUNTERS or pl:GetColor().a == 0 then return false end
+    if pl:GetColor().a == 0 then return false end
     if pl == viewer then return viewer:ShouldDrawLocalPlayer() end
     return viewer:GetObserverMode() ~= OBS_MODE_IN_EYE or viewer:GetObserverTarget() ~= pl
 end
 
 local function trailFor(pl, viewer, hunters)
-    if not alive(pl) then return end
-    if pl:Team() == TEAM_PROPS then
+    if not IsValid(pl) then return end
+    local side = pl:Team()
+    if side == TEAM_PROPS then
         if pl ~= viewer then return end
-    elseif not hunters or not visibleHunter(pl, viewer) then
+    elseif not hunters or side ~= TEAM_HUNTERS then
         return
     end
     local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopTrail", 0)]
-    if item and item.slot == "trail" then return item end
+    if not item or item.slot ~= "trail" or not alive(pl) then return end
+    if side == TEAM_PROPS or visibleHunter(pl, viewer) then return item end
 end
 
 local function drawTrail(pl, item, round, now)
@@ -69,7 +71,9 @@ local function drawTrail(pl, item, round, now)
     local distance = last and point:DistToSqr(last.pos)
     if not last or trail.item ~= item or trail.side ~= pl:Team() or trail.round ~= round
         or trail.height ~= height or now < trail.seen or now - trail.seen > 0.2 or distance > 96*96 then
-        trails[pl] = {item=item, side=pl:Team(), round=round, height=height, seen=now, {pos=point, time=now}}
+        local rgb = item.rgb
+        trails[pl] = {item=item, side=pl:Team(), round=round, height=height, seen=now,
+            color=Color(rgb[1], rgb[2], rgb[3], 220), {pos=point, time=now}}
         return
     end
     trail.seen = now
@@ -88,12 +92,17 @@ local function drawTrail(pl, item, round, now)
 
     render.SetMaterial(mat)
     render.StartBeam(#trail + extra)
-    local rgb = item.rgb
+    -- AddBeam reads the color at each vertex. Only the alpha varies.
+    local color = trail.color
     for _, sample in ipairs(trail) do
         local fade = 1 - (now - sample.time) / lifetime
-        render.AddBeam(sample.pos, item.width * fade, fade * 2, Color(rgb[1], rgb[2], rgb[3], 220 * fade))
+        color.a = 220 * fade
+        render.AddBeam(sample.pos, item.width * fade, fade * 2, color)
     end
-    if extra == 1 then render.AddBeam(point, item.width, 2, Color(rgb[1], rgb[2], rgb[3], 220)) end
+    if extra == 1 then
+        color.a = 220
+        render.AddBeam(point, item.width, 2, color)
+    end
     render.EndBeam()
 end
 
@@ -105,7 +114,14 @@ hook.Add("PostDrawTranslucentRenderables", "PH_ShopTrails", function(depth, skyb
         return
     end
     local now, round, hunters = CurTime(), GetGlobalInt("RoundNumber", 0), released()
-    for _, pl in ipairs(player.GetAll()) do
+    -- During hiding only the viewer's own Prop can have a visible trail.
+    if not hunters then
+        for pl in pairs(trails) do if pl ~= viewer then trails[pl] = nil end end
+        local item = trailFor(viewer, viewer, false)
+        if item then drawTrail(viewer, item, round, now) else trails[viewer] = nil end
+        return
+    end
+    for _, pl in player.Iterator() do
         local item = trailFor(pl, viewer, hunters)
         if item then drawTrail(pl, item, round, now) else trails[pl] = nil end
     end
@@ -114,11 +130,12 @@ end)
 -- One hidden model per accessory is enough, even when several Hunters wear it.
 hook.Add("PostPlayerDraw", "PH_ShopHats", function(pl, flags)
     if flags and bit.band(flags, STUDIO_SHADOWDEPTHTEXTURE + STUDIO_SSAODEPTHTEXTURE) ~= 0 then return end
+    if not IsValid(pl) or pl:Team() ~= TEAM_HUNTERS then return end
+    local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopHat", 0)]
+    if not item or item.slot ~= "hat" then return end
     local viewer = LocalPlayer()
     if not IsValid(viewer) or not alive(pl) or not visibleHunter(pl, viewer)
         or not playing() or not released() then return end
-    local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopHat", 0)]
-    if not item or item.slot ~= "hat" then return end
     local bone = pl:LookupBone("ValveBiped.Bip01_Head1")
     local matrix = bone and pl:GetBoneMatrix(bone)
     if not matrix then return end

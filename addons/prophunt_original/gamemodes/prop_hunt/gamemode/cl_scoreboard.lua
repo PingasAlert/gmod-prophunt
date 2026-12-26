@@ -2,9 +2,23 @@
 -- still move and the native HUD and original round bar remain visible.
 local keys = GM.PHKeys
 
+-- These panels are placed manually. Keep polling live scores, but don't
+-- invalidate Derma layout on every quarter-second refresh.
 local function place(panel, x, y, w, h)
-    panel:SetPos(x, y)
-    panel:SetSize(w, h)
+    if panel.phX ~= x or panel.phY ~= y then
+        panel.phX, panel.phY = x, y
+        panel:SetPos(x, y)
+    end
+    if panel.phW ~= w or panel.phH ~= h then
+        panel.phW, panel.phH = w, h
+        panel:SetSize(w, h)
+    end
+end
+
+local function setText(panel, value)
+    if panel.phValue == value then return end
+    panel.phValue = value
+    panel:SetText(tostring(value))
 end
 
 local function label(parent, text, align, font)
@@ -89,11 +103,15 @@ local function layoutRow(row, y, w, h, board, pl)
             place(row.badge, left-2, (h-16)/2, 16, 16)
             left = left+18
         end
-        row:SetAlpha(pl:Alive() and 255 or 165)
-        row.name:SetText(pl:Name())
-        row.kills:SetText(tostring(pl:Frags()))
-        row.deaths:SetText(tostring(pl:Deaths()))
-        row.ping:SetText(tostring(pl:Ping()))
+        local alive = pl:Alive()
+        if row.phAlive ~= alive then
+            row.phAlive = alive
+            row:SetAlpha(alive and 255 or 165)
+        end
+        setText(row.name, pl:Name())
+        setText(row.kills, pl:Frags())
+        setText(row.deaths, pl:Deaths())
+        setText(row.ping, pl:Ping())
     end
     place(row.name, left, 0, first-left-4, h)
 end
@@ -120,8 +138,8 @@ local function updateTeam(side, x, w, players, board)
     place(side, x, board.banner, w, top + board.lines*h)
     place(side.header, 0, 0, w, header)
     local title = team.GetName(side.id) .. " (" .. count .. (count == 1 and " Player)" or " Players)")
-    side.title:SetText(title)
-    side.score:SetText("Score  " .. team.GetScore(side.id))
+    setText(side.title, title)
+    setText(side.score, "Score  " .. team.GetScore(side.id))
     place(side.title, 10, 0, w-100, header)
     place(side.score, w-90, 0, 80, header)
     layoutRow(side.columns, header, w, 22, board)
@@ -137,8 +155,12 @@ local function updateTeam(side, x, w, players, board)
         local row = side.rows[i] or newRow(side, false)
         side.rows[i] = row
         row:SetVisible(true)
-        row:SetPaintBackground(pl == LocalPlayer() or i%2 == 1)
-        row:SetBackgroundColor(pl == LocalPlayer() and side.highlight or color_white)
+        local highlight = pl == LocalPlayer()
+        if row.phHighlight ~= highlight then
+            row.phHighlight = highlight
+            row:SetPaintBackground(highlight or i%2 == 1)
+            row:SetBackgroundColor(highlight and side.highlight or color_white)
+        end
         layoutRow(row, top+(i-1)*h, w, h, board, pl)
     end
     for i = shown+1, #side.rows do side.rows[i]:SetVisible(false) end
@@ -171,6 +193,9 @@ local function refresh(board)
     local top, pad = sh < 600 and 12 or 25, 8
     local half = math.floor((w-3*pad)/2)
     local compact = half < 400 or sh < 600
+    if board.compact ~= compact then
+        board.host:SetFont(compact and "DermaDefaultBold" or "DermaLarge")
+    end
     board.compact = compact
     board.banner = compact and 46 or 64
 
@@ -203,8 +228,7 @@ local function refresh(board)
     local height = fixed + board.lines*board.rowHeight
     place(board, math.floor((sw-w)/2), top, w, height)
 
-    board.host:SetFont(compact and "DermaDefaultBold" or "DermaLarge")
-    board.host:SetText(GetHostName())
+    setText(board.host, GetHostName())
     place(board.host, 14, 4, w-28, board.banner-25)
     place(board.mode, 14, board.banner-23, half, 16)
     local mapWidth = math.min(half-20, board.mapTextWidth)
@@ -217,13 +241,13 @@ local function refresh(board)
     for _, group in ipairs(board.groups) do
         if #group.pages > 0 then
             y = y-24
-            group:SetText(group.pages[math.min(board.page, #group.pages)])
+            setText(group, group.pages[math.min(board.page, #group.pages)])
             place(group, 2*pad, y, w-4*pad, 24)
         end
     end
     board.paging:SetVisible(paginate)
     if paginate then
-        board.paging:SetText(keys.Label("previous") .. "     " .. board.page .. " / " .. pages
+        setText(board.paging, keys.Label("previous") .. "     " .. board.page .. " / " .. pages
             .. "     " .. keys.Label("next"))
         place(board.paging, pad, height-pad-24, w-2*pad, 24)
     end

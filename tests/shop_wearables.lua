@@ -16,7 +16,7 @@ local env = setmetatable({
     STUDIO_SHADOWDEPTHTEXTURE=1, STUDIO_SSAODEPTHTEXTURE=2, RENDERGROUP_OPAQUE=0,
     bit={band=function(a,b) return a & b end}, HUNTER_BLINDLOCK_TIME=10,
     math=setmetatable({Clamp=function(x,a,b) return math.max(a,math.min(x,b)) end}, {__index=math}),
-    player={GetAll=function() return players end}, LocalPlayer=function() return viewer end,
+    player={Iterator=function() return ipairs(players) end}, LocalPlayer=function() return viewer end,
     IsValid=function(ent) return ent and not ent.removed end, CurTime=function() return now end,
     GetGlobalBool=function(name) if name=="InRound" then return active end return ended end,
     GetGlobalInt=function(name) if name=="RoundNumber" then return round end return result end,
@@ -182,4 +182,30 @@ hooks.PHFeatureChanged("shop",false)
 assert(hat(hunter) and not models[7].removed)
 hooks.ShutDown()
 assert(models[7].removed)
+
+-- Two seconds at 120 FPS. One moving Prop and 15 unequipped players.
+viewer,players,now=actor(P),{},9
+players[1]=viewer
+local scans,colors,lookups=0,0,0
+for i=2,16 do
+    local pl=actor(i<=8 and P or H)
+    pl.hat,pl.trail=0,0
+    function pl:GetColor() lookups=lookups+1 return {a=self.alpha} end
+    players[i]=pl
+end
+env.player.Iterator=function() scans=scans+1 return ipairs(players) end
+local makeColor=env.Color
+env.Color=function(...) colors=colors+1 return makeColor(...) end
+for i=1,240 do
+    move(viewer,2,1/120)
+    if now<10 then assert(scans==0, "scanned other players during hiding") end
+    if i>1 then
+        assert(beam and beam[#beam].pos.x==viewer.x and beam[#beam].a==220)
+        for _,vertex in ipairs(beam) do
+            assert(math.abs(vertex.w*220/16-vertex.a)<1e-5, "trail fade changed")
+        end
+    end
+    for j=9,16 do assert(not hat(players[j])) end
+end
+assert(scans>0 and colors==1 and lookups==0, "unexpected work for unassigned cosmetics")
 print("PASS private Prop trails, Hunter visibility, beam taper and resets, head accessories and cleanup")

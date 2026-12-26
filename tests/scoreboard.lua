@@ -59,7 +59,9 @@ function ui:GetWide() return self.w end
 function ui:SetImage(path) self.image=path self.loads=(self.loads or 0)+1 end
 function ui:SetPlayer(p) self.player=p end
 local function noop() end
-for method in ("SetAlpha SetDark SetFont SetContentAlignment SetBackgroundColor SetPaintBackground"):gmatch("%S+") do
+function ui:SetAlpha(value) self.alpha=value end
+function ui:SetBackgroundColor(value) self.background=value end
+for method in ("SetDark SetFont SetContentAlignment SetPaintBackground"):gmatch("%S+") do
     ui[method]=noop
 end
 local keys,pressed,held={},{},{}
@@ -149,6 +151,7 @@ end
 
 local function checkBadge(pl)
     local row=one(pl.name).parent
+    assert(row.background==(pl==me and row.parent.highlight or env.color_white),"stale highlight after sort")
     local badge=not pl:IsBot() and gm.PHShop.badges[pl.badge]
     local avatar=pl:IsBot() and row.bot or row.avatar
     assert(avatar:IsVisible() and row.avatar:IsVisible()~=row.bot:IsVisible())
@@ -318,6 +321,26 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     checkBadge(me)
     checkColumns()
 end
+
+-- A steady 16-player scoreboard should not rewrite geometry or labels.
+w,h=1920,1080
+refresh()
+local positions,sizes,texts=0,0,0
+local setPos,setSize,setText=ui.SetPos,ui.SetSize,ui.SetText
+function ui:SetPos(...) positions=positions+1 setPos(self,...) end
+function ui:SetSize(...) sizes=sizes+1 setSize(self,...) end
+function ui:SetText(...) texts=texts+1 setText(self,...) end
+for i=1,40 do refresh() end
+assert(positions==0 and sizes==0 and texts==0, "unchanged scoreboard rewrote its layout")
+local mine=checkBadge(me)
+me.ping,me.dead=me.ping+1,true
+refresh()
+checkColumns()
+assert(positions==0 and sizes==0 and texts==1 and mine.alpha==165)
+me.dead=false
+refresh()
+assert(mine.alpha==255 and texts==1)
+ui.SetPos,ui.SetSize,ui.SetText=setPos,setSize,setText
 w,h=640,480
 
 -- An observer list can require a second page even with no active team overflow.
