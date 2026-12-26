@@ -85,7 +85,7 @@ local function group(panel, title, keys, note)
         local input = vgui.Create("DNumberWang", box)
         input:SetDecimals(0)
         input:SetMinMax(field.min, field.max)
-        input:SetTooltip(field.label .. " (" .. field.min .. " to " .. field.max .. ")")
+        input:SetTooltip(field.label .. " (" .. field.min .. " to " .. field.max .. ")\n" .. field.convar)
         input:SetText("")
         function input:OnValueChanged()
             if not panel.filling and not panel.pending and panel.version ~= nil then update(panel) end

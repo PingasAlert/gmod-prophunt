@@ -7,10 +7,11 @@ local function create(class,parent)
     return item
 end
 local function noop() end
-for method in ("SetDark SetFont SetContentAlignment SetTextColor SetIcon SetTooltip"):gmatch("%S+") do
+for method in ("SetDark SetFont SetContentAlignment SetTextColor SetIcon"):gmatch("%S+") do
     ui[method]=noop
 end
 function ui:SetText(text) self.text=tostring(text) end
+function ui:SetTooltip(text) self.tooltip=text end
 function ui:SetWrap(wrap) self.wrap=wrap end
 function ui:GetText() return self.text or "" end
 function ui:SetEnabled(v) self.enabled=v end
@@ -89,6 +90,7 @@ local function checkFields(values)
     for _,field in ipairs(rules.fields) do
         local box=assert(p.inputs[field.key])
         assert(box.class=="DNumberWang" and box.decimals==0 and box.min==field.min and box.max==field.max)
+        assert(box.tooltip:find(field.convar,1,true), "missing server ConVar in tooltip")
         assert(tonumber(box:GetText())==values[field.key],field.key)
     end
 end

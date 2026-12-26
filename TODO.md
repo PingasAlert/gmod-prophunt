@@ -171,7 +171,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Save the selector filter and sort order, taunt stars and options, and last Points Shop category per Steam account on this server.
   - [x] Restore Hunter and Prop model choices, spray design, color, opacity and motion. Keep keybinds and personal spray files local.
   - [x] Check separate accounts in Lua and verify the menus and starting Prop model in a local game after clearing the test client's settings.
-- [ ] Optional ULX integration.
+- [x] 5.11 [Server ConVars and optional ULX integration](README.md#server-convars-and-ulx).
+  - [x] Expose the nine server settings as ConVars and show their names in F1.
+  - [x] Add `ulx phcvar` for queries and edits through ULX or XGUI. Default access to superadmins.
+  - [x] Verify permissions, validation, queued settings and map changes on isolated servers with and without ULX.
 - [ ] Modular feature enable/disable settings.
 
 ## Phase 6 — Optimization and release

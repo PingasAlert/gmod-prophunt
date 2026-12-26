@@ -62,6 +62,7 @@ local function publish(mode)
         legacy.hunterHealth, legacy.hunterGrenades = nil, nil
     end
     SetGlobalString("PHConfig.Active", util.TableToJSON(legacy))
+    if config.syncConVars then config.syncConVars() end
 end
 
 function config.startRound(mode)
@@ -79,7 +80,7 @@ function config.apply(values, version)
     -- Round times and Hunter loadouts stay fixed through mid-round respawns.
     active.penalty, active.taunt, active.pause = values.penalty, values.taunt, values.pause
     active.reward, active.autoTaunt = values.reward, values.autoTaunt
-    publish(GAMEMODE)
+    publish(GAMEMODE or gm)
     return true, "Applied until the map changes."
 end
 

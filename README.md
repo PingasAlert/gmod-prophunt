@@ -507,6 +507,35 @@ Edit the numbers and choose **Apply** to try them until the map changes or resta
 
 Run `lua tests/main_menu.lua`, `lua tests/server_settings_client.lua`, `lua tests/settings_requests.lua` and `lua tests/server_settings.lua` from the repository root with Lua 5.4. To check both menus in game, keep F1 open while another admin applies a change in `!phdev`. Try applying the older draft and verify that F1 shows the newer settings.
 
+### Server ConVars and ULX
+
+Each [server setting](#server-settings-in-f1) has a native ConVar. Hover over a number in **F1 → Server settings** to see its name and range. In the **server console**, enter `ph_hide_time` to read the configured hiding time or `ph_hide_time 20` to set it to 20 seconds. The ConVars work with or without ULX.
+
+With ULX and ULib installed, open **Cmds → Prop Hunt → phcvar** in XGUI. Choose the ConVar and leave the value blank to read it, or enter a whole number to change it. You can also use the Garry's Mod console.
+
+| Command | Result |
+| --- | --- |
+| `ulx phcvar ph_hide_time` | Show the configured hiding time and the current round's value if it differs. |
+| `ulx phcvar ph_hide_time 20` | Give Props 20 seconds to hide starting next round. |
+| `ulx phcvar ph_auto_taunt_delay 0` | Disable automatic taunts immediately. |
+| `ulx phcvar ph_hunter_grenades 2` | Give each Hunter two SMG grenades starting next round. |
+
+The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers only the [nine server ConVars](#persistent-settings). It grants no general console access or permission to save profiles. Replies go to the caller.
+
+ConVars, F1 and the LAN developer menu share the same values and [timing rules](#server-settings-in-f1). Use whole numbers and leave at least five seconds to hunt. The server restores the previous value if an edit fails validation. If you have F1 open during another admin's change, choose **Reload** to see it.
+
+Edits last until the map changes or restarts. Use **Save for map** in F1 or `ph_config_save_map` in the server console to keep the current settings on that map. For defaults shared across maps, see [persistent settings](#persistent-settings).
+
+Run `lua tests/convars.lua` and `lua tests/ulx_convars.lua` for the standalone checks. The [dedicated server test](tests/convars_server.lua) uses a disposable server on `127.0.0.1:27189` named `PH-ConVars-Test` with `sv_lan 1`, `sv_hibernate_think 1` and no players. Install the script under `garrysmod/lua/autorun/server/` and prepare these files under `garrysmod/data/`.
+
+| File | Test contents |
+| --- | --- |
+| `prop_hunt_convar_test.txt` | `with-ulx` for stock ULX and ULib or `standalone` for neither, without a newline |
+| `prop_hunt/settings.json` | `{"penalty":8,"duration":150,"hide":15}` |
+| `prop_hunt/maps/gm_construct.json` | `{"penalty":13,"duration":90,"hide":20}` |
+
+Start on `gm_construct`. The ULX run uses a bot to check permissions. Both runs change to `gm_flatgrass` and finish with `[PH511] DONE` and the selected test mode.
+
 ### Persistent settings
 
 The server uses the original defaults unless a map script or a server profile overrides them. To set persistent defaults, put a JSON object in `garrysmod/data/prop_hunt/settings.json` on the server. All keys are optional. Omitted keys use the map's defaults.
@@ -525,17 +554,17 @@ The server uses the original defaults unless a map script or a server profile ov
 }
 ```
 
-| Key | Allowed integers | Unit |
-| --- | --- | --- |
-| `penalty` | 0–50 | HP |
-| `taunt` | 1–30 | seconds between manual taunts |
-| `autoTaunt` | 0–600 | seconds before a Prop taunts automatically. Set to 0 to disable. |
-| `duration` | 30–900 | seconds, including hiding |
-| `hide` | 3–120 | seconds |
-| `pause` | 3–30 | seconds |
-| `reward` | 0–100 | HP per Hunter elimination of a disguised Prop |
-| `hunterHealth` | 1–200 | Hunter starting and maximum HP |
-| `hunterGrenades` | 0–3 | SMG grenades per Hunter spawn |
+| Profile key | Server ConVar | Allowed integers | Unit |
+| --- | --- | --- | --- |
+| `penalty` | `ph_hunter_penalty` | 0–50 | HP lost for shooting a wrong prop |
+| `taunt` | `ph_taunt_delay` | 1–30 | seconds between manual taunts |
+| `autoTaunt` | `ph_auto_taunt_delay` | 0–600 | seconds before a Prop taunts automatically. Set to 0 to disable. |
+| `duration` | `ph_round_time` | 30–900 | seconds, including hiding |
+| `hide` | `ph_hide_time` | 3–120 | seconds |
+| `pause` | `ph_round_pause` | 3–30 | seconds between rounds |
+| `reward` | `ph_hunter_kill_bonus` | 0–100 | HP per Hunter elimination of a disguised Prop |
+| `hunterHealth` | `ph_hunter_health` | 1–200 | Hunter starting and maximum HP |
+| `hunterGrenades` | `ph_hunter_grenades` | 0–3 | SMG grenades per Hunter spawn |
 
 Leave at least five seconds for hunting. Each profile must be a JSON object of at most 4,096 bytes. At startup the server skips invalid profiles and logs the reason. If either profile fails validation during a reload, the server keeps the current and queued settings.
 

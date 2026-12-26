@@ -1,4 +1,5 @@
 include("sh_init.lua")
+include("sh_ulx_convars.lua")
 include("sh_dice.lua")
 include("cl_dice.lua")
 include("sh_shop.lua")

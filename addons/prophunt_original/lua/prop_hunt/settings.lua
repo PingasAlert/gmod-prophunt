@@ -1,15 +1,15 @@
 -- Shared by the gamemode and the optional LAN menu. Order is the wire format.
 local rules = {}
 rules.fields = {
-    { key = "penalty", label = "Wrong prop penalty", unit = "HP", min = 0, max = 50, default = 5 },
-    { key = "taunt", label = "Taunt cooldown", unit = "s", min = 1, max = 30, default = 2 },
-    { key = "duration", label = "Total round time", unit = "s", min = 30, max = 900, default = 300 },
-    { key = "hide", label = "Hiding time", unit = "s", min = 3, max = 120, default = 30 },
-    { key = "pause", label = "Between rounds", unit = "s", min = 3, max = 30, default = 8 },
-    { key = "reward", label = "Hunter kill bonus", unit = "HP", min = 0, max = 100, default = 100 },
-    { key = "hunterHealth", label = "Hunter health", unit = "HP", min = 1, max = 200, default = 100 },
-    { key = "hunterGrenades", label = "SMG grenades", unit = "", min = 0, max = 3, default = 1 },
-    { key = "autoTaunt", label = "Auto-taunt interval", unit = "s", min = 0, max = 600, default = 45 }
+    { key = "penalty", convar = "ph_hunter_penalty", label = "Wrong prop penalty", unit = "HP", min = 0, max = 50, default = 5 },
+    { key = "taunt", convar = "ph_taunt_delay", label = "Taunt cooldown", unit = "s", min = 1, max = 30, default = 2 },
+    { key = "duration", convar = "ph_round_time", label = "Total round time", unit = "s", min = 30, max = 900, default = 300 },
+    { key = "hide", convar = "ph_hide_time", label = "Hiding time", unit = "s", min = 3, max = 120, default = 30 },
+    { key = "pause", convar = "ph_round_pause", label = "Between rounds", unit = "s", min = 3, max = 30, default = 8 },
+    { key = "reward", convar = "ph_hunter_kill_bonus", label = "Hunter kill bonus", unit = "HP", min = 0, max = 100, default = 100 },
+    { key = "hunterHealth", convar = "ph_hunter_health", label = "Hunter health", unit = "HP", min = 1, max = 200, default = 100 },
+    { key = "hunterGrenades", convar = "ph_hunter_grenades", label = "SMG grenades", unit = "", min = 0, max = 3, default = 1 },
+    { key = "autoTaunt", convar = "ph_auto_taunt_delay", label = "Auto-taunt interval", unit = "s", min = 0, max = 600, default = 45 }
 }
 
 local defaults = {}
