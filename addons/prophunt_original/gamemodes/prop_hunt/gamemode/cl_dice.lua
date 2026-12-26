@@ -1,13 +1,24 @@
 -- The server sends this snapshot only to the roller. Cooldown survives a
 -- round change, while the active effect belongs to one life and round.
-net.Receive("PH_DiceState", function()
+net.Receive("PH_DiceState", function(bits)
     local round, index = net.ReadUInt(16), net.ReadUInt(4)
     local deadline, nextRoll = net.ReadFloat(), net.ReadFloat()
+    if index == 15 and bits == 90 then index = net.ReadUInt(6) end
     local pl = LocalPlayer()
     GAMEMODE.PHDiceState = {
         round=round, index=index, deadline=deadline, nextRoll=nextRoll,
         team=IsValid(pl) and pl:Team()
     }
+end)
+
+local function requestCatalog()
+    net.Start("PH_DiceCatalog")
+    net.SendToServer()
+end
+hook.Add("InitPostEntity", "PH_DiceCatalog", requestCatalog)
+hook.Add("OnReloaded", "PH_DiceCatalog", requestCatalog)
+net.Receive("PH_DiceCatalog", function()
+    GAMEMODE.PHDice.loadPairs(net.ReadString())
 end)
 
 local function playing(side)
@@ -58,7 +69,8 @@ local function place(item, x, y, w, h)
 end
 
 local function choices(panel, side, dice)
-    if panel.side == side and panel.penalty == HUNTER_FIRE_PENALTY then return end
+    if panel.side == side and panel.penalty == HUNTER_FIRE_PENALTY and panel.catalog == dice.effects then return end
+    panel.catalog = dice.effects
     panel.side, panel.penalty = side, HUNTER_FIRE_PENALTY
     panel.title:SetText(playing(side) and "Possible rolls for " .. team.GetName(side) or "Roll the Dice")
     for _, row in ipairs(panel.rows) do row:Remove() end
@@ -76,11 +88,13 @@ local function choices(panel, side, dice)
         row.icon = vgui.Create("DImage", row)
         row.icon:SetImage(effect.good and "icon16/add.png" or "icon16/delete.png")
         row.name = label(row, effect.name, true)
+        row.role = label(row, (effect.role == "props" and "Props") or (effect.role == "hunters" and "Hunters") or "Both")
         row.detail = label(row, effect.description)
         function row:PerformLayout(w)
             place(self.icon, 8, 6, 16, 16)
             place(self.name, 32, 0, 120, 28)
-            place(self.detail, 156, 0, w-164, 28)
+            place(self.role, 156, 0, 56, 28)
+            place(self.detail, 216, 0, w-224, 28)
         end
     end
 end
@@ -93,8 +107,8 @@ function GM:AddDiceTab(frame)
     panel.title = label(panel, "", true)
     panel.shortcuts = label(panel, "Type !rtd or !roll in chat.")
     panel.shortcuts:SetContentAlignment(6)
-    panel.timing = label(panel, "Each roll can help or hurt. Effects last up to " .. dice.duration .. " seconds. Wait " ..
-        dice.cooldown .. " seconds between rolls.")
+    panel.timing = label(panel, "Health changes instantly. Other effects last up to " .. dice.duration ..
+        " seconds. Roll every " .. dice.cooldown .. " seconds.")
     panel.list = vgui.Create("DScrollPanel", panel)
     panel.empty = label(panel, "Choose Hunters or Props to see the effects for your team.")
     panel.empty:SetContentAlignment(5)

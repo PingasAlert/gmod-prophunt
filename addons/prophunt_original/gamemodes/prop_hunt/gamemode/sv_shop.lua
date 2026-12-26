@@ -5,10 +5,33 @@ local maxValue = 4294967295
 util.AddNetworkString("PH_OpenShop")
 util.AddNetworkString("PH_ShopRequest")
 util.AddNetworkString("PH_ShopState")
+util.AddNetworkString("PH_ShopCatalog")
+
+local path = "prop_hunt/shop.json"
+if file.Exists(path, "DATA") then
+    if file.Size(path, "DATA") > shop.maxBytes then
+        print("[PH Shop] Ignoring " .. path .. " over 16 KiB.")
+    else
+        local ok, result = shop.InstallCustom(file.Read(path, "DATA"))
+        print("[PH Shop] " .. (ok and result .. " custom items." or "Ignoring " .. path .. ": " .. result))
+    end
+end
 
 local function human(pl)
     return IsValid(pl) and pl:IsPlayer() and not pl:IsBot()
 end
+
+-- Spectators also need badges and tags before ever opening the shop.
+local function catalog(pl)
+    if not shop.custom or pl.PHShopCatalogSent == shop then return end
+    pl.PHShopCatalogSent = shop
+    net.Start("PH_ShopCatalog")
+    net.WriteString(shop.custom)
+    net.Send(pl)
+end
+net.Receive("PH_ShopCatalog", function(bits, pl)
+    if bits == 0 and human(pl) then catalog(pl) end
+end)
 
 local function unsigned(value)
     return type(value) == "number" and value >= 0 and value <= maxValue and value % 1 == 0
@@ -36,17 +59,23 @@ local function readAccount(pl)
     local owned, count = {}, 0
     for index, itemID in pairs(account.owned) do
         if not unsigned(index) or index == 0 or index > #account.owned
-            or not shop.items[itemID] or owned[itemID]
-            or (legacy and not shop.badges[itemID]) then return nil, errorText end
+            or not unsigned(itemID) or (not shop.items[itemID] and not shop.CustomSlot(itemID))
+            or owned[itemID] or (legacy and (itemID > 6 or not shop.badges[itemID])) then return nil, errorText end
         count = count + 1
         owned[itemID] = true
     end
     if count ~= #account.owned then return nil, errorText end
     for slot, itemID in pairs(account.equipped) do
-        if not owned[itemID] or shop.items[itemID].slot ~= slot then return nil, errorText end
+        if not owned[itemID] or (shop.CustomSlot(itemID) or shop.items[itemID].slot) ~= slot then return nil, errorText end
     end
     account.owned = owned
     return account
+end
+
+-- A temporarily unmounted pack must never break a balance, delete an
+-- item or show a missing cosmetic. Preserve its ID in PData only.
+local function active(id)
+    return shop.items[id] and id or 0
 end
 
 local function send(pl, account, message)
@@ -57,9 +86,9 @@ local function send(pl, account, message)
         net.WriteUInt(account.revision, 32)
         net.WriteUInt(account.balance, 32)
         for _, category in ipairs(shop.categories) do
-            net.WriteUInt(account.equipped[category.slot] or 0, 8)
+            net.WriteUInt(active(account.equipped[category.slot]), 8)
         end
-        for _, item in ipairs(shop.items) do
+        for _, item in ipairs(shop.ordered) do
             net.WriteBool(account.owned[item.id] == true)
         end
     end
@@ -72,11 +101,11 @@ local function publishEquipment(pl)
     local slots = pl.PHShopEquipment
     if not slots then return end
     local cosmetics = GAMEMODE:FeatureEnabled("cosmetics")
-    pl:SetNWInt("PH_ShopBadge", slots.badge or 0)
-    pl:SetNWInt("PH_ShopTrail", cosmetics and slots.trail or 0)
-    pl:SetNWInt("PH_ShopHat", cosmetics and slots.hat or 0)
-    pl:SetNWInt("PH_ShopTag", GAMEMODE:FeatureEnabled("tags") and slots.tag or 0)
-    pl.PHShopDeath = cosmetics and slots.death or 0
+    pl:SetNWInt("PH_ShopBadge", active(slots.badge))
+    pl:SetNWInt("PH_ShopTrail", cosmetics and active(slots.trail) or 0)
+    pl:SetNWInt("PH_ShopHat", cosmetics and active(slots.hat) or 0)
+    pl:SetNWInt("PH_ShopTag", GAMEMODE:FeatureEnabled("tags") and active(slots.tag) or 0)
+    pl.PHShopDeath = cosmetics and active(slots.death) or 0
 end
 
 local function applyEquipment(pl, account)
@@ -95,9 +124,8 @@ end)
 local function save(pl, account, message)
     account.revision = (account.revision + 1) % (maxValue + 1)
     local ids = {}
-    for _, item in ipairs(shop.items) do
-        if account.owned[item.id] then ids[#ids+1] = item.id end
-    end
+    for id in pairs(account.owned) do ids[#ids+1] = id end
+    table.sort(ids)
     local raw = util.TableToJSON({
         revision=account.revision, balance=account.balance, equipped=account.equipped, owned=ids
     })
@@ -159,6 +187,7 @@ net.Receive("PH_ShopRequest", function(bits, pl)
     pl.PHShopRequests = pl.PHShopRequests + 1
 
     local action, id, revision = net.ReadUInt(2), net.ReadUInt(8), net.ReadUInt(32)
+    if action == 0 then catalog(pl) end
     local account, err = readAccount(pl)
     if not account or action == 0 then return send(pl, account, err) end
     if revision ~= account.revision then

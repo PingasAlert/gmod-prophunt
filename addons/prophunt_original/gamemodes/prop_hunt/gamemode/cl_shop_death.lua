@@ -40,7 +40,9 @@ local window, bursts = 0, 0
 net.Receive("PH_ShopDeath", function()
     if not GAMEMODE:FeatureEnabled("cosmetics") then return end
     local id = net.ReadUInt(8)
-    local effect = effects[id]
+    local item = GAMEMODE.PHShop.items[id]
+    if not item or item.slot ~= "death" then return end
+    local effect = effects[item.base or id]
     if not effect then return end
     local origin, drift = net.ReadVector(), net.ReadVector()
     if EyePos():DistToSqr(origin) > 2048 * 2048 then return end
@@ -48,7 +50,7 @@ net.Receive("PH_ShopDeath", function()
     if now >= window then window, bursts = now+1, 0 end
     if bursts >= 16 then return end
     bursts = bursts+1
-    local emitter = ParticleEmitter(origin, id == 11)
+    local emitter = ParticleEmitter(origin, (item.base or id) == 11)
     if not emitter then return end
     for i = 1, effect.count do
         local angle = i * math.pi * 2 / effect.count + rand(-0.12, 0.12)
@@ -59,6 +61,7 @@ net.Receive("PH_ShopDeath", function()
             p:SetEndAlpha(0)
             p:SetCollide(false)
             effect.setup(p, i, dir, drift)
+            if item.rgb then p:SetColor(item.rgb[1], item.rgb[2], item.rgb[3]) end
         end
     end
     emitter:Finish()

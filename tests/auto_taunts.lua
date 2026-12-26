@@ -8,7 +8,7 @@ local function fixture(delay, count, duration)
     function gm:InRound() return self.active end
     local now, roster, catalog = 100, {}, {}
     for i=1,count do
-        catalog[i] = {path="phe_taunts/"..i..".ogg",duration=duration}
+        catalog[i] = {path="phe_taunts/"..i..".ogg",key=i..".ogg",duration=duration}
     end
     local hooks, receivers, registered = {}, {}, {}
     local packet, input

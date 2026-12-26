@@ -50,7 +50,7 @@ local function trailFor(pl, viewer, hunters)
         return
     end
     local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopTrail", 0)]
-    if not item or item.slot ~= "trail" or not alive(pl) then return end
+    if not item or item.missing or item.slot ~= "trail" or not alive(pl) then return end
     if side == TEAM_PROPS or visibleHunter(pl, viewer) then return item end
 end
 
@@ -132,7 +132,7 @@ hook.Add("PostPlayerDraw", "PH_ShopHats", function(pl, flags)
     if flags and bit.band(flags, STUDIO_SHADOWDEPTHTEXTURE + STUDIO_SSAODEPTHTEXTURE) ~= 0 then return end
     if not IsValid(pl) or pl:Team() ~= TEAM_HUNTERS then return end
     local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopHat", 0)]
-    if not item or item.slot ~= "hat" then return end
+    if not item or item.missing or item.slot ~= "hat" then return end
     local viewer = LocalPlayer()
     if not IsValid(viewer) or not alive(pl) or not visibleHunter(pl, viewer)
         or not playing() or not released() then return end

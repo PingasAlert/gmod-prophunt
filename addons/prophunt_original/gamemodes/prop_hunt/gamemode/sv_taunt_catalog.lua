@@ -182,11 +182,12 @@ local function safeName(name)
         and not name:find('[%c/\\:*?"<>|]')
 end
 
+local pack = include("sv_taunt_pack.lua")
 local catalog, seen, bytes = {}, {}, 0
 
-local function register(path)
-    local cost = #path + 4 -- path terminator, duration and one spare byte
-    if bytes + cost > MAX_BYTES then return end
+local function register(path, key, menuName, stock)
+    local cost = #(menuName or path) + 4 -- path terminator, duration and one spare byte
+    if #catalog >= MAX_ITEMS or bytes + cost > MAX_BYTES then return end
     local ext = path:sub(-4):lower()
     local stream = file.Open("sound/" .. path, "rb", "GAME")
     if not stream then
@@ -199,13 +200,24 @@ local function register(path)
         print("[Prop Hunt] Skipped taunt " .. path .. " (" .. reason .. ")")
         return
     end
-    resource.AddFile("sound/" .. path)
-    catalog[#catalog + 1] = {path = path, duration = seconds}
+    if not stock then resource.AddFile("sound/" .. path) end
+    catalog[#catalog + 1] = {path=path, duration=seconds, menuName=menuName, key=key}
     bytes = bytes + cost
 end
 
-local function collect(folder)
-    local files, dirs = file.Find("sound/" .. folder .. "*", "GAME")
+-- A pipe cannot occur in a custom filename, so existing stars and access
+-- settings can never collide with the two starter groups.
+local function starter(group, clips)
+    for _, clip in ipairs(clips) do
+        local title, path = clip[1], clip[2]
+        local name = group .. " | " .. title .. ".wav"
+        register(path, name:lower(), name, path:sub(1,7) ~= "taunts/")
+    end
+end
+
+local function collect(root, folder)
+    local prefix = root .. folder
+    local files, dirs = file.Find("sound/" .. prefix .. "*", "GAME")
     local names = {}
     for _, name in ipairs(files or {}) do
         local ext = name:lower():sub(-4)
@@ -221,13 +233,23 @@ local function collect(folder)
     end)
     for _, name in ipairs(names) do
         if #catalog >= MAX_ITEMS or bytes >= MAX_BYTES then return end
-        local path = folder .. name
-        if #path <= 255 and not seen[path:lower()] then
-            seen[path:lower()] = true
-            if name:sub(-1) == "/" then collect(path) else register(path) end
+        local relative = folder .. name
+        local key = relative:lower()
+        if #root + #relative <= 255 and not seen[key] then
+            if name:sub(-1) == "/" then
+                collect(root, relative)
+            elseif not pack.custom or pack.custom[key] then
+                seen[key] = true
+                register(root .. relative, key)
+            end
         end
     end
 end
 
-collect("phe_taunts/")
+starter("Classic", pack.classic)
+starter("GMod", pack.gmod)
+if not pack.custom or next(pack.custom) then
+    collect("prop_hunt/taunts/", "")
+    collect("phe_taunts/", "")
+end
 return catalog

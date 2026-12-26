@@ -107,7 +107,12 @@ function ENT:ApplyPropDamage(dmg, attacker)
 	-- Only validated Hunter hits pass an attacker. Leave map hazards and
 	-- the original damage event unchanged, including for fractional damage.
 	local effect = attacker and GAMEMODE.GetDiceEffect and GAMEMODE:GetDiceEffect(pl)
-	self.health = self.health - dmg:GetDamage() * (effect and effect.incoming or 1)
+	local shot = attacker and GAMEMODE.GetDiceEffect and GAMEMODE:GetDiceEffect(attacker)
+	self.health = self.health - dmg:GetDamage() * (effect and effect.incoming or 1) * (shot and shot.outgoing or 1)
+	-- Stacked rolls can leave a rounding error just above zero or a whole
+	-- HP. Match the disguise resize tolerance before checking for death.
+	local whole = math.floor(self.health + 0.5)
+	if math.abs(self.health - whole) < 1e-12 then self.health = whole end
 	self.healthFraction = nil
 	if self.health > 0 then
 		pl:SetHealth(math.ceil(self.health))

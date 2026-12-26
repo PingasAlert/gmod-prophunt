@@ -65,7 +65,7 @@ return function(catalog)
     local revision = math.random(1, 2147483646)
     local source, rules
     for i, sound in ipairs(catalog) do
-        keys[i] = sound.path:sub(#"phe_taunts/" + 1):lower()
+        keys[i] = sound.key
     end
 
     -- Fretta assigns the team IDs in CreateTeams, after this file loads.
@@ -129,7 +129,7 @@ return function(catalog)
         net.WriteUInt(revision, 32)
         net.WriteUInt(#catalog, 10)
         for i, sound in ipairs(catalog) do
-            net.WriteString(sound.path)
+            net.WriteString(sound.menuName or sound.path)
             net.WriteUInt(masks[i], 3)
         end
         net.Send(pl)

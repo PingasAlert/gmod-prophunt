@@ -197,6 +197,13 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 6.9 [Create gamemode branding and icons](docs/branding/README.md).
   - [x] Use original in-game screenshots with a minimal Derma title for GitHub and the Steam Workshop.
   - [x] Check the menu logo and the Hunter icon on light and dark backgrounds at both icon sizes.
+- [ ] Finish the starter content before packaging.
+  - [x] Offer 16 Classic and 16 GMod [taunts](README.md#taunts) and allow servers to select custom clips by filename.
+  - [ ] Review the LAN clips and include only approved selections suitable for distribution.
+  - [x] Keep the 15 stock Garry's Mod logos and personal spray. Refresh the picker when a personal spray finishes loading. Keep [server artwork](README.md#server-artwork) optional.
+  - [x] Test [14 rolls](docs/dice.md) with team effects, shared health gains and nonlethal losses. Allow servers to add paired rolls.
+  - [x] [Review all 21 cosmetics and round rewards](docs/shop.md) and support custom items in all five categories. Keep current prices for the multiplayer test.
+  - [x] Verify the defaults and a mixed pack on an [isolated server](docs/phase6.md#starter-content-checks).
 - [ ] Complete documentation and credits.
 - [ ] Prepare Workshop packaging.
   - [ ] Remove the upstream Workshop ID from the distribution manifest before creating this project's own listing. Use the new ID for updates.

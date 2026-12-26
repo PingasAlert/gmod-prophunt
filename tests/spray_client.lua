@@ -144,11 +144,14 @@ local s=gm.PHSprays
 assert(#s.Catalog==16 and s.StockCount==16 and s.Personal==1 and s.Catalog[2].name=="Bullseye")
 assert(s.Cooldown==20 and s.Range==192 and s.Size==38)
 assert(s.DefaultMotion==2 and table.concat(s.Motions,",")=="Still,Pulse,Spin,Sway,Bounce,Slide,Orbit")
-local stock={}
-for i=2,s.StockCount do
-    local logo=s.Catalog[i]
-    assert(logo.path:match("^vgui/logos/spray_%w+$") and not stock[logo.path] and not logo.custom)
-    stock[logo.path]=true
+-- Verified against Garry's Mod's content_cstrike VPK. Preserve exact
+-- filenames (including "kamikazi") and the slot IDs sent over the wire.
+local stock={"bullseye","crosshairs","crybaby","elited","flashbanged","grenaded","headshot",
+    "insights","kamikazi","kilroy","knifed","nobombs","nosmoking","nowar","touchdown"}
+assert(#stock==s.StockCount-1 and s.Catalog[1].key=="personal")
+for i,name in ipairs(stock) do
+    local logo=s.Catalog[i+1]
+    assert(logo.key=="spray_"..name and logo.path=="vgui/logos/"..logo.key and not logo.custom)
 end
 -- Material decoding has its own suite. Simulate a player whose native spray
 -- is still downloading and a server asset that never arrived on this client.

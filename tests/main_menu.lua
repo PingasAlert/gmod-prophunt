@@ -413,7 +413,9 @@ assert(not refresh(gm).settings)
 -- The Dice tab is public and uses the same choices as the server. The roll
 -- action checks current state again when clicked, even between refreshes.
 local d=gm.PHMainMenu.dice
-assert(#d.rows==6 and d.rows[5].name:GetText()=="Padded Shell")
+assert(#d.rows==10 and d.rows[5].name:GetText()=="Padded Shell")
+assert(d.rows[7].name:GetText()=="Second Wind" and d.rows[7].role:GetText()=="Both")
+assert(d.rows[9].name:GetText()=="Featherweight" and d.rows[9].role:GetText()=="Props")
 assert(d.timing:GetText():find("12 seconds") and d.timing:GetText():find("60 seconds"))
 assert(d.shortcuts:GetText():find("!rtd") and d.shortcuts:GetText():find("!roll"))
 for _,width in ipairs({592,688}) do
@@ -422,20 +424,21 @@ for _,width in ipairs({592,688}) do
     checkRow(d,d.title,d.shortcuts)
     checkRow(d,d.status,d.roll)
     assert(d.timing.y+d.timing.h<=d.list.y and d.list.y+d.list.h<=d.roll.y)
-    assert(#d.rows*29<=d.list.h)
+    assert(d.list.class=="DScrollPanel" and #d.rows*29>d.list.h)
     for _,line in ipairs(d.rows) do
         line:SetWide(d.list.w-16)
         line:PerformLayout(line.w)
-        checkRow(line,line.icon,line.name,line.detail)
+        checkRow(line,line.icon,line.name,line.role,line.detail)
         assert(#line.detail:GetText()*7<=line.detail.w)
     end
 end
 me.id=H
 refresh(gm)
 assert(d.rows[5].name:GetText()=="Free Pass" and d.rows[6].name:GetText()=="Double Trouble")
+assert(d.rows[9].name:GetText()=="Hot Shot" and d.rows[9].role:GetText()=="Hunters")
 env.HUNTER_FIRE_PENALTY=0
 refresh(gm)
-assert(#d.rows==4 and d.roll:IsEnabled())
+assert(#d.rows==8 and d.roll:IsEnabled())
 start=now
 d.roll:DoClick()
 expect("")

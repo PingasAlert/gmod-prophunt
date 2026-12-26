@@ -6,6 +6,30 @@ local accounts = GAMEMODE and GAMEMODE.PHDicePlayers or {}
 GM.PHDiceActive, GM.PHDicePlayers = active, accounts
 
 util.AddNetworkString("PH_DiceState")
+util.AddNetworkString("PH_DiceCatalog")
+
+local path = "prop_hunt/dice.json"
+local profile
+if file.Exists(path, "DATA") then
+    local raw = file.Read(path, "DATA")
+    if dice.loadPairs(raw) then
+        profile = raw
+    else
+        print("[PH Dice] Invalid " .. path .. ". Using the packaged rolls.")
+    end
+end
+
+-- Send the validated pairs once the client's Lua is ready. No client
+-- supplies settings, a team, an outcome or a target.
+net.Receive("PH_DiceCatalog", function(bits, pl)
+    if bits ~= 0 or not profile or not IsValid(pl) or not pl:IsPlayer() or pl:IsBot() then return end
+    local now = CurTime()
+    if now < (pl.PHNextDiceSync or 0) then return end
+    pl.PHNextDiceSync = now + 2
+    net.Start("PH_DiceCatalog")
+    net.WriteString(profile)
+    net.Send(pl)
+end)
 
 local function playerKey(pl)
     local id = GAMEMODE:PropHuntAccountID(pl)
@@ -28,9 +52,13 @@ local function sendState(pl)
     local roll, account = active[pl], accounts[playerKey(pl)]
     net.Start("PH_DiceState")
     net.WriteUInt(GetGlobalInt("RoundNumber", 0), 16)
-    net.WriteUInt(roll and roll.index or 0, 4)
+    -- Keep the original four-bit packet for the 14 built-ins. Custom
+    -- outcomes use the reserved last ID and append an expanded index.
+    local index = roll and roll.index or 0
+    net.WriteUInt(math.min(index, 15), 4)
     net.WriteFloat(roll and roll.deadline or 0)
     net.WriteFloat(account and account.nextRoll or 0)
+    if index >= 15 then net.WriteUInt(index, 6) end
     net.Send(pl)
 end
 
@@ -66,10 +94,11 @@ end
 -- remove the Hunter pair, so refresh that bag when its pool changes.
 local function draw(account, side, pool)
     local bag = account[side]
-    if not bag or bag.size ~= #pool or #bag == 0 then
+    if not bag or bag.size ~= #pool or bag.profile ~= profile or #bag == 0 then
         local last = bag and bag.last
         bag = pool
         bag.size = #pool
+        bag.profile = profile
         for i = #bag, 2, -1 do
             local j = math.random(i)
             bag[i], bag[j] = bag[j], bag[i]
@@ -115,15 +144,25 @@ function GM:RollDice(pl)
     clear(pl)
     local index = draw(account, side, dice.choices(side, HUNTER_FIRE_PENALTY))
     local effect = dice.effects[index]
-    active[pl] = {
-        team = side, round = self.PHRoundGeneration, index = index,
-        deadline = now + dice.duration, restore = self:ApplyDiceMovement(pl, effect)
-    }
+    local message
+    if effect.health and self:ApplyDiceHealth(pl, effect.health) then
+        message = "You rolled " .. effect.name .. ". Health is now " .. pl:Health() .. " HP."
+    else
+        active[pl] = {
+            team = side, round = self.PHRoundGeneration, index = index,
+            deadline = now + dice.duration, restore = self:ApplyDiceMovement(pl, effect)
+        }
+        local detail = effect.description
+        if effect.health then
+            detail = ("Move %d%% %s."):format(math.abs(effect.health), effect.good and "faster" or "slower")
+        end
+        message = "You rolled " .. effect.name .. " for " .. dice.duration .. "s. " .. detail
+    end
     account.nextRoll = now + dice.cooldown
     accounts[key] = account
     pl.PHNextDiceReply = now + 0.4
     sendState(pl)
-    pl:ChatPrint("You rolled " .. effect.name .. " for " .. dice.duration .. "s. " .. effect.description)
+    pl:ChatPrint(message)
     return true
 end
 

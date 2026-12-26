@@ -4,7 +4,7 @@ local catalog = include("sv_taunt_catalog.lua")
 -- Preferences use stable filenames, never the transient menu row number.
 GM.PHTauntFiles = {}
 for _, sound in ipairs(catalog) do
-    GM.PHTauntFiles[sound.path:sub(#"phe_taunts/" + 1):lower()] = true
+    GM.PHTauntFiles[sound.key] = true
 end
 local access = include("sv_taunt_access.lua")(catalog)
 local installAutoTaunts = include("sv_auto_taunts.lua")
@@ -51,7 +51,7 @@ function GM:OpenTauntMenu(pl, cachedToken)
     if not reuse then
         net.WriteUInt(#choices, 10)
         for _, sound in ipairs(choices) do
-            net.WriteString(sound.path)
+            net.WriteString(sound.menuName or sound.path)
             net.WriteUInt(math.floor(sound.duration * 10 + 0.5), 16)
         end
     end

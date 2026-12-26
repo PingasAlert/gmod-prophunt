@@ -106,4 +106,35 @@ for _,factor in ipairs({0.75,1.25}) do
     prop:OnTakeDamage(hit)
     assert(victim.dead and victim.deaths==1 and hunter.frags==1 and traps==1)
 end
+for _,scale in ipairs({0.8,1.2}) do
+    local hunter=setmetatable({team=1,hp=80,frags=0,dice={outgoing=scale}},{__index=player})
+    local victim=setmetatable({team=2,hp=100,deaths=0,dice={incoming=0.75}},{__index=player})
+    local prop=setmetatable({health=100,GetOwner=function() return victim end},{__index=env.ENT})
+    victim.ph_prop=prop
+    local hit=damage(hunter,10)
+    prop:OnTakeDamage(hit)
+    local expected=100-10*0.75*scale
+    assert(prop.health==expected and victim.hp==expected and hit:GetDamage()==10)
+    local world={GetClass=function() return "trigger_hurt" end}
+    assert(hazard(victim,damage(world,4)) and prop.health==expected-4,"hazards must bypass both rolls")
+end
+-- Padded Shell and Dud Rounds together turn each 6 damage into 3.6.
+-- Five such hits must kill an 18 HP Prop, including the normal kill credit.
+local function rolledHit(hp,incoming,outgoing,amount,count)
+    local hunter=setmetatable({team=1,hp=80,frags=0,dice={outgoing=outgoing}},{__index=player})
+    local victim=setmetatable({team=2,hp=math.ceil(hp),deaths=0,dice={incoming=incoming}},{__index=player})
+    local prop=setmetatable({health=hp,GetOwner=function() return victim end},{__index=env.ENT})
+    victim.ph_prop=prop
+    for i=1,count do
+        assert(not victim.dead,"fractional damage killed the Prop early")
+        prop:OnTakeDamage(damage(hunter,amount))
+    end
+    return prop,victim,hunter
+end
+local prop,victim,hunter=rolledHit(18,0.75,0.8,6,5)
+assert(victim.dead and victim.deaths==1 and hunter.frags==1,"stacked rolls left a phantom HP")
+prop,victim=rolledHit(64,1,0.7,90,1)
+assert(prop.health==1 and victim.hp==1,"a 30% damage penalty displayed an extra HP")
+prop,victim=rolledHit(63+1e-9,1,0.7,90,1)
+assert(not victim.dead and prop.health>0 and prop.health<2e-9 and victim.hp==1,"lost real fractional HP")
 print("PASS live Hunter kill rewards, round health caps, overhealth, death credit and hazard exclusion")

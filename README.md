@@ -309,28 +309,25 @@ The test uses bots to check late joins, spectator targets, disguise health, elim
 
 After the Hunters are released, open **F1 → Roll the Dice** or type **!rtd** or **!roll** in chat. The console commands are `ph_rtd` and `rtd`. Rolling is optional and available to living players on either team. Only you see your result and its countdown.
 
-Each roll lasts up to **12 seconds**. The **60-second cooldown** starts when you roll. Death, respawn, switching sides and the end of the round clear the effect but keep the cooldown. A Steam account that reconnects on the same map keeps its remaining wait. LAN players without a Steam ID get a separate cooldown for each connection. A map change starts a new game.
+Timed effects last up to **12 seconds**. The **60-second cooldown** starts when you roll, including instant health changes. Death, respawn, switching sides and the end of the round clear timed effects but keep the cooldown. A Steam account that reconnects on the same map keeps its remaining wait. LAN players without a Steam ID get a separate cooldown for each connection. A map change starts a new game.
 
-| Who can roll | Benefit | Drawback |
-| --- | --- | --- |
-| Both teams | **Quick Feet** increases walking and running speed by 20%. | **Heavy Boots** reduces both speeds by 20%. |
-| Both teams | **Spring Step** increases jump power by 20%. | **Short Hop** reduces jump power by 20%. |
-| Props | **Padded Shell** reduces damage from Hunters by 25%. | **Fragile** increases damage from Hunters by 25%. |
-| Hunters | **Free Pass** waives the next wrong-prop penalty. | **Double Trouble** doubles the next wrong-prop penalty. |
+The [14 built-in outcomes](docs/dice.md) give each team ten possible rolls. Six affect both teams' speed, jump power or health. Four Hunter rolls change wrong-prop penalties or damage dealt to Props. Four Prop rolls change gravity or damage taken from Hunters. **Second Wind** restores 15% of maximum HP and **Winded** takes the same amount without killing you. A blocked heal at full HP or a blocked loss at 1 HP gives a temporary speed change instead.
 
-You draw one outcome at a time from a shuffled list for your role. Each outcome appears once before the list reshuffles. If wrong-prop penalties are disabled, Hunters draw only from the four shared outcomes. Changing that setting between zero and a positive value rebuilds the Hunter list on the next roll. A penalty roll ends when it applies. Map hazards always deal their usual damage.
+Each outcome appears once before your list reshuffles. Disabling wrong-prop penalties removes two rolls from the Hunter list on the next draw. A penalty roll ends when it applies. Map hazards always deal their usual damage. Servers can [add up to 16 benefit and drawback pairs](docs/dice.md#add-custom-pairs) in `garrysmod/data/prop_hunt/dice.json`.
 
 The gamemode handles rolls without ULX. Leave the older `ulx_ph_rtd.lua` add-on disabled. Run `lua tests/dice.lua` and `lua tests/dice_effects.lua` from the repository root to check the draw, cooldown and movement rules. The Hunter damage, F1 and HUD suites also cover the roll effects.
 
-To test all eight effects with two bots, use a disposable dedicated server with a clean data folder and this gamemode installed. Copy `tests/dice_server.lua` into `garrysmod/lua/autorun/server/` and write exactly `phase-5-5-qa` to `garrysmod/data/prop_hunt_dice_test.txt` without a trailing newline. Start the server with these arguments and leave it empty.
+To test all 14 effects with two bots, use a disposable dedicated server with a clean data folder and this gamemode installed. Copy `tests/dice_server.lua` into `garrysmod/lua/autorun/server/` and write exactly `phase-5-5-qa` to `garrysmod/data/prop_hunt_dice_test.txt` without a trailing newline. Start the server with these arguments and leave it empty.
 
 ```text
 -game garrysmod -console -condebug -ip 127.0.0.1 -port 27184 -strictportbind +sv_lan 1 +hostname PH-Dice-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_flatgrass
 ```
 
-Look for 14 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.log`. The test assigns effects directly to the bots and changes the temporary server's round settings.
+Look for 21 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.log`. The test assigns effects directly to the bots and changes the temporary server's round settings.
 
 ## Points Shop
+
+The [catalog and economy review](docs/shop.md) lists all 21 built-in items and how many rounds each costs. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
 
 Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Choose a category, select **Buy & equip** and confirm the price. You can equip one item in each category. Switching or removing an item is free and leaves the other categories alone. The shop sells cosmetics only.
 
@@ -372,6 +369,8 @@ Run `lua tests/chat_tags.lua` to check tag order, role changes, native chat mark
 
 ## Moving sprays
 
+The 15 stock logos come from Garry's Mod. The personal spray slot updates when your own file becomes available, even if the picker is already open.
+
 Aim at a flat wall or floor within 192 units. Press **G** or open **F1 → Moving Sprays**, choose artwork, then click **Place spray**. You can also use **!mspray**, **!movingspray** or the console command `ph_sprays`.
 
 Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your [player preferences](#player-preferences) include the design, tint and opacity.
@@ -393,6 +392,8 @@ For example, put `signal.vmt` and `signal.vtf` together and set `$basetexture` t
 Run `lua tests/sprays.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.lua` and `lua tests/spray_menu.lua` to check placement, rendering, artwork and the menu.
 
 ## Taunts
+
+The menu starts with **32 sounds**. Search for **Classic** to find 13 clips included with Hide'n'Seek and three original voice-line choices. Search for **GMod** for 16 more voice lines and effects, including a crow call and a rollermine chirp. Garry's Mod supplies the stock audio from its own game files.
 
 Living Hunters and Props can press the Taunt Menu key (**C** by default), type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
 
@@ -424,7 +425,7 @@ Search for a filename or folder, then click a column heading to change the entir
 
 Changing a team's manual choices closes its open Taunt Menus. Reopen the menu for the new list. Changes to **Auto** take effect on the next scheduled taunt. Clearing the last automatic sound stops the countdown.
 
-The server stores exceptions in `garrysmod/data/prop_hunt/taunt_access.json` and backs up the last different file as `taunt_access_previous.json`. Keys are lowercase paths relative to `sound/phe_taunts/`. Values add 1 for Hunters, 2 for Props and 4 for Auto. For example, `{"bells/chime.wav": 3, "whistle.ogg": 4}` lets either team select the chime and reserves the whistle for automatic playback. Zero disables all three uses. Omitted sounds allow all three.
+The server stores exceptions in `garrysmod/data/prop_hunt/taunt_access.json` and backs up the last different file as `taunt_access_previous.json`. Keys are lowercase filenames relative to the custom folder or starter names such as `classic | woohoo.wav`. Values add 1 for Hunters, 2 for Props and 4 for Auto. For example, `{"bells/chime.wav": 3, "whistle.ogg": 4}` lets either team select the chime and reserves the whistle for automatic playback. Zero disables all three uses. Omitted sounds allow all three.
 
 After editing the file by hand, run `ph_taunt_access_reload` in the server console. An invalid reload keeps the last working permissions. An invalid file at startup disables playback until corrected. This command only updates permissions. Restart after installing new audio files.
 
@@ -442,7 +443,7 @@ Run `lua tests/auto_taunts.lua`, `lua tests/round_hud.lua` and `lua tests/phdev.
 
 ### Installing the sound pack
 
-Place custom sounds under `garrysmod/sound/phe_taunts/` or in a mounted add-on's `sound/phe_taunts/` folder. All three formats work with favorites, per-team permissions and automatic taunts.
+Place custom sounds under `garrysmod/sound/prop_hunt/taunts/` or in a mounted add-on's `sound/prop_hunt/taunts/` folder. Existing `sound/phe_taunts/` packs still work. When both folders contain the same relative filename, the new folder takes priority. Stars and permissions follow the relative name. All three formats work with favorites, per-team permissions and automatic taunts.
 
 | Format | Files you can install directly |
 | --- | --- |
@@ -452,7 +453,19 @@ Place custom sounds under `garrysmod/sound/phe_taunts/` or in a mounted add-on's
 
 The server logs skipped WAVs and MP3s. It measures MP3 frames for the automatic timer because [Garry's Mod's SoundDuration](https://wiki.facepunch.com/gmod/Global.SoundDuration) only supports constant-bitrate MP3s. The measured time includes encoder padding.
 
-Audio and access settings stay outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
+Without a selection file, the server discovers compatible files in both folders and their subfolders. To offer only reviewed clips, create `garrysmod/data/prop_hunt/taunt_pack.json`. This example keeps both starter groups and adds only two custom sounds.
+
+```json
+{
+  "classic": true,
+  "gmod": true,
+  "custom": ["bells/chime.wav", "whistle.ogg"]
+}
+```
+
+Set either group to `false` to hide it. With a selection file present, an empty or omitted `custom` list excludes all custom files. Use relative filenames with forward slashes, including extensions. Matching ignores capitalization. Invalid settings log a warning and load only the starter groups. Use [Taunt access](#taunt-access) to restrict individual sounds by role or automatic playback.
+
+Restart after changing the pack. The server registers selected custom sounds for download. The entire menu, including starter sounds, fits up to 512 entries within a 48 KiB message budget. Custom audio and settings stay outside this repository and LAN sync.
 
 The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX.
 

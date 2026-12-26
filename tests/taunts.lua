@@ -1,8 +1,8 @@
 -- Lua 5.4. Exercise the manual menu's server callbacks with a fixed clock.
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_taunts.lua"
 local catalog = {
-    {path="phe_taunts/hello.ogg", duration=0},
-    {path="phe_taunts/sub/party.ogg", duration=2.67}
+    {path="phe_taunts/hello.ogg", key="hello.ogg", duration=0},
+    {path="taunts/woohoo.wav", key="classic | woohoo.wav", menuName="Classic | Woohoo.wav", duration=2.67}
 }
 local gm = {PHRoundGeneration=1}
 function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
@@ -74,7 +74,7 @@ end
 local function list(pl, seconds)
     local msg = received("PH_TauntList", pl, seconds)
     assert(msg[3] == "10/2" and msg[4] == catalog[1].path and msg[5] == "16/0")
-    assert(msg[6] == catalog[2].path and msg[7] == "16/27" and #msg == 7)
+    assert(msg[6] == catalog[2].menuName and msg[7] == "16/27" and #msg == 7)
     return assert(tonumber(msg[1]:match("^16/(%d+)$")))
 end
 local function play(pl, token, id, pitch, bits)
@@ -87,6 +87,7 @@ local function waitFor(pl, token, seconds)
 end
 
 loadMenu()
+assert(gm.PHTauntFiles["classic | woohoo.wav"] and gm.PHTauntFiles["hello.ogg"])
 hooks.Initialize() -- ULX absent.
 assert(hooks.PlayerSay(prop, "!tauntmenu someone") == nil)
 assert(hooks.PlayerSay(prop, "!unstuck") == nil)
@@ -221,7 +222,7 @@ now=now+1
 input={{16,token}}
 recv.PH_TauntOpen(16, prop)
 local reordered = received("PH_TauntList", prop, 0)
-assert(reordered[4] == catalog[1].path and reordered[6] == catalog[2].path)
+assert(reordered[4] == catalog[1].menuName and reordered[6] == catalog[2].path)
 now=now+1
 input={{16,token}}
 recv.PH_TauntOpen(16, prop)

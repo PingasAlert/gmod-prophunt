@@ -22,6 +22,7 @@ local function encode(t)
 end
 local env = setmetatable({
     SERVER=true, GM=gm, GAMEMODE=gm, CurTime=function() return now end,
+    file={Exists=function() return false end},
     player={GetHumans=function() return humans end},
     IsValid=function(pl) return pl~=nil end,
     util={TableToJSON=encode, JSONToTable=function(raw) return copy(records[tonumber(raw)]) end,
@@ -36,12 +37,22 @@ local env = setmetatable({
         end,
         Start=function(name) assert(channels[name]) packet={name=name} end,
         WriteBool=function(v) assert(type(v)=="boolean") packet[#packet+1]=v end,
-        WriteString=function(v) assert(#packet==1 and type(v)=="string") packet[2]=v end,
+        WriteString=function(v)
+            if packet.name=="PH_ShopCatalog" then packet[1]=v return end
+            assert(#packet==1 and type(v)=="string") packet[2]=v
+        end,
         WriteUInt=function(n,bits)
             assert(bits==(#packet < 4 and 32 or 8) and n>=0 and n<2^bits)
             packet[#packet+1]=n
         end,
-        Send=function(pl) assert(not pl.bot) pl.reply,packet=packet,nil end
+        Send=function(pl)
+            assert(not pl.bot)
+            if packet.name=="PH_ShopCatalog" then
+                pl.catalog,pl.syncs,packet=packet[1],(pl.syncs or 0)+1,nil
+                return
+            end
+            pl.reply,packet=packet,nil
+        end
     }
 },{__index=_G})
 function string.Trim(s) return s:match("^%s*(.-)%s*$") end
@@ -86,12 +97,12 @@ local function state(p,revision,balance,equipped,owned)
         owned=ids
     end
     local offset=4+#shop.categories
-    assert(p[1] and #p==offset+#shop.items and p[3]==revision and p[4]==balance)
+    assert(p[1] and #p==offset+#shop.ordered and p[3]==revision and p[4]==balance)
     for i,category in ipairs(shop.categories) do
         assert(p[4+i]==(equipped[category.slot] or 0),"wrong equipped "..category.slot)
     end
-    for i in ipairs(shop.items) do
-        assert(p[offset+i]==(owned[i]==true),"wrong ownership for "..i)
+    for i,item in ipairs(shop.ordered) do
+        assert(p[offset+i]==(owned[item.id]==true),"wrong ownership for "..item.id)
     end
 end
 local function denied(p)
@@ -286,4 +297,105 @@ toggle("tags",false)
 assert(d.tag==0 and d.hat==14)
 toggle("tags",true)
 assert(d.tag==18 and writes==initialWrites+2)
+
+-- A custom pack can change row order, disappear for a map and return.
+-- Inactive IDs survive rewards, ordinary purchases and equipment changes.
+local decode=env.util.JSONToTable
+local pack,content
+env.util.JSONToTable=function(raw)
+    if raw==pack then return copy(content) end
+    return decode(raw)
+end
+env.file={
+    Exists=function(path,realm)
+        assert(path=="prop_hunt/shop.json" and realm=="DATA")
+        return pack~=nil
+    end,
+    Size=function() return #pack end,Read=function() return pack end
+}
+local function restart(entries)
+    now=now+2
+    pack,content=entries and "[catalog]",entries
+    for _,name in ipairs({"sh_shop","sv_shop"}) do assert(loadfile(root..name..".lua","t",env))() end
+    shop=gm.PHShop
+end
+local badge={id=118,base=1,name="Scout",icon="icon16/flag_blue.png",price=20}
+local tag={id=189,base=18,name="Finder",rgb={80,200,255},price=35}
+local e=player("76561198000000005")
+restart({tag,badge})
+receivers.PH_ShopCatalog(1,e)
+receivers.PH_ShopCatalog(0,bot)
+assert(not e.catalog and not bot.catalog)
+receivers.PH_ShopCatalog(0,e)
+assert(e.catalog==pack and e.syncs==1 and shop.badges[118].icon==badge.icon)
+assert(shop.ordered[22].id==118 and shop.ordered[23].id==189)
+assert(gm:CreditGPoints(e,100))
+state(request(e),1,100,{}, {})
+assert(e.syncs==1)
+state(request(e,1,118,1),2,80,{badge=118},{[118]=true})
+state(request(e,1,189,2),3,45,{badge=118,tag=189},{[118]=true,[189]=true})
+assert(e.badge==118 and e.tag==189)
+restart(nil)
+hooks.PlayerAuthed(e)
+assert(e.badge==0 and e.tag==0 and gm:CreditGPoints(e,10))
+state(request(e,1,118,4),4,55,{}, {})
+state(request(e,1,1,4),5,45,1,"1")
+local stored=decode(data[e.id])
+assert(stored.equipped.tag==189 and table.concat(stored.owned,",")=="1,118,189")
+restart({badge,tag})
+hooks.PlayerAuthed(e)
+assert(e.tag==189 and e.badge==1)
+local all={[1]=true,[118]=true,[189]=true}
+state(request(e),5,45,{badge=1,tag=189},all)
+state(request(e,2,118,5),6,45,{badge=118,tag=189},all)
+assert(e.syncs==2 and e.badge==118 and e.tag==189)
+restart({badge,{id=189,base=17,name="Admin",price=5}})
+assert(not shop.custom and #shop.ordered==21)
+assert(gm:CreditGPoints(e,10))
+state(request(e),7,55,{}, "1")
+restart({badge,tag})
+state(request(e),7,55,{badge=118,tag=189},all)
+
+-- Custom values are data only. Reject the whole file on a bad row and
+-- never let a dropped item change the order of another ownership flag.
+restart(nil)
+pack="[catalog]"
+assert(not shop.InstallCustom("["..string.rep(" ",shop.maxBytes).."]"))
+-- A decoded null can leave a hole on either side of Lua's array boundary.
+for _,sparse in ipairs({{tag,nil,badge,{id=101,base=1,name="Extra",price=5}}, {tag,[99]=badge}}) do
+    content=sparse
+    assert(not shop.InstallCustom(pack) and not shop.custom and #shop.ordered==21)
+end
+for _,bad in ipairs({
+    {id=1}, {id=99}, {id=200}, {id=100.5}, {id="100"}, {base=7}, {base=100},
+    {price=0}, {price=-1}, {price=1.5}, {price="20"}, {name="Ruby"}, {name="Scout\n"},
+    {name="[Owner]"}, {icon="../icon16/bug.png"}, {icon="icon16/dot.txt"},
+    {rgb={100,190,50}}, {hp=100}, {run="no"}, {id=189},
+    {id=128,base=7,width=100}, {id=130,base=8,material="../../error"},
+    {id=165,base=14,model="models/../model.mdl"}, {id=161,base=15,scale=-1},
+    {id=164,base=16,height=500}, {id=180,base=17,rgb={200,3}},
+    {id=180,base=18,rgb={-1,0,200}}, {id=180,base=20,rgb={255,0,260}},
+    {id=180,base=17,rgb={[1]=80,[3]=90}}, {id=180,base=17,rgb={20,80,125,other=true}},
+    {id=180,base=19,name="Super Admin"}, {id=181,base=17,name="ADMIN"},
+    {id=182,base=19,name="Owner"}, {id=183,base=17,name="sTaFf"}
+}) do
+    local invalid=copy(badge)
+    for k,v in pairs(bad) do invalid[k]=v end
+    content={tag,invalid}
+    assert(not shop.InstallCustom(pack) and not shop.custom and #shop.ordered==21)
+end
+content={badge,copy(badge)}
+content[2].name="Another"
+assert(not shop.InstallCustom(pack))
+content={tag,badge,
+    {id=125,base=9,price=40,name="Mint Plasma",width=12,rgb={80,255,165}},
+    {id=150,base=13,price=35,name="Sea Foam",rgb={115,200,255}},
+    {id=161,base=15,price=40,name="Tiny Melon",height=7,scale=0.4}}
+assert(shop.InstallCustom(pack) and not shop.InstallCustom(pack))
+assert(#shop.ordered==26 and shop.badges[118].name=="Scout" and not shop.badges[7])
+assert(shop.items[125].material=="trails/plasma" and shop.items[125].width==12)
+assert(shop.items[9].width==18 and shop.items[9].rgb[2]==190)
+assert(shop.items[150].slot=="death" and shop.items[150].base==13)
+assert(shop.items[161].model==shop.items[15].model and shop.items[161].height==7)
+assert(shop.items[189].slot=="tag" and shop.items[189].rgb[1]==80)
 print("PASS Points Shop upgrades, independent equipment, chat tags, private accounts, purchase limits and storage failures")

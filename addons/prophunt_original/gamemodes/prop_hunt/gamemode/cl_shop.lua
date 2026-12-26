@@ -33,7 +33,8 @@ local function update(panel, message)
         local owned = state and state.owned[item.id]
         row.price:SetText(owned and (equipped and "Equipped" or "Owned") or item.price .. " GPoints")
         row.action:SetText(equipped and "Remove" or owned and "Equip" or "Buy & equip")
-        row.action:SetEnabled(ready and not selected and (owned or state.balance >= item.price) or false)
+        row.action:SetEnabled(ready and not selected and (not item.missing or equipped)
+            and (owned or state.balance >= item.price) or false)
     end
 end
 
@@ -69,7 +70,7 @@ net.Receive("PH_ShopState", function()
         panel.revision = revision
         state = {revision=revision, balance=net.ReadUInt(32), equipped={}, owned={}}
         for _, category in ipairs(shop.categories) do state.equipped[category.slot] = net.ReadUInt(8) end
-        for _, item in ipairs(shop.items) do state.owned[item.id] = net.ReadBool() end
+        for _, item in ipairs(shop.ordered) do state.owned[item.id] = net.ReadBool() end
     elseif not panel.pending then
         return
     elseif message == "" then
@@ -153,7 +154,12 @@ local function itemRow(panel, item, height)
     row:Dock(TOP)
     row:DockMargin(0, 0, 0, 1)
     row:SetTall(height)
-    row.icon, row.iconSize = preview(row, item)
+    if item.missing then
+        row.icon, row.iconSize = preview(row, {icon=item.icon})
+        row:SetTooltip("Install the server's content pack to use this cosmetic.")
+    else
+        row.icon, row.iconSize = preview(row, item)
+    end
     row.name = label(row, item.name, true)
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
@@ -161,6 +167,7 @@ local function itemRow(panel, item, height)
         local state = panel.state
         if not state or panel.pending or panel.selected or current() ~= panel
             or panel.category.slot ~= item.slot or not shop.CategoryEnabled(item.slot) then return end
+        if item.missing and state.equipped[item.slot] ~= item.id then return end
         if state.owned[item.id] then
             request(panel, state.equipped[item.slot] == item.id and REMOVE or EQUIP, item.id)
         elseif state.balance >= item.price then
@@ -183,6 +190,11 @@ local function itemRow(panel, item, height)
     return row
 end
 
+hook.Add("InitPostEntity", "PH_ShopCatalog", function()
+    net.Start("PH_ShopCatalog")
+    net.SendToServer()
+end)
+
 -- All categories share one account snapshot. Keep a new row from accepting
 -- a confirmation that belonged to a different item.
 local function showCategory(panel, category)
@@ -204,6 +216,15 @@ local function showCategory(panel, category)
     for i, item in ipairs(category.items) do panel.rows[i] = itemRow(panel, item, height) end
     update(panel, message)
 end
+
+net.Receive("PH_ShopCatalog", function()
+    if not shop.InstallCustom(net.ReadString()) then return end
+    local panel = current()
+    if not panel then return end
+    local category = panel.category
+    panel.category = nil
+    showCategory(panel, category)
+end)
 
 -- Changing a feature can invalidate a purchase prompt. Fall back to badges
 -- without overwriting the player's preferred category.

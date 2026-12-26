@@ -160,4 +160,11 @@ assert(#emitters==3)
 unavailable,now=false,1
 for i=1,25 do play(12,20) end
 assert(#emitters==19)
+env.util.JSONToTable=function()
+    return {{base=11,id=143,price=40,name="Blue confetti",rgb={90,195,255}}}
+end
+assert(gm.PHShop.InstallCustom("[test]"))
+now=2
+play(143,0)
+assert(#emitters==20 and emitters[20].threeD and emitters[20][1].Color==90)
 print("PASS death effects, silent Prop and final kills, team switches, PVS, movement and bounded particle rendering")

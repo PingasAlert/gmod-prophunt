@@ -43,18 +43,19 @@ local function marker(audio, offset, text)
     return audio:sub(1, offset) .. text .. audio:sub(offset + #text + 1)
 end
 
-local function build(files, dirs, contents)
+local function build(files, dirs, contents, pack)
     local registered, closed, opened = {}, 0, 0
     local notices = {}
     local api = {}
     function api.Find(path, mount)
+        if path == "sound/prop_hunt/taunts/*" then return pack and pack.extras or {}, {} end
         assert(mount == "GAME" and path:sub(1, #root) == root and path:sub(-1) == "*")
         local folder = path:sub(#root + 1, -2)
         return files[folder], dirs[folder]
     end
     function api.Open(path, mode, mount)
-        assert(mode == "rb" and mount == "GAME" and path:sub(1, #root) == root)
-        local data = contents[path:sub(#root + 1)]
+        assert(mode == "rb" and mount == "GAME" and (pack or path:sub(1, #root) == root))
+        local data = pack and oneSecond or contents[path:sub(#root + 1)]
         if data == false then return end
         data = data or example
         local ext = path:sub(-4):lower()
@@ -84,17 +85,52 @@ local function build(files, dirs, contents)
     local env = setmetatable({file = api, print = function(message) notices[#notices + 1] = message end, resource = {
         AddFile = function(path) registered[#registered + 1] = path end
     }}, {__index = _G})
+    function env.include(name)
+        assert(name == "sv_taunt_pack.lua")
+        if not pack then return {classic={}, gmod={}} end
+        function api.Exists(path, mount)
+            assert(path == "prop_hunt/taunt_pack.json" and mount == "DATA")
+            return pack.config ~= nil
+        end
+        function api.Read() return "{}" end
+        env.util = {JSONToTable=function() return pack.config end}
+        return assert(loadfile(module:gsub("sv_taunt_catalog.lua$", name), "t", env))()
+    end
     local chunk = assert(loadfile(module, "t", env))
     if setfenv then setfenv(chunk, env) end
     local list = chunk()
-    assert(closed == opened and opened >= #list and #registered == #list)
-    local bytes = 0
-    for i, item in ipairs(list) do
-        assert(registered[i] == "sound/" .. item.path)
-        bytes = bytes + #item.path + 4
+    assert(closed == opened and opened >= #list)
+    local bytes, downloads, keys = 0, 0, {}
+    for _, item in ipairs(list) do
+        assert(not keys[item.key])
+        keys[item.key] = true
+        if not item.menuName or item.path:match("^taunts/") then
+            downloads = downloads + 1
+            assert(registered[downloads] == "sound/" .. item.path)
+        end
+        bytes = bytes + #(item.menuName or item.path) + 4
     end
-    assert(#list <= 512 and bytes <= 48 * 1024)
-    return list, notices
+    assert(#registered == downloads and #list <= 512 and bytes <= 48 * 1024)
+    return list, notices, downloads
+end
+
+-- An unmodified server needs no custom files. Mounted game voices stay local.
+local defaults, _, downloads = build({}, {}, {}, {})
+assert(#defaults == 32 and downloads == 13)
+assert(defaults[1].key == "classic | boom headshot.wav" and defaults[17].key == "gmod | a little help.wav")
+local loose = {[""]={"old.wav","same.wav","skip.wav"}}
+local extra = {"SAME.wav","new.wav","Classic | Woohoo.wav"}
+local both = build(loose, {}, {}, {extras=extra})
+assert(#both == 36 and both[34].path == "prop_hunt/taunts/SAME.wav" and both[34].key == "same.wav")
+local selected = build(loose, {}, {}, {extras=extra, config={classic=false, custom={"OLD.WAV","New.wav"}}})
+assert(#selected == 18 and selected[17].key == "new.wav" and selected[18].key == "old.wav")
+assert(#build(loose, {}, {}, {extras=extra, config={gmod=false, custom={}}}) == 16)
+assert(#build(loose, {}, {}, {extras=extra, config={classic=false}}) == 16)
+assert(#build(loose, {}, {}, {config={classic=false, gmod=false, custom={}}}) == 0)
+for _, config in ipairs({false, {gmod=0}, {typo=true}, {custom="all"}, {custom={"../bad.wav"}},
+        {custom={["file.wav"]=true}}, {custom={"old.wav", false}}, {custom={"old.wav",nil,"skip.wav"}}}) do
+    local fallback, log = build(loose, {}, {}, {config=config})
+    assert(#fallback == 32 and #log == 1 and log[1]:find("Invalid", 1, true))
 end
 
 assert(#build({}, {}, {}) == 0)
@@ -200,6 +236,10 @@ end
 
 local many = {}
 for i = 600, 1, -1 do many[#many + 1] = ("%03d.ogg"):format(i) end
+local packed = {}
+for i = 1, 600 do packed[i] = ("%03d.wav"):format(i) end
+local bounded = build({}, {}, {}, {extras=packed})
+assert(#bounded == 512 and bounded[512].key == "480.wav")
 list = build({[""] = many}, {}, {})
 assert(#list == 512 and list[512].path == "phe_taunts/512.ogg")
 many[#many+1] = "000.wav"

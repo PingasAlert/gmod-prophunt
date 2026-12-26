@@ -47,6 +47,24 @@ local function inspect(gm)
     movement(p, 3, 1, 1.2)
     movement(h, 4, 1, 0.8)
 
+    local up, down = gm.PHDice.effects[9].health, gm.PHDice.effects[10].health
+    local hp = h:Health()
+    check(gm:ApplyDiceHealth(h, down) and h:Health() == hp-15
+        and gm:ApplyDiceHealth(h, up) and h:Health() == hp and not gm:ApplyDiceHealth(h, up),
+        "Hunter HP changes instantly and respects the cap")
+    hp = p.ph_prop.health
+    check(gm:ApplyDiceHealth(p, down) and p.ph_prop.health == hp-15 and p:Health() == hp-15
+        and gm:ApplyDiceHealth(p, up) and p.ph_prop.health == hp and p:Health() == hp,
+        "Prop HP changes the disguise and owner together")
+    for _,index in ipairs({13,14}) do
+        local previous = p:GetGravity()
+        local expected = (previous == 0 and 1 or previous) * gm.PHDice.effects[index].gravity
+        apply(p, index)
+        local scaled = math.abs(p:GetGravity()-expected) < 0.0001
+        gm:ClearDiceEffect(p)
+        check(scaled and p:GetGravity() == previous, gm.PHDice.effects[index].name .. " applies and restores")
+    end
+
     local function damage(index, amount)
         local before = p.ph_prop.health
         apply(p, index)
@@ -57,6 +75,21 @@ local function inspect(gm)
     end
     damage(5, 6)
     damage(6, 10)
+    for _,index in ipairs({11,12}) do
+        local before = p.ph_prop.health
+        apply(h, index)
+        p.ph_prop:TakeDamage(10, h, h)
+        local amount = index == 11 and 12 or 8
+        check(math.abs(p.ph_prop.health-(before-amount)) < 0.0001 and gm:GetDiceEffect(h),
+            gm.PHDice.effects[index].name .. " scales Hunter damage")
+        gm:ClearDiceEffect(h)
+    end
+    local combined = p.ph_prop.health
+    apply(p, 5)
+    apply(h, 11)
+    p.ph_prop:TakeDamage(10, h, h)
+    check(p.ph_prop.health == combined-9 and p:Health() == combined-9, "Hunter and Prop modifiers multiply once")
+    gm:ResetDiceEffects()
 
     local barrel = ents.Create("prop_physics")
     barrel:SetModel("models/props_c17/oildrum001.mdl")

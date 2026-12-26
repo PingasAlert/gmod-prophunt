@@ -143,6 +143,15 @@ local function page(f, number)
     end
 end
 
+-- The native spray can finish downloading or be disabled while this
+-- window is open. Its availability is independent of the server catalog.
+local function refreshPersonal(f)
+    if f.page ~= 1 and f.index ~= sprays.Personal then return end
+    local available = sprays.Available(sprays.Personal)
+    if f.index == sprays.Personal then f.available = available end
+    if f.page == 1 and f.tiles[sprays.Personal].available ~= available then page(f, 1) end
+end
+
 local function outline(w, h)
     surface.SetDrawColor(18, 89, 164)
     surface.DrawOutlinedRect(0, 0, w, h, 2)
@@ -236,9 +245,10 @@ end
 
 local function submit(f, remove)
     if not current(f) or f.pending then return end
+    refreshPersonal(f)
     if remove then
         if not sprays.HasActive then return end
-    elseif not f.available or f.tint.a == 0 or not sprays.CanPlace() then return end
+    elseif not f.available or f.tint.a == 0 or not sprays.CanPlace() then return update(f) end
     f.pending = remove and "Removing spray..." or "Placing spray..."
     f.untilTime = RealTime()+5
     update(f)
@@ -302,6 +312,7 @@ local function open(self)
             self:SprayStatus(3, "No response. Try again.")
             sprays.Request()
         end
+        refreshPersonal(self)
         update(self)
     end
     layout(f)

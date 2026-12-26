@@ -116,7 +116,7 @@ local function reply(message, revision, balance, equipped, owned)
         for _, category in ipairs(gm.PHShop.categories) do
             table.insert(replies, {8, equipped[category.slot] or 0})
         end
-        for _, item in ipairs(gm.PHShop.items) do
+        for _, item in ipairs(gm.PHShop.ordered) do
             table.insert(replies, {"bool", owned[item.id] or false})
         end
     end
@@ -379,4 +379,39 @@ gm.PHMainMenu=nil
 toggle("shop",true)
 gm:OpenPointsShop()
 assert(gm.PHMainMenu.shop.category.slot=="hat" and #sent==count+1)
+
+-- A catalog arriving after F1 was constructed must populate its current
+-- category before the account snapshot arrives, even for a missing asset.
+env.CLIENT=true
+env.file={Exists=function(path) return path~="models/does_not_exist.mdl" end}
+env.util={JSONToTable=function() return {
+    {id=165,base=14,price=30,name="Sun Hat",model="models/does_not_exist.mdl"},
+    {id=190,base=17,price=35,name="Tracker",rgb={120,225,255}},
+    {id=101,base=1,price=20,name="Bug",icon="icon16/bug.png"}
+} end}
+p=gm.PHMainMenu.shop
+replies={{"string","[catalog]"}}
+handlers.PH_ShopCatalog()
+assert(p.rows[4].item.id==165 and p.rows[4].item.missing and p.rows[4].tooltip)
+reply("",13,80,{}, {})
+count=#sent
+p.rows[4].action:DoClick()
+assert(not p.rows[4].action.enabled and #sent==count and not p.selected)
+reply("",14,80,{hat=165},{[165]=true})
+assert(p.rows[4].action.enabled and p.rows[4].action.text=="Remove")
+p.rows[4].action:DoClick()
+assert(sent[#sent]=="3,165,14")
+reply("",15,80,{},{[165]=true})
+p.categories[5]:DoClick()
+assert(p.rows[6].item.id==190 and p.rows[6].swatch.children[1].text=="[Tracker]")
+p.rows[6].action:DoClick()
+assert(p.selected.id==190 and p.status.text:find("35 GPoints"))
+p.confirm:DoClick()
+assert(sent[#sent]=="1,190,15")
+reply("",16,45,{tag=190},{[165]=true,[190]=true})
+assert(p.rows[6].price.text=="Equipped")
+p.categories[1]:DoClick()
+assert(p.rows[7].item.id==101 and p.rows[7].icon.image=="icon16/bug.png")
+assert(gm.PHShop.badges[101]==p.rows[7].item and not gm.PHShop.badges[7])
+assert(#replies==0)
 print("PASS Points Shop F1, saved category, previews, private slots, purchase confirmation, rewards and retries")

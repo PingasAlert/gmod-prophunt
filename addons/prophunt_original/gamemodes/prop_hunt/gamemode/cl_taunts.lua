@@ -113,7 +113,8 @@ end
 local function filter(frame, resetScroll)
     local list = frame.list
     local text = frame.search:GetText()
-    local query = text:lower():match("^%s*(.-)%s*$"):gsub("^phe_taunts/", "")
+    local query = text:lower():match("^%s*(.-)%s*$")
+    query = query:match("^prop_hunt/taunts/(.+)$") or query:gsub("^phe_taunts/", "")
     local favoritesOnly = frame.favorites:GetChecked()
     local matches, starred = 0, 0
     for _, row in ipairs(list.Lines) do
@@ -313,7 +314,7 @@ local function open(token, wait, clips)
     local byName, names = {}, {}
     for i, clip in ipairs(clips) do
         local path, tenths = clip.path, clip.tenths
-        local fileName = path:gsub("^phe_taunts/", "")
+        local fileName = path:match("^prop_hunt/taunts/(.+)$") or path:gsub("^phe_taunts/", "")
         names[i] = fileName
         local name = fileName:sub(1, -5):gsub("_", " ")
         -- Show exact filenames when two clips would otherwise share a label.

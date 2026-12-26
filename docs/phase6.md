@@ -112,7 +112,13 @@ Phase 6.8 passed **94 checks across seven isolated dedicated servers** on `gm_co
 
 **Command conflict fixed.** Build `45685cf` replaced the earlier module's command when its handler was local. The same test now preserves that registration. Prop Hunt also retries registration when ULX finishes loading. The [Lua regression test](../tests/taunts.lua) checks partial loading and repeated initialization. With the normal ULX setup, an ordinary player was denied access, an admin opened another player's menu, and demotion removed access.
 
-The content test registered a stock Combine model under a new name and rejected a can as a player model. The server listed the extra spray and all 120 taunts. The other five profiles ran with empty taunt lists. These results cover server discovery and gameplay. Client downloads, custom model rendering and audio playback need separate checks with the actual content pack.
+The content test registered a stock Combine model under a new name and rejected a can as a player model. The server listed the extra spray and all 120 taunts. The other five profiles ran with empty taunt lists before the starter content was added. These results cover server discovery and gameplay. Client downloads, custom model rendering and audio playback need separate checks with the actual content pack.
+
+### Starter content checks
+
+The updated `base` profile passed 12 checks with 32 starter sounds and no custom audio. The `pack` profile passed 15 checks with both starter groups, one selected WAV, one extra spray, five extra cosmetics and three extra dice pairs. Both bots received 33 taunts. The separate [two-bot dice test](../README.md#roll-the-dice) passed 21 checks.
+
+To repeat `pack`, follow the add-on test below with the [fixture add-on](../tests/support/addon_fixture). Put two valid PCM files named `click.wav` and `skip.wav` under its `sound/prop_hunt/taunts/qa/` folder. Silence is fine. In `garrysmod/data/prop_hunt/`, save `{"custom":["QA/Click.wav"]}` as `taunt_pack.json` and copy the example arrays into [shop.json](shop.md#add-server-cosmetics) and [dice.json](dice.md#add-custom-pairs). The test checks that only `click.wav` joins the starter sounds and that the role lists and shop include the extra items.
 
 ### Repeat the add-on test
 

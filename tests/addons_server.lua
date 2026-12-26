@@ -9,6 +9,7 @@ local profiles = {
     ulx = {lib=true, ulx=true},
     owner = {lib=true, ulx=true, owner=true},
     content = {fixture=true, sounds=true},
+    pack = {fixture=true, sounds=true, pack=true},
     full = {lib=true, ulx=true, dev=true, sounds=true}
 }
 local expected = profiles[mode]
@@ -92,7 +93,21 @@ local function content(gm)
     else
         check(not models.ph68_combine and #sprays.Catalog == sprays.StockCount, "no extra content")
     end
-    check((sounds > 0) == (expected.sounds == true), sounds .. " taunts")
+    local starter = 0
+    for name in pairs(gm.PHTauntFiles) do
+        if name:find(" | ", 1, true) then starter = starter + 1 end
+    end
+    check(starter == 32 and (sounds > starter) == (expected.sounds == true),
+        starter .. " starter taunts and " .. (sounds-starter) .. " custom")
+    if expected.pack then
+        check(sounds == 33 and gm.PHTauntFiles["qa/click.wav"] and not gm.PHTauntFiles["qa/skip.wav"],
+            "only the selected custom clip is offered")
+        check(#gm.PHShop.ordered == 26 and gm.PHShop.badges[100].name == "Scout",
+            "five server cosmetics alongside the starter shop")
+        local dice = gm.PHDice
+        check(#dice.effects == 20 and #dice.choices(TEAM_HUNTERS, 5) == 14
+            and #dice.choices(TEAM_PROPS, 5) == 14, "custom rolls respect both role pools")
+    end
     return sounds
 end
 

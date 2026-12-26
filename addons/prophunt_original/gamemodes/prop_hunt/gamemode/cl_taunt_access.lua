@@ -110,7 +110,8 @@ end
 
 local function filter(panel, reset)
     local text = panel.search:GetText()
-    local needle = text:lower():match("^%s*(.-)%s*$"):gsub("^phe_taunts/", "")
+    local needle = text:lower():match("^%s*(.-)%s*$")
+    needle = needle:match("^prop_hunt/taunts/(.+)$") or needle:gsub("^phe_taunts/", "")
     panel.matches = {}
     for _, item in ipairs(panel.items) do
         if item.search:find(needle, 1, true) then
@@ -165,7 +166,7 @@ net.Receive("PH_TauntAccessResult", function()
     local items = {}
     for i = 1, count do
         local path, mask = net.ReadString(), net.ReadUInt(3)
-        local name = path:gsub("^phe_taunts/", "")
+        local name = path:match("^prop_hunt/taunts/(.+)$") or path:gsub("^phe_taunts/", "")
         items[i] = {path=path, name=name, mask=mask, saved=mask,
             search=name:lower() .. "\n" .. name:lower():gsub("_", " ")}
     end

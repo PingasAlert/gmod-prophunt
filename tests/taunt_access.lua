@@ -2,9 +2,9 @@
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local path, backup = "prop_hunt/taunt_access.json", "prop_hunt/taunt_access_previous.json"
 local catalog = {
-    {path="phe_taunts/A.ogg", duration=1},
-    {path="phe_taunts/Sub/B.wav", duration=2},
-    {path="phe_taunts/C.Mp3", duration=3}
+    {path="phe_taunts/A.ogg", key="a.ogg", duration=1},
+    {path="prop_hunt/taunts/Sub/B.wav", key="sub/b.wav", duration=2},
+    {path="phe_taunts/C.Mp3", key="c.mp3", duration=3}
 }
 local function copy(t)
     if not t then return end

@@ -197,6 +197,16 @@ assert(f.index==1 and vars.ph_spray_design.value=="art70")
 catalog(70)
 f:RefreshCatalog()
 assert(f.index==70 and f.page==12)
+-- A saved server entry can be listed but absent on this client. Keep it
+-- selected without sending a different image or overwriting preferences.
+account.sprayDesign="art8"
+f.untilTime=0
+local requests,edits=#calls,writes
+f:RefreshCatalog()
+assert(f.index==8 and f.page==2 and not f.place.enabled and f.status.text:find("installed"))
+f.place:DoClick()
+assert(not f.pending and #calls==requests and writes==edits and account.sprayDesign=="art8")
+account.sprayDesign="art70"
 -- A short last stock page must never contain a server design.
 s.StockCount=16
 catalog(80)
@@ -230,9 +240,31 @@ s.noSpray=true
 f:RefreshCatalog()
 assert(f.index==1 and not f.place.enabled and f.status.text:find("Multiplayer"))
 check(f)
+-- A native file can arrive or be disabled without a catalog packet. Keep
+-- the current preview in sync, even while browsing another page.
 s.noSpray=false
-f:RefreshCatalog()
-assert(f.place.enabled)
+f:Think()
+assert(f.index==1 and f.place.enabled and f.tiles[1].enabled)
+check(f)
+f.next:DoClick()
+local sent=#calls
+s.noSpray=true
+f.place:DoClick()
+assert(#calls==sent and not f.pending and not f.place.enabled and f.status.text:find("Multiplayer"))
+assert(f.page==2 and f.index==1)
+s.noSpray=false
+f:Think()
+assert(f.page==2 and f.index==1 and f.place.enabled and writes==before)
+f.prev:DoClick()
+f.tiles[2]:DoClick()
+local afterChoice=writes
+s.noSpray=true
+f:Think()
+assert(not f.tiles[1].enabled and f.place.enabled and f.index==2)
+s.noSpray=false
+f:Think()
+assert(f.tiles[1].enabled and f.index==2 and writes==afterChoice)
+before=writes
 voting=true
 f:Think()
 assert(not gm.PHSprayMenu and not gm:OpenSprays())
@@ -240,6 +272,7 @@ assert(not gm.PHSprayMenu and not gm:OpenSprays())
 -- A saved server design may arrive after the picker opens. Neither the
 -- temporary default nor a catalog refresh should write preferences.
 voting=false
+vars.ph_spray_design.value=""
 account={sprayDesign="art70",sprayColor="0 108 250 66",sprayMotion="Slide"}
 catalog(16)
 f=gm:OpenSprays()

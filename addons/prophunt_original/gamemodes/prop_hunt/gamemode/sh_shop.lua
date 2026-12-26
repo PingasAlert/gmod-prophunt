@@ -42,7 +42,8 @@ shop.categories = {
     }}
 }
 
-shop.badges = shop.categories[1].items
+-- Category rows are dense for F1. TAB and saved inventories use permanent IDs.
+shop.badges, shop.ordered = {}, {}
 -- Keep all slots in the catalog and wire format even while their category
 -- is disabled. An equipped item can remain owned across feature changes.
 local features = {trail="cosmetics", death="cosmetics", hat="cosmetics", tag="tags"}
@@ -51,9 +52,113 @@ function shop.CategoryEnabled(slot)
     return not feature or GAMEMODE:FeatureEnabled(feature)
 end
 
+local function register(category, item)
+    item.slot = category.slot
+    shop.items[item.id] = item
+    shop.ordered[#shop.ordered+1] = item
+    if item.slot == "badge" then shop.badges[item.id] = item end
+end
+
+local names = {}
 for _, category in ipairs(shop.categories) do
     for _, item in ipairs(category.items) do
-        item.slot = category.slot
-        shop.items[item.id] = item
+        register(category, item)
+        names[item.name:lower()] = true
     end
+end
+
+-- Stable ranges keep the type of an owned item known while its pack is
+-- uninstalled. Do not infer the type from the current menu row order.
+local ranges = {[5]="badge", [6]="trail", [7]="death", [8]="hat", [9]="tag"}
+function shop.CustomSlot(id)
+    if type(id) == "number" and id % 1 == 0 then return ranges[math.floor(id/20)] end
+end
+
+local function number(n, low, high)
+    return type(n) == "number" and n >= low and n <= high
+end
+
+local function rgb(color)
+    if type(color) ~= "table" then return false end
+    local count = 0
+    for i, v in pairs(color) do
+        if not number(i, 1, 3) or i % 1 ~= 0 or not number(v, 0, 255) or v % 1 ~= 0 then return false end
+        count = count + 1
+    end
+    return count == 3
+end
+
+local function asset(path, prefix, suffix)
+    return type(path) == "string" and #path <= 128 and not path:find("//", 1, true)
+        and path:match("^" .. prefix .. "/[%w_/-]+" .. suffix .. "$")
+end
+
+local common = {id=true, base=true, price=true, name=true, icon=true}
+local options = {
+    badge={}, trail={rgb=true, width=true, material=true}, death={rgb=true},
+    hat={model=true, scale=true, height=true}, tag={rgb=true}
+}
+local function variant(row)
+    if type(row) ~= "table" then return end
+    local slot, base = shop.CustomSlot(row.id), shop.items[row.base]
+    if not slot or not base or base.slot ~= slot or base.base then return end
+    for key in pairs(row) do if not common[key] and not options[slot][key] then return end end
+    if not number(row.price, 1, 99999) or row.price % 1 ~= 0 or type(row.name) ~= "string"
+        or #row.name > 14 or not row.name:match("^%w[%w %-]*$") or row.name:match(" $") then return end
+    local tag = row.name:lower():gsub("[ %-]", "")
+    if slot == "tag" and (#row.name > 12 or tag:find("admin") or tag:find("staff")
+        or tag:find("owner") or tag:find("moderator") or tag == "mod") then return end
+    if row.rgb ~= nil and not rgb(row.rgb) then return end
+    if row.width ~= nil and not number(row.width, 2, 24) then return end
+    if row.scale ~= nil and not number(row.scale, 0.05, 1) then return end
+    if row.height ~= nil and not number(row.height, 0, 24) then return end
+    if row.icon ~= nil and not (asset(row.icon, "icon16", "%.png")
+        or asset(row.icon, "prop_hunt/shop", "%.png")) then return end
+    if row.material ~= nil and not (asset(row.material, "trails", "")
+        or asset(row.material, "prop_hunt/shop", "")) then return end
+    if row.model ~= nil and not asset(row.model, "models", "%.mdl") then return end
+    local item = {}
+    for key, value in pairs(base) do item[key] = value end
+    for key, value in pairs(row) do item[key] = value end
+    if CLIENT and ((row.model and not file.Exists(row.model, "GAME"))
+        or (row.material and not file.Exists("materials/" .. row.material .. ".vmt", "GAME"))
+        or (row.icon and not file.Exists("materials/" .. row.icon, "GAME"))) then
+        item.missing, item.icon = true, "icon16/error.png"
+    end
+    return item
+end
+
+-- Only the server reads a local file. Both sides install the same complete
+-- list once per map, in ID order, before reading custom ownership flags.
+shop.maxBytes = 16384
+function shop.InstallCustom(raw)
+    if shop.custom or type(raw) ~= "string" or #raw > shop.maxBytes
+        or not raw:match("^%s*%[") or raw:find("%z") then return false, "expected a JSON array" end
+    local rows = util.JSONToTable(raw)
+    if type(rows) ~= "table" or #rows > 100 then return false, "invalid or oversized catalog" end
+    for i in pairs(rows) do
+        if not number(i, 1, #rows) or i % 1 ~= 0 then return false, "invalid item index" end
+    end
+    local accepted, ids, labels = {}, {}, {}
+    -- Reject holes even when Lua counts past one in the decoded array.
+    for i = 1, #rows do
+        local item = variant(rows[i])
+        if not item then return false, "invalid item at row " .. i end
+        local label = item.name:lower()
+        if names[label] or labels[label] or ids[item.id] then return false, "duplicate at row " .. i end
+        labels[label], ids[item.id] = true, true
+        accepted[i] = item
+    end
+    table.sort(accepted, function(a, b) return a.id < b.id end)
+    for _, item in ipairs(accepted) do
+        for _, category in ipairs(shop.categories) do
+            if category.slot == item.slot then
+                category.items[#category.items+1] = item
+                register(category, item)
+                break
+            end
+        end
+    end
+    shop.custom = raw
+    return true, #accepted
 end

@@ -525,7 +525,7 @@ local third
 local function mixed(token)
     input={{16,token},{"float",0},{10,3},
         {"string","phe_taunts/sub/Short.ogg"},{16,9},
-        {"string","phe_taunts/sub/Short.WaV"},{16,15},
+        {"string","prop_hunt/taunts/sub/Short.WaV"},{16,15},
         {"string","phe_taunts/sub/Short.Mp3"},{16,32}}
     receivers.PH_TauntList()
     assert(#input==0)
@@ -536,7 +536,7 @@ mixed(62)
 visible(true,false,false)
 f.favorites:SetValue(false)
 assert(first.columns[1]=="sub/Short.ogg" and second.columns[1]=="sub/Short.WaV")
-assert(second.tooltip=="phe_taunts/sub/Short.WaV")
+assert(second.tooltip=="prop_hunt/taunts/sub/Short.WaV")
 assert(first.sort[1]=="sub/short.ogg" and second.sort[1]=="sub/short.wav")
 assert(third.columns[1]=="sub/Short.Mp3" and third.sort[1]=="sub/short.mp3")
 second.star:DoClick()
