@@ -77,3 +77,21 @@ Use a disposable local game copy with the default settings, both teams' taunts, 
 ```
 
 The script joins Props, resizes the host's disguise, opens TAB, requests taunts twice and checks the model picker before and after pressing Reload. Leave the menus alone until `[PH6QA] DONE`. Inspect the log for any `[PH6QA] FAIL` or Lua errors. Remove the test script and marker before using this copy for normal play.
+
+## Two-player LAN test
+
+**Phase 6.7 is in progress.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
+
+In round 2, the server recorded one active player on each side. The human spawned as a Prop and the bot as a Hunter. After hiding time, the Hunter was unlocked with four weapons. The second player's view and controls still need a human check.
+
+### Run with two people
+
+Use two separate game clients on the same LAN server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
+
+1. **Join and spectate.** Player A joins Props. Player B chooses Spectate with **F2**. Have A disguise and move while B uses **Jump** to cycle chase, first person and free roam. Check that B can see past the disguise in first person and that **TAB** hides the spectator panel.
+2. **Join late.** Once the team picker allows it, B joins Hunters during A's solo round. B should wait until the next round. Confirm the solo round awards no points and each player spawns once on opposite sides.
+3. **Compare both screens.** Check the role prompts, round number, timer, blindfold and Hunter release. Hold **TAB** on both clients and compare rosters and team scores. The bottom info bar should remain visible.
+4. **Test a moving disguise.** Replace an eligible object with **Alt+E**, move and turn. Compare the model and shadow from both views. After release, have the Hunter shoot the moving Prop. Compare damage, the elimination notice and the round result. Hunters should gain one team point.
+5. **Reverse roles.** Confirm one swap, then let the Prop survive until timeout. Both clients should show one point for Props and the previous point for Hunters.
+
+Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). Keep the separate stair, door, trap, selector and unstuck checks open until tested.

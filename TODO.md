@@ -18,7 +18,7 @@ The two-player LAN check is tracked under 1.8.
 - [x] 1.7 Verify map cleanup and round resets.
 - [ ] 1.8 Test multiplayer gameplay and fix remaining bugs.
   - [x] Run three rounds with six bots and verify late joins, spectator targets, scoring, disconnects and disguise health.
-  - [ ] Verify the HUD, spectator camera and team changes with two human clients on LAN.
+  - [ ] Verify the HUD, spectator camera and team changes in the [two-player LAN test](docs/phase6.md#two-player-lan-test).
 
 ## Phase 2 — Prop mechanics
 
@@ -188,7 +188,9 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 6.4 [Review server-side validation](docs/phase6.md#validation-and-lan-accounts). Check action senders, payload sizes, permissions and stale requests.
 - [x] 6.5 [Fix confirmed LAN account bugs](docs/phase6.md#validation-and-lan-accounts). Separate pending players and preserve their limits after authentication.
 - [x] 6.6 [Test multiple maps](docs/phase6.md#four-map-test). Run a four-bot round and 14 checks on each of four maps.
-- [ ] Test with real multiplayer sessions.
+- [ ] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test).
+  - [x] Verify the deployed build with one Steam client and one practice bot, including a late join, team swap and Hunter release.
+  - [ ] Play both roles with two human clients, compare their views and scores, and record the results for 1.8.
 - [ ] Test add-on compatibility.
 - [ ] Create gamemode branding and icons.
   - [ ] Use Garry's Mod's default Derma style for artwork on the GitHub repository and Steam Workshop pages.

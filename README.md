@@ -291,6 +291,10 @@ Run the [spawn](#round-spawns), [replacement](docs/disguises.md#replace-an-objec
 
 ## Multiplayer test
 
+For Phase 6.7, follow the [two-player LAN test](docs/phase6.md#two-player-lan-test) with two human players. It runs on the normal gamemode without a test script.
+
+### Automated bot test
+
 Use a disposable dedicated server with the two project add-ons, default settings and at least six slots. Copy [the multiplayer test](tests/multiplayer.lua) into that server's `garrysmod/lua/autorun/server/` directory only. Start it with these arguments.
 
 ```text
