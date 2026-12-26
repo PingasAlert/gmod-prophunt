@@ -194,8 +194,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 6.8 [Test add-on compatibility](docs/phase6.md#add-on-compatibility).
   - [x] Run 94 checks across seven dedicated server setups covering the standalone gamemode, developer menu, ULib, ULX and mounted content.
   - [x] Preserve an existing `ulx tauntmenu` command and handle delayed ULX loading.
-- [ ] Create gamemode branding and icons.
-  - [ ] Use Garry's Mod's default Derma style for artwork on the GitHub repository and Steam Workshop pages.
+- [x] 6.9 [Create gamemode branding and icons](docs/branding/README.md).
+  - [x] Use original in-game screenshots with a minimal Derma title for GitHub and the Steam Workshop.
+  - [x] Check the menu logo and the Hunter icon on light and dark backgrounds at both icon sizes.
 - [ ] Complete documentation and credits.
 - [ ] Prepare Workshop packaging.
+  - [ ] Remove the upstream Workshop ID from the distribution manifest before creating this project's own listing. Use the new ID for updates.
 - [ ] Release version 1.0.
