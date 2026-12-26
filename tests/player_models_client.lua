@@ -77,10 +77,11 @@ function gm:ShowHelp()
     self:AddPlayerModels(f,create("DScrollPanel",f.tabs),create("DTab",f.tabs))
 end
 
-local packet
+local packet, hooks = nil, {}
 local function read() return table.remove(packet,1) end
 local env=setmetatable({
     GM=gm,GAMEMODE=gm,TOP=1,vgui={Create=create},Vector=noop,Color=noop,CreateClientConVar=convar,
+    hook={Add=function(event,_,fn) hooks[event]=fn end},
     IsValid=function(v) return v and not v.removed end,RealTime=function() return clock end,
     GetGlobalBool=function(k) assert(k=="InGamemodeVote") return voting end,
     file={Exists=function(path,realm) assert(realm=="GAME") return path~="models/missing.mdl" end},
@@ -166,35 +167,68 @@ gm.PHMainMenu=nil
 handlers.PH_OpenModels()
 p=gm.PHMainMenu.models
 assert(p.prop.checked and sent==1 and p.pending)
+-- A response to an earlier panel cannot satisfy a delayed request.
+chunk(true,true,{addon})
+assert(not p.catalog and p.pending)
 clock=2
 timers[2].fn()
 timers[1].fn()
 assert(sent==2 and p.pending)
 chunk(true,true,{addon})
 assert(p.caption.text==addon[1] and writes==2)
+local function reopen()
+    gm.PHMainMenu=nil
+    gm:OpenPlayerModels()
+    return gm.PHMainMenu.models
+end
+local before=sent
+hooks.PHFeatureChanged("shop",false)
+for i=1,5 do
+    p=reopen()
+    assert(sent==before and not p.pending and p.list.lines[2].selected and p.caption.text==addon[1])
+end
+local exists=env.file.Exists
+env.file.Exists=function() return false end
+p=reopen()
+assert(sent==before and p.preview.hidden and p.status.text:find("missing on this computer"))
+env.file.Exists=exists
+account.hunterModel=""
+p=reopen()
+assert(sent==before and p.list.lines[1].selected and p.caption.text:find("Random") and writes==2)
+account.hunterModel=addon[1]
+p=reopen()
+assert(sent==before and not p.preview.hidden and p.list.lines[2].selected)
 p.list:Click(1)
 assert(vars.ph_hunter_model.value=="" and writes==3)
 clock=5
 p.reload:DoClick()
+assert(sent==before+1 and not p.catalog and p.pending)
 for i=1,1024,100 do
     local items={}
     for n=i,math.min(1024,i+99) do items[#items+1]={"Model "..n,"models/custom/m"..n..".mdl"} end
     chunk(i==1,i+99>=1024,items)
 end
 assert(#p.catalog==1025 and #p.list.lines==60 and p.next.enabled and not p.prev.enabled)
+for i=1,5 do
+    clock=clock+2 -- Each opening is outside the request cooldown.
+    p=reopen()
+    assert(#p.catalog==1025 and #p.list.lines==60 and sent==before+1)
+end
 p.next:DoClick()
 assert(p.page==2 and p.list.lines[1].entry.key=="Model 60")
 search(p,"custom/M1024.")
 assert(p.page==1 and #p.list.lines==1)
 p.list:Click(1)
 assert(vars.ph_hunter_model.value=="Model 1024")
-clock=8
+clock=clock+2
 p.reload:DoClick()
 chunk(true,false,{addon})
 timers[#timers].fn()
 assert(not p.pending and p.reload.enabled and p.status.text:find("Could not load"))
-clock=10
-p.reload:DoClick()
+chunk(false,true,{addon})
+clock=clock+2
+p=reopen()
+assert(p.pending and not p.catalog and sent==before+3)
 chunk(true,true,{})
 assert(#p.catalog==1 and p.status.text:find("Using Random") and vars.ph_hunter_model.value=="Model 1024")
 
@@ -203,15 +237,16 @@ assert(#p.catalog==1 and p.status.text:find("Using Random") and vars.ph_hunter_m
 local old=p
 account={hunterModel=addon[1], propUseHunter=false}
 gm.PHMainMenu=nil
-clock=12
+clock=clock+2
 gm:OpenPlayerModels()
 p=gm.PHMainMenu.models
+assert(p.pending and not p.catalog and sent==before+4)
 chunk(true,true,{addon,{"missing","models/missing.mdl"}})
 assert(p.list.lines[2].selected and p.caption.text==addon[1] and not p.prop.checked)
 p.list:Click(3)
 assert(p.list.lines[2].selected and p.status.text:find("unavailable"))
 old.prop:OnChange(true)
-clock=14
+clock=clock+2
 p.reload:DoClick()
 chunk(true,true,{})
 assert(p.status.text:find("Using Random") and account.hunterModel==addon[1])
@@ -219,4 +254,45 @@ assert(account.propUseHunter==false and vars.ph_prop_use_hunter_model:GetBool())
 assert(vars.ph_hunter_model.value=="Model 1024" and writes==4 and updates==4)
 p.list:Click(1)
 assert(account.hunterModel=="" and vars.ph_hunter_model.value=="" and updates==5)
+
+-- A complete fresh response is required after every model lifecycle change.
+local function fresh()
+    clock=clock+2
+    local last=sent
+    local panel=reopen()
+    assert(sent==last+1 and panel.pending and not panel.catalog)
+    return panel
+end
+p=fresh()
+chunk(true,true,{addon,addon})
+p=fresh()
+chunk(true,true,{addon,{"bad;key","models/bad.mdl"}})
+p=fresh()
+chunk(true,false,{addon})
+chunk(false,true,{{"other","models/other.mdl"}})
+p=fresh()
+chunk(true,false,{addon})
+chunk(true,true,{addon})
+assert(not p.pending and not p.catalog and p.reload.enabled)
+p=fresh()
+chunk(true,true,{addon})
+assert(reopen().catalog==p.catalog)
+gm.disabled=true
+hooks.PHFeatureChanged("models",false)
+gm.disabled=false
+hooks.PHFeatureChanged("models",true)
+p=fresh()
+chunk(true,true,{addon})
+hooks.OnReloaded()
+assert(not p.catalog and #p.list.lines==0 and p.reload.enabled)
+p=fresh()
+chunk(true,true,{addon})
+hooks.InitPostEntity()
+p=fresh()
+chunk(true,false,{addon})
+hooks.OnReloaded()
+chunk(false,true,{{"other","models/other.mdl"}})
+assert(not p.pending and not p.catalog and #p.list.lines==0)
+p=fresh()
+assert(writes==5 and updates==5)
 print("PASS player model selection, search, chunking, preview guards, archives, timing, resize and recovery")

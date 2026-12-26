@@ -12,6 +12,7 @@ local manualPlayed = installAutoTaunts(access)
 
 util.AddNetworkString("PH_TauntOpen")
 util.AddNetworkString("PH_TauntList")
+util.AddNetworkString("PH_TauntReuse")
 util.AddNetworkString("PH_TauntPlay")
 util.AddNetworkString("PH_TauntWait")
 
@@ -28,7 +29,7 @@ local function remaining(pl)
     return math.max(0, (pl.PHNextTaunt or 0) - CurTime())
 end
 
-function GM:OpenTauntMenu(pl)
+function GM:OpenTauntMenu(pl, cachedToken)
     if not IsValid(pl) or not pl:IsPlayer() or CurTime() < (pl.PHNextTauntOpen or 0) then return end
     pl.PHNextTauntOpen = CurTime() + 0.6
     local allowed, reason = eligible(pl)
@@ -38,20 +39,28 @@ function GM:OpenTauntMenu(pl)
     local token = (pl.PHLastTauntToken or 0) % 65535 + 1
     pl.PHLastTauntToken = token
     local choices = access.manual(pl:Team())
+    -- A client can only reuse the exact list from its own current offer.
+    -- The server still issues a new token and computes the remaining cooldown.
+    local prior = pl.PHTauntOffer
+    local reuse = prior and prior.token == cachedToken and prior.team == pl:Team()
+        and prior.round == self.PHRoundGeneration and prior.catalog == choices
     pl.PHTauntOffer = {token=token, team=pl:Team(), round=self.PHRoundGeneration, catalog=choices}
-    net.Start("PH_TauntList")
+    net.Start(reuse and "PH_TauntReuse" or "PH_TauntList")
     net.WriteUInt(token, 16)
     net.WriteFloat(remaining(pl))
-    net.WriteUInt(#choices, 10)
-    for _, sound in ipairs(choices) do
-        net.WriteString(sound.path)
-        net.WriteUInt(math.floor(sound.duration * 10 + 0.5), 16)
+    if not reuse then
+        net.WriteUInt(#choices, 10)
+        for _, sound in ipairs(choices) do
+            net.WriteString(sound.path)
+            net.WriteUInt(math.floor(sound.duration * 10 + 0.5), 16)
+        end
     end
     net.Send(pl)
 end
 
 net.Receive("PH_TauntOpen", function(bits, pl)
-    if bits == 0 then GAMEMODE:OpenTauntMenu(pl) end
+    if bits ~= 0 and bits ~= 16 then return end
+    GAMEMODE:OpenTauntMenu(pl, bits == 16 and net.ReadUInt(16) or nil)
 end)
 concommand.Add("ph_tauntmenu", function(pl) GAMEMODE:OpenTauntMenu(pl) end)
 hook.Add("PlayerSay", "PH_TauntMenu", function(pl, text)

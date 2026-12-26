@@ -313,7 +313,7 @@ local function addActions(frame, gm)
     frame.taunts = button(frame, "Taunts", "sound", function()
         if frame.joining or not canTaunt(LocalPlayer()) then return end
         frame:Close()
-        RunConsoleCommand("ph_tauntmenu")
+        gm:RequestTauntMenu()
     end)
 end
 

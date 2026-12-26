@@ -109,6 +109,7 @@ local function newClient()
     function gm:PropHuntTeamChoice() return true end
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
     function gm:ShowMapVote() record("ballot") end
+    function gm:RequestTauntMenu() record("taunt request") end
     function gm:OpenSprays() record("sprays") end
     local env=setmetatable({
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
@@ -353,7 +354,7 @@ expect("")
 assert(not visible(refresh(gm).selector))
 assert(visible(f.taunts))
 f.taunts:DoClick()
-expect("ph_tauntmenu")
+expect("taunt request")
 gm:ShowHelp()
 f=refresh(gm)
 me.id,me.dead=P,true

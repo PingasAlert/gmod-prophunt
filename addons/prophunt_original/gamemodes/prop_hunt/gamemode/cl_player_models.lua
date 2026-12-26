@@ -87,54 +87,18 @@ local function filter(panel)
 end
 
 local function valid(key, path)
+    if type(key) ~= "string" or type(path) ~= "string" then return false end
     local lower = path:lower()
     return #key <= 127 and key:find("%S") and not key:find('[%c/\\;"]') and not key:lower():match("%.mdl$")
         and #path <= 240 and lower:match("^models/.+%.mdl$") and lower ~= "models/error.mdl"
         and not path:find('[%c\\:*?"<>|;]') and not path:find("//", 1, true)
-        and not path:find("/../", 1, true) and not path:find("/./", 1, true)
+        and not path:find("..", 1, true) and not path:find("/./", 1, true)
 end
 
-local function failed(panel)
-    panel.pending, panel.chunks = nil, nil
-    panel.reload:SetEnabled(true)
-    panel.count:SetText("Reload to try again.")
-    status(panel, "Could not load the server's models.")
-end
-
-local function request(panel)
-    if panel ~= current() or panel.pending then return end
-    local ticket = {}
-    panel.pending = ticket
-    panel.reload:SetEnabled(false)
-    panel.count:SetText("Loading models...")
-    local function send()
-        if panel ~= current() or panel.pending ~= ticket then return end
-        nextRequest = RealTime() + 1.1
-        net.Start("PH_RequestModels")
-        net.SendToServer()
-        timer.Simple(8, function()
-            if panel == current() and panel.pending == ticket then failed(panel) end
-        end)
-    end
-    local delay = nextRequest - RealTime()
-    if delay > 0 then timer.Simple(delay, send) else send() end
-end
-
-net.Receive("PH_PlayerModels", function()
-    local panel = current()
-    if not panel or not panel.pending then return end
-    local first, final, count = net.ReadBool(), net.ReadBool(), net.ReadUInt(8)
-    if first then panel.chunks = {random} end
-    if not panel.chunks then return end
-    if count > 100 or #panel.chunks + count > 1025 then failed(panel) return end
-    for i = 1, count do
-        local key, path = net.ReadString(), net.ReadString()
-        if valid(key, path) then
-            panel.chunks[#panel.chunks+1] = {key=key, name=key, path=path}
-        end
-    end
-    if not final then return end
-    panel.catalog, panel.pending, panel.chunks = panel.chunks, nil, nil
+-- Only server entries are reusable. Rebuild each panel against the current
+-- account preferences and the files mounted on this computer.
+local function show(panel, catalog)
+    panel.catalog, panel.pending = catalog, nil
     panel.reload:SetEnabled(true)
     filter(panel)
     local saved = savedHunter()
@@ -151,6 +115,90 @@ net.Receive("PH_PlayerModels", function()
     -- Keep an unavailable preference intact for the next server.
     preview(panel, random)
     status(panel, "Your saved model isn't on this server. Using Random.")
+end
+
+local function invalidate()
+    GAMEMODE.PHModelCatalog = nil
+    local frame = GAMEMODE.PHMainMenu
+    local panel = IsValid(frame) and frame.models
+    if not IsValid(panel) or not (panel.catalog or panel.pending) then return end
+    panel.pending, panel.catalog, panel.matches = nil, nil, nil
+    panel.list:Clear()
+    panel.preview:SetVisible(false)
+    panel.caption:SetText("")
+    panel.prev:SetEnabled(false)
+    panel.next:SetEnabled(false)
+    panel.reload:SetEnabled(true)
+    panel.count:SetText("Reload to refresh models.")
+end
+hook.Add("InitPostEntity", "PH_ModelCatalog", function()
+    nextRequest = 0
+    invalidate()
+end)
+hook.Add("OnReloaded", "PH_ModelCatalog", invalidate)
+hook.Add("PHFeatureChanged", "PH_ModelCatalog", function(key)
+    if key == "models" then invalidate() end
+end)
+
+local function failed(panel)
+    panel.pending = nil
+    panel.reload:SetEnabled(true)
+    panel.count:SetText("Reload to try again.")
+    status(panel, "Could not load the server's models.")
+end
+
+local function request(panel, reload)
+    if panel ~= current() or panel.pending then return end
+    if reload then invalidate() end
+    if GAMEMODE.PHModelCatalog then return show(panel, GAMEMODE.PHModelCatalog) end
+    local ticket = {}
+    panel.pending = ticket
+    panel.reload:SetEnabled(false)
+    panel.count:SetText("Loading models...")
+    local function send()
+        if panel ~= current() or panel.pending ~= ticket then return end
+        nextRequest = RealTime() + 1.1
+        ticket.sent = true
+        net.Start("PH_RequestModels")
+        net.SendToServer()
+        timer.Simple(8, function()
+            if panel == current() and panel.pending == ticket then failed(panel) end
+        end)
+    end
+    local delay = nextRequest - RealTime()
+    if delay > 0 then timer.Simple(delay, send) else send() end
+end
+
+net.Receive("PH_PlayerModels", function()
+    local panel = current()
+    local ticket = panel and panel.pending
+    if not ticket or not ticket.sent then return end
+    local first, final, count = net.ReadBool(), net.ReadBool(), net.ReadUInt(8)
+    if first then
+        if ticket.entries then return failed(panel) end
+        ticket.entries, ticket.seen, ticket.total = {random}, {}, 0
+    elseif not ticket.entries then
+        return
+    end
+    ticket.total = ticket.total + count
+    if count > 100 or ticket.total > 1024 or (count == 0 and not (first and final)) then
+        return failed(panel)
+    end
+    -- The server fills every non-final batch. Keep the old filtered display
+    -- for malformed replies, but don't let one replace a future request.
+    if count == 0 or (not final and count ~= 100) then ticket.invalid = true end
+    for i = 1, count do
+        local key, path = net.ReadString(), net.ReadString()
+        if valid(key, path) and not ticket.seen[key] then
+            ticket.seen[key] = true
+            ticket.entries[#ticket.entries+1] = {key=key, name=key, path=path}
+        else
+            ticket.invalid = true
+        end
+    end
+    if not final then return end
+    if not ticket.invalid then GAMEMODE.PHModelCatalog = ticket.entries end
+    show(panel, ticket.entries)
 end)
 
 local function label(parent, text, bold)
@@ -202,7 +250,7 @@ function GM:AddPlayerModels(frame, controls, tab)
         panel.search:SetText("")
         filter(panel)
     end)
-    panel.reload = button(panel, "arrow_rotate_clockwise", "Reload server models", function() request(panel) end)
+    panel.reload = button(panel, "arrow_rotate_clockwise", "Reload server models", function() request(panel, true) end)
     panel.list = vgui.Create("DListView", panel)
     panel.list:SetMultiSelect(false)
     panel.list:SetSortable(false)

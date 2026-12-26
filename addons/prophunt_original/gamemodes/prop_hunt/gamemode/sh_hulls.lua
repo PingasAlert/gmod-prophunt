@@ -16,13 +16,27 @@ end
 -- Send exact dimensions to the owner for movement prediction. Use the same
 -- ordered channel for resets so an old resize cannot follow a respawn.
 local channel = "PH_PlayerHull"
+local compact = "PH_HullCompact"
 if CLIENT then
-    net.Receive(channel, function()
+    hook.Add("InitPostEntity", compact, function()
+        if util.NetworkStringToID(compact) == 0 then return end
+        net.Start(compact)
+        net.SendToServer()
+    end)
+    net.Receive(channel, function(bits)
         local pl = LocalPlayer()
         if not IsValid(pl) then return end
         local high
         if net.ReadBool() then
-            high = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat())
+            if bits == 31 then
+                high = Vector(net.ReadUInt(10) / 4, net.ReadUInt(10) / 4, net.ReadUInt(10) / 2)
+            elseif bits == 97 then
+                high = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat())
+            else
+                return
+            end
+        elseif bits ~= 1 then
+            return
         end
         apply(pl, high)
     end)
@@ -30,12 +44,24 @@ if CLIENT then
 end
 
 util.AddNetworkString(channel)
+util.AddNetworkString(compact)
+-- An older connected client still needs the original three floats after a
+-- server Lua refresh. The capability message carries no dimensions.
+net.Receive(compact, function(bits, pl)
+    if bits == 0 and IsValid(pl) then pl.PHCompactHull = true end
+end)
 local function sync(pl, high)
     apply(pl, high)
     if pl:IsBot() then return end
     net.Start(channel)
     net.WriteBool(high ~= nil)
-    if high then
+    -- span() rounds full dimensions to half units. X and Y are half
+    -- extents, so these integers preserve every step exactly.
+    if high and pl.PHCompactHull and high.x < 256 and high.y < 256 and high.z < 512 then
+        net.WriteUInt(high.x * 4, 10)
+        net.WriteUInt(high.y * 4, 10)
+        net.WriteUInt(high.z * 2, 10)
+    elseif high then
         net.WriteFloat(high.x)
         net.WriteFloat(high.y)
         net.WriteFloat(high.z)

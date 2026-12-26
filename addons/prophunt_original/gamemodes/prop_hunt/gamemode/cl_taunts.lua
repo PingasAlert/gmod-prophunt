@@ -1,6 +1,7 @@
 -- Manual controls from the custom ULX Taunt Menu, using stock Derma.
 local keys = GM.PHKeys
 local nextOpen = 0
+local cached
 
 local function eligible(pl)
     if not GAMEMODE:FeatureEnabled("taunts") then return false end
@@ -270,7 +271,18 @@ local function layout(frame)
     place(frame.cancel, w-92, h-37, 84, 28)
 end
 
-local function open(token, wait, count)
+function GM:RequestTauntMenu()
+    if not eligible(LocalPlayer()) or CurTime() < nextOpen then return end
+    nextOpen = CurTime() + 0.6
+    net.Start("PH_TauntOpen")
+    if cached and cached.side == LocalPlayer():Team() and cached.round == GetGlobalInt("RoundNumber", 0)
+        and util.NetworkStringToID("PH_TauntReuse") ~= 0 then
+        net.WriteUInt(cached.token, 16)
+    end
+    net.SendToServer()
+end
+
+local function open(token, wait, clips)
     if not eligible(LocalPlayer()) then return end
     if IsValid(GAMEMODE.PHTauntMenu) then GAMEMODE.PHTauntMenu:Close() end
     local frame = vgui.Create("DFrame")
@@ -279,7 +291,10 @@ local function open(token, wait, count)
     frame:SetVisible(false)
     frame.side, frame.round = LocalPlayer():Team(), GetGlobalInt("RoundNumber", 0)
     frame.token, frame.readyAt, frame.pendingUntil = token, CurTime() + wait, 0
-    frame.empty = count == 0
+    frame.empty = #clips == 0
+    -- Keep only immutable clip metadata. Rebuild controls and read current
+    -- preferences even if the server confirms that the list is unchanged.
+    cached = {token=token, side=frame.side, round=frame.round, clips=clips}
     frame:SetSkin("Default")
     frame:SetScreenLock(true)
     frame:SetIcon("icon16/sound.png")
@@ -296,8 +311,8 @@ local function open(token, wait, count)
     list:AddColumn("Favorite"):SetFixedWidth(68)
     addFilters(frame)
     local byName, names = {}, {}
-    for i = 1, count do
-        local path, tenths = net.ReadString(), net.ReadUInt(16)
+    for i, clip in ipairs(clips) do
+        local path, tenths = clip.path, clip.tenths
         local fileName = path:gsub("^phe_taunts/", "")
         names[i] = fileName
         local name = fileName:sub(1, -5):gsub("_", " ")
@@ -355,7 +370,17 @@ end
 
 net.Receive("PH_TauntList", function()
     local token, wait, count = net.ReadUInt(16), net.ReadFloat(), net.ReadUInt(10)
-    open(token, wait, count)
+    cached = nil
+    local clips = {}
+    for i = 1, count do
+        clips[i] = {path=net.ReadString(), tenths=net.ReadUInt(16)}
+    end
+    open(token, wait, clips)
+end)
+
+net.Receive("PH_TauntReuse", function()
+    if not cached or cached.side ~= LocalPlayer():Team() or cached.round ~= GetGlobalInt("RoundNumber", 0) then return end
+    open(net.ReadUInt(16), net.ReadFloat(), cached.clips)
 end)
 
 net.Receive("PH_TauntWait", function()
@@ -366,8 +391,10 @@ net.Receive("PH_TauntWait", function()
 end)
 
 net.Receive("PH_TauntReset", function()
+    local token = net.ReadUInt(16)
+    if cached and cached.token == token then cached = nil end
     local frame = GAMEMODE.PHTauntMenu
-    if not IsValid(frame) or net.ReadUInt(16) ~= frame.token then return end
+    if not IsValid(frame) or token ~= frame.token then return end
     frame:Close()
     chat.AddText("Taunt access changed. Reopen the Taunt Menu.")
 end)
@@ -400,9 +427,7 @@ hook.Add("Think", "PH_TauntKey", function()
     if not pressed or (IsValid(frame) and vgui.GetKeyboardFocus() == frame.search) then return end
     if IsValid(frame) then
         if frame.pinned then setPinned(frame, false) else frame:Close() end
-    elseif eligible(LocalPlayer()) and not vgui.CursorVisible() and CurTime() >= nextOpen then
-        nextOpen = CurTime() + 0.6
-        net.Start("PH_TauntOpen")
-        net.SendToServer()
+    elseif not vgui.CursorVisible() then
+        GAMEMODE:RequestTauntMenu()
     end
 end)

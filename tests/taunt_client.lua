@@ -84,6 +84,7 @@ local cookie={
     end
 }
 local util={
+    NetworkStringToID=function(name) assert(name=="PH_TauntReuse") return 1 end,
     JSONToTable=function(value) return copy(objects[value]) end,
     TableToJSON=function(t)
         local id="snapshot"..(writes+1)
@@ -335,8 +336,13 @@ assert(not valid(f) and #sent==0,"remapped key closes the open menu")
 press("C")
 assert(#sent==0,"old key reopened the menu")
 press("BACKSPACE")
-expect("PH_TauntOpen")
-f=open(61,0)
+expect("PH_TauntOpen,16/50")
+input={{16,61},{"float",0}}
+receivers.PH_TauntReuse()
+tick()
+f=gm.PHTauntMenu
+assert(f.token==61 and #input==0 and #f.list.Lines==2)
+assert(f.list.Lines[2].fileName=="sub/Short.ogg" and f.list.Lines[2].sort[2]==9)
 assert(preferenceWrites==4 and f.pitch:GetValue()==123)
 assert(not f.pinned and not f.selected and not f.play:IsEnabled())
 assert(f.list.Sorted[1].tauntIndex==2 and f.list.Columns[2].descending)
@@ -358,6 +364,8 @@ enabled,binding=true,"C"
 me.side=1
 press()
 expect("PH_TauntOpen")
+receivers.PH_TauntReuse()
+assert(not valid(gm.PHTauntMenu),"ignore an old compact response after switching roles")
 f=open(51,2)
 assert(f.list.Sorted[1].tauntIndex==1 and f.list.Columns[2].descending==false)
 row=f.list.Lines[1]

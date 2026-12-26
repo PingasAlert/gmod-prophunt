@@ -34,19 +34,26 @@ local function player()
 end
 local server, client = player(), player()
 local roster = {server}
-local channel, receive, buffer
+local receivers, buffer, bits, ready = {}
 local sends, traces, blocked = 0, 0, false
 local net = {}
-function net.Receive(name, fn) channel,receive=name,fn end
-function net.Start(name) assert(name==channel) buffer={} end
-function net.WriteBool(b) buffer[1]=b end
+function net.Receive(name, fn) receivers[name]=fn end
+function net.Start(name) assert(receivers[name]) buffer,bits={},0 end
+function net.SendToServer() receivers.PH_HullCompact(bits,server) end
+function net.WriteBool(b) buffer[1]=b bits=bits+1 end
 function net.ReadBool() return table.remove(buffer,1) end
-function net.WriteFloat(n) buffer[#buffer+1]=string.pack("f",n) end
+function net.WriteFloat(n) buffer[#buffer+1]=string.pack("f",n) bits=bits+32 end
 function net.ReadFloat() return (string.unpack("f",table.remove(buffer,1))) end
+function net.WriteUInt(n,b)
+    assert(b==10 and n>0 and n<1024 and n%1==0)
+    buffer[#buffer+1]=n
+    bits=bits+b
+end
+function net.ReadUInt(b) assert(b==10) return table.remove(buffer,1) end
 function net.Send(pl)
     assert(pl==server)
     sends=sends+1
-    receive()
+    receivers.PH_PlayerHull(bits)
     assert(#buffer==0 and client.low==pl.low and client.high==pl.high)
     assert(client.duckLow==pl.low and client.duckHigh==pl.high)
     assert(client.PHHullHeight==pl.PHHullHeight)
@@ -67,7 +74,9 @@ local function loadRealm(isClient)
         LocalPlayer=function() return client end, IsValid=function(p) return p~=nil end,
         math=setmetatable({Clamp=function(n,a,b) return math.min(b,math.max(a,n)) end},{__index=math}),
         player={Iterator=function() return ipairs(roster) end},
-        util={AddNetworkString=noop,IsValidModel=function(m) return m~="models/missing.mdl" end,
+        hook={Add=function(event, name, fn) assert(event=="InitPostEntity") ready=fn end},
+        util={AddNetworkString=noop,NetworkStringToID=function() return 1 end,
+            IsValidModel=function(m) return m~="models/missing.mdl" end,
             TraceHull=trace,TraceLine=function(t)
             assert(t.filter(server.ph_prop) and not t.filter(server))
             return {Entity=server.ph_prop,HitPos=server:GetPos()+Vector(0,0,22)}
@@ -119,6 +128,11 @@ assert(not server.PHOwnerCollision.customBox and not server.PHOwnerCollision.cus
 assert(server.PHOwnerCollision.scale==Vector(1,1,1))
 assert(prop.pos==Vector(5,12,39) and server.hp==75)
 assert(client.low==Vector(-10,-20,0) and client.high==Vector(10,20,30))
+assert(bits==97, "legacy player still gets floats")
+receivers.PH_HullCompact(1,server)
+assert(not server.PHCompactHull)
+ready()
+assert(server.PHCompactHull)
 gm:UpdatePropPose(server,prop,0)
 assert(sends==1 and traces==2,"stationary disguise should not retrace or resend")
 blocked=true
@@ -129,12 +143,12 @@ gm:UpdatePropPose(server,prop,90)
 assert(sends==2 and prop.ang.y==90 and client.high==Vector(20,10,30))
 assert(math.abs(prop.pos.x-18)<0.001 and math.abs(prop.pos.y-15)<0.001)
 gm:UpdatePropPose(server,prop,45)
-assert(client.high==Vector(21.25,21.25,30) and sends==3)
+assert(client.high==Vector(21.25,21.25,30) and sends==3 and bits==31)
 gm:UpdatePropPose(server,prop,45.01)
 assert(sends==3,"small turns within rounding tolerance should not resend")
 client.PHOrbit={p=10,y=80}
 gm:ResetPropHull(server)
-assert(sends==4 and not client.high and not client.PHHullHeight and not client.PHOrbit)
+assert(sends==4 and bits==1 and not client.high and not client.PHHullHeight and not client.PHOrbit)
 local other=player()
 roster[2]=other
 function other:Alive() return true end
@@ -167,6 +181,24 @@ assert(gm:TryPropDisguise(server,source) and prop.PHShape.yaw==90,"unlocked copy
 server.usesNewRotation,server.bodyYaw=false,45
 assert(gm:TryPropDisguise(server,source) and prop.PHShape.yaw==45,"disabled copy follows body")
 server.usesNewRotation,server.yaw=true,0
+-- Test both ends of the compact range and large custom models. The
+-- simulated receiver checks every standing and crouching hull exactly.
+local function dimensions(x,y,z,expected)
+    assert(gm:ApplyDisguiseShape(server, source:GetModel(), 0, Vector(0,0,0), Vector(x,y,z), 25000))
+    assert(client.high==Vector(x/2,y/2,z) and bits==expected)
+end
+dimensions(1,1,1,31)
+dimensions(511.5,511.5,511.5,31)
+dimensions(512,2,1,97)
+dimensions(2,512,1,97)
+dimensions(3,4,512,97)
+assert(gm:TryPropDisguise(server,source))
+local first=sends
+for yaw=1,360 do
+    gm:UpdatePropPose(server,prop,yaw)
+    assert(bits==31)
+end
+print(("Full turn: %d updates, %d hull payload bits instead of %d"):format(sends-first,(sends-first)*31,(sends-first)*97))
 print("PASS offset model, blocked turns, matching client/server hulls, resize messages and reset")
 
 -- Exercise the actual damage handler between changes, including a lethal

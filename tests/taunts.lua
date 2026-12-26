@@ -119,8 +119,14 @@ play(hunter, hunterToken, 1, 255)
 waitFor(hunter, hunterToken, 2)
 assert(plays[2].source == hunter and plays[2].pitch == 255 and plays[2].sound == catalog[1].path)
 now = now + 1
-recv.PH_TauntOpen(0, prop)
-local nextToken = list(prop, 1)
+input = {{16,token}}
+recv.PH_TauntOpen(15, prop)
+recv.PH_TauntOpen(17, prop)
+assert(#messages == 0 and #input == 1)
+recv.PH_TauntOpen(16, prop)
+local reused = received("PH_TauntReuse", prop, 1)
+local nextToken = assert(tonumber(reused[1]:match("^16/(%d+)$")))
+assert(#reused == 2 and #input == 0, "no catalog data on a matching reopen")
 assert(nextToken ~= token)
 now = now + 1
 play(prop, token, 1, 100)
@@ -197,6 +203,16 @@ catalog = {old[2], old[1]}
 loadMenu()
 play(prop, token, 1, 100)
 assert(#plays == 3 and #messages == 0)
+-- Same size, different row order. A token alone cannot authorize reuse.
+now=now+1
+input={{16,token}}
+recv.PH_TauntOpen(16, prop)
+local reordered = received("PH_TauntList", prop, 0)
+assert(reordered[4] == catalog[1].path and reordered[6] == catalog[2].path)
+now=now+1
+input={{16,token}}
+recv.PH_TauntOpen(16, prop)
+assert(#received("PH_TauntList", prop, 0) == 7, "old token needs a full list")
 catalog = {}
 loadMenu()
 now = now + 1
