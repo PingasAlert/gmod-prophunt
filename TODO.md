@@ -182,12 +182,12 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ## Phase 6 — Optimization and release
 
-- [ ] Optimize networking.
-- [ ] Optimize server performance.
-- [ ] Optimize client performance.
-- [ ] Review server-side validation.
-- [ ] Resolve known bugs.
-- [ ] Test multiple maps.
+- [x] 6.1 [Optimize networking](docs/phase6.md#networking). Send exact compact hull dimensions and reuse unchanged taunt and player model lists.
+- [x] 6.2 [Optimize server performance](docs/phase6.md#server-and-client-work). Reduce class lookups and share round checks across the unstuck scan.
+- [x] 6.3 [Optimize client performance](docs/phase6.md#server-and-client-work). Skip unchanged scoreboard writes and reuse trail colors.
+- [x] 6.4 [Review server-side validation](docs/phase6.md#validation-and-lan-accounts). Check action senders, payload sizes, permissions and stale requests.
+- [x] 6.5 [Fix confirmed LAN account bugs](docs/phase6.md#validation-and-lan-accounts). Separate pending players and preserve their limits after authentication.
+- [x] 6.6 [Test multiple maps](docs/phase6.md#four-map-test). Run a four-bot round and 14 checks on each of four maps.
 - [ ] Test with real multiplayer sessions.
 - [ ] Test add-on compatibility.
 - [ ] Create gamemode branding and icons.

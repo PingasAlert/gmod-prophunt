@@ -1,0 +1,79 @@
+# Phase 6 test report
+
+These results cover the original Hide'n'Seek gamemode. The comparison starts at Phase 5.12, commit `46234c4`. The map files and LAN rotation stay unchanged.
+
+## Networking
+
+The Prop owner's collision hull already rounds full dimensions outward to the nearest half unit. A compatible client can reconstruct each horizontal half extent in quarter units and the height in half units. Three 10-bit integers and a presence flag carry the same dimensions as the previous three floats and flag. The server still chooses the dimensions and sends each accepted change on the same reliable channel.
+
+- A resize uses **31 payload bits** instead of 97. Reset stays at one bit. Clients that have yet to advertise support and props with any full dimension at least 512 units use the original format.
+- In [the hull simulation](../tests/hulls.lua), a full turn in one-degree steps produced 328 changes, with 10,168 payload bits instead of 31,816. The test compares both standing and crouching hulls after every update.
+- F1 and the taunt shortcut can include the previous 16-bit token. The server checks the player's current offer, role, round and exact catalog before replying with a fresh token and cooldown. A stale token, changed list or fresh request gets the full list. The server still checks every playback request.
+- Reopening the model picker on the same map reuses a complete validated list. The picker checks the current preference and local preview again. **Reload** requests a fresh list. Changing model availability through the feature switch, reconnecting or reloading Lua drops the cache. Six simulated openings with 1,024 models used 11 response batches instead of 66.
+
+Payload counts exclude message names, protocol headers and transport compression.
+
+### Local game measurements
+
+All nine checks passed on a 64-bit Garry's Mod listen server at 1280×720 with ULX, ULib and the LAN sound pack. The client and server both reported a pop-can hull with upper bounds of `(2, 2.25, 7.5)` and the client received a 31-bit resize. TAB displayed the player's name and left room for the bottom HUD.
+
+| Action | First response | Repeat response |
+| --- | ---: | ---: |
+| Open the 120-sound Taunt Menu | 33,618 bits | 48 bits for a new token and cooldown |
+| Open the model picker | 28,130 bits in one batch | No new batch. Pressing Reload requested the full list once. |
+
+The model list is fixed for the map. Its messages carry batch boundaries without request IDs. The client discards incomplete lists and waits until it sends a request before accepting replies. A complete delayed reply from a previous request can still supply the same map's list.
+
+## Server and client work
+
+The Lua tests exercise fixed workloads and count calls. Frame rate and tick time depend on the machine and map.
+
+| Workload | Phase 5.12 | Phase 6 | Behavior checked |
+| --- | ---: | ---: | --- |
+| [32 players over 66 ticks](../tests/server_think.lua) | 4,224 class lookups | 2,112 | 2,112 class callbacks and the time limit |
+| [32 players over four unstuck scans](../tests/unstuck.lua) | 580 shared checks | 20 | 128 individual hull probes |
+| [40 stable scoreboard refreshes with 16 players](../tests/scoreboard.lua) | 15,160 position, size and text writes | 0 | A ping change still updates its label. Death and respawn still change row opacity. |
+| [240 frames with one moving Prop and 15 unequipped players](../tests/shop_wearables.lua) | 2,599 trail color allocations | 1 | The same beam vertices, fade and visibility rules |
+
+## Validation and LAN accounts
+
+The review covered selector actions, class and team requests, voting, ULX and F1 permissions, developer settings, player preferences, taunt access, dice, sprays and shop transactions. Selector open, replace and reset require an empty request. Choosing a prop takes exactly one 16-bit ID. Invalid callers and malformed class requests are ignored. The server still validates the requested class against the player's team.
+
+The [account check](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_accounts.lua) excludes bots and missing, malformed or all-zero Steam IDs from persistent records. Until Steam supplies an ID, each player has separate selector uses, dice state and spray cooldowns. On authentication, earlier selector uses count once, the later cooldown wins and existing role-specific dice bags survive. GPoints and saved preferences require a usable account ID.
+
+## Four-map test
+
+An isolated dedicated server with ULX and ULib loaded the following maps in sequence. Each ran 14 checks with two Hunters and two Props. **All 56 checks passed.** They covered the eligible map pool, waiting for players, the shop override, team balance, standing hulls, Hunter release and loadout, both taunt lists, selector access and a watermelon disguise with a smaller hull.
+
+| Map | In the vote | Points Shop | Result |
+| --- | --- | --- | --- |
+| `gm_construct` | No | Off by map override | 14/14 |
+| `ph_gonko` | Yes | On | 14/14 |
+| `ph_gonkoback` | Yes | On | 14/14 |
+| `gm_flatgrass` | No | On | 14/14 |
+
+Both Prop Hunt maps logged missing ceiling material includes and animation sequences. The test server also failed to create physics objects for some models on `ph_gonkoback`. The checks above cover gamemode behavior. They leave visual asset completeness and human multiplayer playtesting open.
+
+Separate dedicated runs passed 18 [unstuck checks](../tests/unstuck_server.lua), 14 [dice checks](../tests/dice_server.lua) and 34 [multiplayer checks](../tests/multiplayer.lua). The multiplayer fixture played three rounds with bots. It covered late joins, observers, damage, scoring, disconnects and a draw.
+
+### Repeat the dedicated test
+
+1. Use a disposable server with the four maps above, the original gamemode and a taunt pack available to both teams. The two Prop Hunt maps should be the only eligible maps for this test. Install the maps separately.
+2. Copy [multimap_server.lua](../tests/multimap_server.lua) to `garrysmod/lua/autorun/server/`. Write `run` without a newline to `garrysmod/data/prop_hunt_maps_test.txt`.
+3. Start empty with the options below. The test creates a map profile and changes levels. Use a fresh test directory or set aside the generated `data/prop_hunt/maps/gm_construct.json` and `data/prop_hunt_maps_stage.json` before repeating it.
+
+```text
+-game garrysmod -console -ip 127.0.0.1 -port 27189 -strictportbind +sv_lan 1 +hostname PH-Maps-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_construct
+```
+
+Look for `[PH66] DONE 4 maps, 0 failures` and check the log for Lua errors.
+
+### Repeat the client test
+
+Use a disposable local game copy with the default settings, both teams' taunts, player models and the new gamemode. Copy [performance_listen.lua](../tests/support/performance_listen.lua) to `garrysmod/lua/autorun/`. Write `run` without a newline to `garrysmod/data/prop_hunt_client_test.txt`. Start the client with these options.
+
+```text
+-game garrysmod -insecure -noworkshop -condebug -ip 127.0.0.1 -port 27185 -strictportbind +sv_lan 1 +hostname PH-Client-Test +maxplayers 16 +gamemode prop_hunt +map gm_construct
+```
+
+The script joins Props, resizes the host's disguise, opens TAB, requests taunts twice and checks the model picker before and after pressing Reload. Leave the menus alone until `[PH6QA] DONE`. Inspect the log for any `[PH6QA] FAIL` or Lua errors. Remove the test script and marker before using this copy for normal play.

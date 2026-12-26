@@ -6,6 +6,8 @@ Development starts from [Kowalski7cc's original release source at b4fef29](https
 
 The server loads `prop_hunt` from `garrysmod/addons/prophunt_original`. The developer menu lives in a separate add-on. The standalone prototype below is archived for reference.
 
+See the [Phase 6 test report](docs/phase6.md) for network measurements, server and client checks, LAN account fixes and the four-map test.
+
 ### Sync the LAN server
 
 Run the first command from the repository root to preview changes. Run the second to apply them. Replace the example path with the folder containing `garrysmod`.
