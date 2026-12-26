@@ -1,6 +1,8 @@
 -- Lua 5.4. Exercise the notices without changing Fretta's info bar.
 local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_round_hud.lua"
 local gm, hooks, panels = {}, {}, {}
+local flags={}
+function gm:FeatureEnabled(key) return flags[key]~=false end
 local pl = {team=1, alive=true}
 function pl:Team() return self.team end
 function pl:Alive() return self.alive end
@@ -210,6 +212,9 @@ for _,res in ipairs(dofile("tests/support/display_sizes.lua")) do
     check(44,ready,orbit,auto,manual,"Padded Shell   00:12")
     assert(gm.PHHUDNotices.dice.icon.image=="icon16/add.png")
 end
+flags.dice,flags.orbit,flags.taunts=false,false,false
+check(44,ready)
+flags={}
 gm.ScoreboardVisible=true
 check(44)
 gm.ScoreboardVisible=false

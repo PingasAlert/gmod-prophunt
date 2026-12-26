@@ -16,8 +16,12 @@ util.AddNetworkString("PH_TauntPlay")
 util.AddNetworkString("PH_TauntWait")
 
 local function eligible(pl)
-    if not GAMEMODE:InRound() or not pl:Alive() or pl:IsObserver() then return false end
-    return pl:Team() == TEAM_PROPS or pl:Team() == TEAM_HUNTERS
+    if not GAMEMODE:FeatureEnabled("taunts") then return false, "Custom taunts are disabled." end
+    if not GAMEMODE:InRound() or not pl:Alive() or pl:IsObserver()
+        or (pl:Team() ~= TEAM_PROPS and pl:Team() ~= TEAM_HUNTERS) then
+        return false, "Only living Props and Hunters can use taunts during a round."
+    end
+    return true
 end
 
 local function remaining(pl)
@@ -27,10 +31,8 @@ end
 function GM:OpenTauntMenu(pl)
     if not IsValid(pl) or not pl:IsPlayer() or CurTime() < (pl.PHNextTauntOpen or 0) then return end
     pl.PHNextTauntOpen = CurTime() + 0.6
-    if not eligible(pl) then
-        pl:ChatPrint("Only living Props and Hunters can use taunts during a round.")
-        return
-    end
+    local allowed, reason = eligible(pl)
+    if not allowed then pl:ChatPrint(reason) return end
 
     -- Bind choices to this menu, life, round and version of the sound list.
     local token = (pl.PHLastTauntToken or 0) % 65535 + 1
@@ -88,6 +90,10 @@ end
 hook.Add("PlayerSpawn", "PH_TauntMenu", invalidate)
 hook.Add("PostPlayerDeath", "PH_TauntMenu", invalidate)
 hook.Add("OnPlayerChangedTeam", "PH_TauntMenu", invalidate)
+hook.Add("PHFeatureChanged", "PH_TauntMenu", function(key, enabled)
+    if key ~= "taunts" or enabled then return end
+    for _, pl in ipairs(player.GetAll()) do invalidate(pl) end
+end)
 
 -- Keep the original optional admin command. The public chat shortcut above
 -- is self-only and also works on servers without ULX.

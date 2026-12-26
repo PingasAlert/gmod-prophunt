@@ -13,6 +13,7 @@ local function contains(list,pl)
 end
 
 local gm = {PHRoundGeneration=1,active=true}
+function gm:FeatureEnabled(name) assert(name=="cosmetics") return not self.disabled end
 function gm:InRound() return self.active end
 function gm:AnnounceHazardDeath(_,cause) assert(cause=="trigger_hurt") end
 local hooks,queue,sent,packet = {},{},{},nil
@@ -95,6 +96,12 @@ gm.PHRoundGeneration=2
 flush(2)
 spawn(1,13):Kill()
 flush(3)
+spawn(1,13):Kill()
+gm.disabled=true
+flush(3) -- a queued effect must not escape a live switch
+spawn(1,13):Kill()
+gm.disabled=false
+flush(3)
 
 -- Record actual particle settings. Missing or exhausted emitters are harmless.
 local now,emitters,receive,unavailable=0,{}
@@ -144,6 +151,9 @@ local function play(id,x)
 end
 play(5,0)
 play(11,2049)
+gm.disabled=true
+play(11,0)
+gm.disabled=false
 unavailable=true
 play(13,0)
 assert(#emitters==3)

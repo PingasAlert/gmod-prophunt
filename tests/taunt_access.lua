@@ -83,6 +83,7 @@ local function start()
     hunter,prop,guest,bot=player(1,1,"admin"),player(2,2,"host"),player(3,1),player(4,2,"bot")
     now=100
     env.GM={InRound=function() return true end, PHRoundGeneration=1}
+    function env.GM:FeatureEnabled(key) assert(key=="taunts") return true end
     env.GAMEMODE=env.GM
     -- The gamemode loads server files before Fretta calls CreateTeams.
     env.TEAM_HUNTERS,env.TEAM_PROPS=nil,nil

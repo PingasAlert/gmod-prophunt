@@ -100,6 +100,7 @@ hook.Add("InitPostEntity", "PH_PlayerModels", function() GAMEMODE:GetHunterModel
 -- Both the saved key and the userinfo fallback must pass the same rig checks.
 local function selectedModel(gm, pl)
     gm:GetHunterModels()
+    if not gm:FeatureEnabled("models") then return end
     local key = gm:GetPlayerMenuPreference(pl, "hunterModel", pl:GetInfo("ph_hunter_model"))
     return paths and paths[key]
 end
@@ -114,6 +115,7 @@ function GM:ChooseHunterModel(pl)
 end
 
 function GM:ChooseDefaultPropModel(pl)
+    if not self:FeatureEnabled("models") then return "models/player/kleiner.mdl" end
     local localChoice = pl:GetInfoNum("ph_prop_use_hunter_model", 0) == 1
     if not self:GetPlayerMenuPreference(pl, "propUseHunter", localChoice) then return "models/player/kleiner.mdl" end
     return selectedModel(self, pl) or pl.PHLastHunterModel or self:ChooseHunterModel(pl)
@@ -123,6 +125,7 @@ util.AddNetworkString("PH_RequestModels")
 util.AddNetworkString("PH_PlayerModels")
 util.AddNetworkString("PH_OpenModels")
 local function send(pl, list, first)
+    if not GAMEMODE:FeatureEnabled("models") then return end
     local last = math.min(first + batch - 1, #list)
     net.Start("PH_PlayerModels")
     net.WriteBool(first == 1)
@@ -142,7 +145,8 @@ local function send(pl, list, first)
 end
 
 net.Receive("PH_RequestModels", function(bits, pl)
-    if bits ~= 0 or not IsValid(pl) or pl:IsBot() or CurTime() < (pl.PHNextModels or 0) then return end
+    if bits ~= 0 or not IsValid(pl) or pl:IsBot() or not GAMEMODE:FeatureEnabled("models")
+        or CurTime() < (pl.PHNextModels or 0) then return end
     pl.PHNextModels = CurTime()+1
     send(pl, GAMEMODE:GetHunterModels(), 1)
 end)
@@ -150,6 +154,10 @@ hook.Add("PlayerSay", "PH_PlayerModels", function(pl, text)
     if text:lower():Trim() ~= "!models" then return end
     if not pl:IsBot() and CurTime() >= (pl.PHNextModelsOpen or 0) then
         pl.PHNextModelsOpen = CurTime()+1
+        if not GAMEMODE:FeatureEnabled("models") then
+            pl:ChatPrint("Player model selection is disabled.")
+            return ""
+        end
         net.Start("PH_OpenModels")
         net.Send(pl)
     end

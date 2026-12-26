@@ -1,6 +1,12 @@
 -- Lua 5.4. Exercise the server's real request reader, private replies and PData writes.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, hooks, channels, receivers = {}, {}, {}, {}
+local features, humans = {shop=true, tags=true, cosmetics=true}, {}
+function gm:FeatureEnabled(name) return features[name] end
+local function toggle(name, enabled)
+    features[name] = enabled
+    hooks.PHFeatureChanged(name, enabled)
+end
 local data, records, reads, writes, now = {}, {}, 0, 0, 50
 local packet, input
 local function copy(t)
@@ -16,6 +22,7 @@ local function encode(t)
 end
 local env = setmetatable({
     SERVER=true, GM=gm, GAMEMODE=gm, CurTime=function() return now end,
+    player={GetHumans=function() return humans end},
     IsValid=function(pl) return pl~=nil end,
     util={TableToJSON=encode, JSONToTable=function(raw) return copy(records[tonumber(raw)]) end,
         AddNetworkString=function(name) channels[name]=true end},
@@ -235,4 +242,47 @@ change(3,17)
 assert(c.tag==0 and c.badge==2 and c.trail==7 and c.hat==14 and c.PHShopDeath==11)
 hooks.PlayerAuthed(c)
 assert(c.tag==0 and balance==20)
+
+-- Turning the store off stops all actions and rewards, without removing
+-- equipped items. Cosmetic and tag switches also work with a closed shop.
+local d = player("76561198000000004")
+humans = {d}
+local slots = {badge=1, trail=7, death=11, hat=14, tag=17}
+local inventory = {[1]=true,[7]=true,[11]=true,[14]=true,[17]=true}
+local account = record({1,7,11,14,17}, slots, 200)
+data[d.id] = account
+hooks.PlayerAuthed(d)
+local initialReads, initialWrites = reads, writes
+toggle("shop",false)
+assert(say(d,"!shop")=="" and not d.reply)
+assert(not request(d) and not request(d,1,2,1) and not request(d,3,1,1))
+assert(not gm:CreditGPoints(d,10) and not d.reply)
+assert(d.badge==1 and d.tag==17 and d.trail==7 and d.hat==14 and d.PHShopDeath==11)
+toggle("cosmetics",false)
+assert(d.badge==1 and d.tag==17 and d.trail==0 and d.hat==0 and d.PHShopDeath==0)
+toggle("tags",false)
+assert(d.tag==0 and d.badge==1 and reads==initialReads and writes==initialWrites)
+hooks.PlayerAuthed(d)
+assert(d.badge==1 and d.tag==0 and d.trail==0 and d.hat==0 and d.PHShopDeath==0)
+toggle("shop",true)
+for _,action in ipairs({{1,8},{3,11},{3,14},{1,18},{3,17}}) do
+    state(request(d,action[1],action[2],1),1,200,slots,inventory)
+end
+assert(writes==initialWrites and data[d.id]==account)
+slots.badge,inventory[2]=2,true
+state(request(d,1,2,1),2,175,slots,inventory)
+assert(d.badge==2 and d.tag==0 and d.trail==0)
+toggle("cosmetics",true)
+assert(d.tag==0 and d.trail==7 and d.hat==14 and d.PHShopDeath==11)
+toggle("tags",true)
+assert(d.tag==17 and d.badge==2 and writes==initialWrites+1)
+now=now+1
+slots.tag, inventory[18]=18,true
+state(request(d,1,18,2),3,150,slots,inventory)
+assert(d.tag==18 and d.hat==14)
+d.PHShopEquipment=nil -- a player connected before Lua refresh
+toggle("tags",false)
+assert(d.tag==0 and d.hat==14)
+toggle("tags",true)
+assert(d.tag==18 and writes==initialWrites+2)
 print("PASS Points Shop upgrades, independent equipment, chat tags, private accounts, purchase limits and storage failures")

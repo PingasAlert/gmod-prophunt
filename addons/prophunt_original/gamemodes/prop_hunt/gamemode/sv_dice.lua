@@ -86,6 +86,7 @@ end
 
 function GM:RollDice(pl)
     if not IsValid(pl) or not pl:IsPlayer() or pl:IsBot() then return false end
+    if not self:FeatureEnabled("dice") then return reject(pl, "Roll the Dice is disabled.") end
     local now = CurTime()
     local side = pl:Team()
     if not self:InRound() or self.IsEndOfGame or not pl:Alive() or pl:IsObserver()
@@ -138,3 +139,6 @@ hook.Add("PostPlayerDeath", "PH_Dice", function(pl) clear(pl) end)
 hook.Add("OnPlayerChangedTeam", "PH_Dice", function(pl) clear(pl) end)
 hook.Add("PlayerDisconnected", "PH_Dice", function(pl) clear(pl, true) end)
 hook.Add("OnReloaded", "PH_Dice", function() GAMEMODE:ResetDiceEffects() end)
+hook.Add("PHFeatureChanged", "PH_Dice", function(key, enabled)
+    if key == "dice" and not enabled then GAMEMODE:ResetDiceEffects() end
+end)

@@ -6,7 +6,15 @@ local wasDown = false
 
 local function canOrbit(pl)
     return IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
+        and GAMEMODE:FeatureEnabled("orbit")
 end
+
+hook.Add("PHFeatureChanged", "PH_OrbitToggle", function(key, enabled)
+    if key ~= "orbit" or enabled then return end
+    local pl = LocalPlayer()
+    -- Keep tracking the button edge. Re-enabling while held must not toggle.
+    if IsValid(pl) then pl.PHOrbit = nil end
+end)
 
 hook.Add("CreateMove", "PH_OrbitToggle", function(cmd)
     -- Extra mouse samples can have no buttons. Only real commands set edges.

@@ -1,6 +1,7 @@
 -- Lua 5.4. Drive the Controls panel without writing real client preferences.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, ui, vars, handlers, commands, timers = {}, {}, {}, {}, {}, {}
+function gm:FeatureEnabled(key) assert(key=="models") return not self.disabled end
 local clock, sent, writes, previews, voting = 0, 0, 0, 0, false
 local account, updates = {}, 0
 function gm:WhenMenuPreferencesReady(callback) return callback() end
@@ -108,6 +109,13 @@ voting=true
 commands.ph_models()
 assert(not gm.PHMainMenu)
 voting=false
+gm.disabled=true
+commands.ph_models()
+handlers.PH_OpenModels()
+assert(not gm.PHMainMenu)
+gm:ShowHelp()
+assert(not gm.PHMainMenu.models and sent==0)
+gm.PHMainMenu,gm.disabled=nil,false
 gm:ShowHelp()
 local p=gm.PHMainMenu.models
 assert(sent==0 and not p.prop.checked and previews==0 and writes==0)

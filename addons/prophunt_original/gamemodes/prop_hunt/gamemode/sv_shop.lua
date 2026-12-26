@@ -67,14 +67,31 @@ local function send(pl, account, message)
     net.Send(pl)
 end
 
-local function applyEquipment(pl, account)
-    local slots = account and account.equipped or {}
+-- Closing the store pauses purchases and rewards. The separate feature
+-- switches determine which equipped items other players can see.
+local function publishEquipment(pl)
+    local slots = pl.PHShopEquipment
+    if not slots then return end
+    local cosmetics = GAMEMODE:FeatureEnabled("cosmetics")
     pl:SetNWInt("PH_ShopBadge", slots.badge or 0)
-    pl:SetNWInt("PH_ShopTrail", slots.trail or 0)
-    pl:SetNWInt("PH_ShopHat", slots.hat or 0)
-    pl:SetNWInt("PH_ShopTag", slots.tag or 0)
-    pl.PHShopDeath = slots.death or 0
+    pl:SetNWInt("PH_ShopTrail", cosmetics and slots.trail or 0)
+    pl:SetNWInt("PH_ShopHat", cosmetics and slots.hat or 0)
+    pl:SetNWInt("PH_ShopTag", GAMEMODE:FeatureEnabled("tags") and slots.tag or 0)
+    pl.PHShopDeath = cosmetics and slots.death or 0
 end
+
+local function applyEquipment(pl, account)
+    pl.PHShopEquipment = account and account.equipped or {}
+    publishEquipment(pl)
+end
+
+hook.Add("PHFeatureChanged", "PH_ShopEquipment", function(feature)
+    if feature ~= "cosmetics" and feature ~= "tags" then return end
+    for _, pl in ipairs(player.GetHumans()) do
+        -- A player already connected during Lua refresh can predate the cache.
+        if pl.PHShopEquipment then publishEquipment(pl) else applyEquipment(pl, readAccount(pl)) end
+    end
+end)
 
 local function save(pl, account, message)
     account.revision = (account.revision + 1) % (maxValue + 1)
@@ -95,7 +112,7 @@ local function save(pl, account, message)
 end
 
 function GM:CreditGPoints(pl, amount)
-    if not human(pl) or not unsigned(amount) or amount == 0 then return false end
+    if not self:FeatureEnabled("shop") or not human(pl) or not unsigned(amount) or amount == 0 then return false end
     local account, err = readAccount(pl)
     if not account or account.balance > maxValue - amount then
         pl:ChatPrint(err or "GPoints balance is full.")
@@ -122,6 +139,10 @@ hook.Add("PlayerSay", "PH_Shop", function(pl, text)
     if text:lower():Trim() ~= "!shop" then return end
     if human(pl) and CurTime() >= (pl.PHNextShopOpen or 0) then
         pl.PHNextShopOpen = CurTime() + 0.5
+        if not GAMEMODE:FeatureEnabled("shop") then
+            pl:ChatPrint("The Points Shop is disabled.")
+            return ""
+        end
         net.Start("PH_OpenShop")
         net.Send(pl)
     end
@@ -130,7 +151,7 @@ end)
 
 -- Allow quick successive menu actions without unbounded database work.
 net.Receive("PH_ShopRequest", function(bits, pl)
-    if bits ~= 42 or not human(pl) then return end
+    if bits ~= 42 or not human(pl) or not GAMEMODE:FeatureEnabled("shop") then return end
     local now = CurTime()
     if now >= (pl.PHShopReset or 0) then
         pl.PHShopReset, pl.PHShopRequests = now + 1, 0
@@ -147,6 +168,7 @@ net.Receive("PH_ShopRequest", function(bits, pl)
     local item = shop.items[id]
     if not item then return send(pl, account, "Unknown item.") end
     local slot = item.slot
+    if not shop.CategoryEnabled(slot) then return send(pl, account, "This category is disabled.") end
     if action == 1 then
         if account.owned[id] then return send(pl, account, "You already own this item.") end
         if account.balance < item.price then return send(pl, account, "Not enough GPoints.") end

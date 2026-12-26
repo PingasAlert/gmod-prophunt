@@ -132,9 +132,9 @@ local function addShortcuts(frame, controls)
         fallback:SetWide(160)
         label(line, keys.Title(id)):Dock(FILL)
     end
-    shortcut("selector", "!propselector")
-    shortcut("taunts", "!tauntmenu")
-    shortcut("sprays", "!mspray")
+    if GAMEMODE:FeatureEnabled("selector") then shortcut("selector", "!propselector") end
+    if GAMEMODE:FeatureEnabled("taunts") then shortcut("taunts", "!tauntmenu") end
+    if GAMEMODE:FeatureEnabled("sprays") then shortcut("sprays", "!mspray") end
     shortcut("previous", "Hold " .. bind("+showscores"))
     shortcut("next", "Hold " .. bind("+showscores"))
     feedback = label(controls, "")
@@ -147,7 +147,7 @@ end
 
 local function addControls(frame, tabs, gm)
     local controls, tab = page(tabs, "Controls", "keyboard")
-    if not frame.joining then gm:AddPlayerModels(frame, controls, tab) end
+    if not frame.joining and gm:FeatureEnabled("models") then gm:AddPlayerModels(frame, controls, tab) end
     local function control(title, key)
         row(controls, title, 20):SetText(key)
     end
@@ -156,20 +156,23 @@ local function addControls(frame, tabs, gm)
     control("Main menu", bind("gm_showhelp"))
     control("Change team", bind("gm_showteam"))
     control("Hold for scoreboard", bind("+showscores"))
-    control("Toggle flashlight", bind("impulse 100"))
-    control("Request an unstuck check in chat", "!unstuck")
+    if gm:FeatureEnabled("flashlight") then control("Toggle flashlight", bind("impulse 100")) end
+    if gm:FeatureEnabled("unstuck") then control("Request an unstuck check in chat", "!unstuck") end
     heading(controls, "Props", TEAM_PROPS)
+    if not gm:FeatureEnabled("flashlight") then control("Toggle flashlight", bind("impulse 100")) end
     control("Copy the object in your sights", bind("+use"))
     control("Lock or unlock rotation", bind("+reload"))
-    control("Toggle orbit camera", bind("+attack2"))
-    control("Replace the object in your sights", bind("+walk") .. " + " .. bind("+use"))
+    if gm:FeatureEnabled("orbit") then control("Toggle orbit camera", bind("+attack2")) end
+    if gm:FeatureEnabled("selector") then
+        control("Replace the object in your sights", bind("+walk") .. " + " .. bind("+use"))
+    end
     heading(controls, "Spectating")
     control("Cycle camera mode", bind("+jump"))
     control("Next player", bind("+attack"))
     control("Previous player", bind("+attack2"))
 end
 
-local function addPages(frame, gm)
+local function addPages(frame, gm, previous)
     local tabs = vgui.Create("DPropertySheet", frame)
     frame.tabs = tabs
     local guide = page(tabs, "How to play", "book_open")
@@ -183,23 +186,39 @@ local function addPages(frame, gm)
     addControls(frame, tabs, gm)
     local rules, rulesTab = page(tabs, "Server rules", "server")
     frame.rulesTab = rulesTab
-    heading(rules, "Round timing and taunts")
+    heading(rules, "Round timing")
     frame.duration = row(rules, "Total round time", 20)
     frame.hide = row(rules, "Hiding time", 20)
     frame.pause = row(rules, "Between rounds", 20)
-    frame.manualDelay = row(rules, "Manual taunt cooldown", 20)
-    frame.autoDelay = row(rules, "Auto taunt interval for Props", 20)
+    if gm:FeatureEnabled("taunts") then
+        frame.manualDelay = row(rules, "Manual taunt cooldown", 20)
+        frame.autoDelay = row(rules, "Auto taunt interval for Props", 20)
+    end
     heading(rules, "Disguises", TEAM_PROPS)
-    paragraph(rules, "You get five selector changes per round. Choosing a prop, replacing an object or resetting to your starting model uses one change. Copying an object with Use is free.")
+    paragraph(rules, gm:FeatureEnabled("selector")
+        and "You get five selector changes per round. Choosing a prop, replacing an object or resetting to your starting model uses one change. Copying an object with Use is free."
+        or "Aim at an object and press Use to copy it. The Prop Selector is disabled.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
     if not frame.joining then
-        gm:AddDiceTab(frame)
-        gm:AddShopTab(frame)
+        if gm:FeatureEnabled("dice") then gm:AddDiceTab(frame) end
+        if gm:FeatureEnabled("shop") then gm:AddShopTab(frame) end
     end
     if not frame.joining and gm:CanEditServerSettings() then
-        gm:AddServerSettingsTab(frame)
-        gm:AddTauntAccessTab(frame)
+        -- A visited admin tab already requested its data. Keep its live
+        -- controls and pending request when the public tabs change.
+        local function retain(key, name, icon)
+            local panel = previous and previous[key]
+            if not panel or not panel.requested then return false end
+            local active = previous.tabs:GetActiveTab() == panel.tab
+            frame[key] = panel
+            panel:SetParent(tabs)
+            panel.tab = tabs:AddSheet(name, panel, "icon16/" .. icon .. ".png").Tab
+            if active then tabs:SetActiveTab(panel.tab) end
+            return true
+        end
+        if not retain("settings", "Server settings", "cog") then gm:AddServerSettingsTab(frame) end
+        if not retain("tauntAccess", "Taunt access", "sound") then gm:AddTauntAccessTab(frame) end
     end
 end
 
@@ -217,8 +236,10 @@ local function updateGuide(frame, gm)
         frame.duration:SetText(util.ToMinutesSeconds(gm.RoundLength))
         frame.hide:SetText(secondsText(HUNTER_BLINDLOCK_TIME))
         frame.pause:SetText(secondsText(gm.RoundPostLength))
-        frame.manualDelay:SetText(secondsText(TAUNT_DELAY))
-        frame.autoDelay:SetText(AUTO_TAUNT_DELAY == 0 and "Off" or secondsText(AUTO_TAUNT_DELAY))
+        if frame.manualDelay then
+            frame.manualDelay:SetText(secondsText(TAUNT_DELAY))
+            frame.autoDelay:SetText(AUTO_TAUNT_DELAY == 0 and "Off" or secondsText(AUTO_TAUNT_DELAY))
+        end
     end
     updateBindings(frame)
 end
@@ -232,12 +253,12 @@ local function timeLeft(gm)
 end
 
 local function canChooseProp(pl)
-    return IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
+    return GAMEMODE:FeatureEnabled("selector") and IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
         and GetGlobalBool("InRound", false)
 end
 
 local function canTaunt(pl)
-    return IsValid(pl) and (pl:Team() == TEAM_PROPS or pl:Team() == TEAM_HUNTERS)
+    return GAMEMODE:FeatureEnabled("taunts") and IsValid(pl) and (pl:Team() == TEAM_PROPS or pl:Team() == TEAM_HUNTERS)
         and pl:Alive() and not pl:IsObserver() and GetGlobalBool("InRound", false)
 end
 
@@ -254,12 +275,14 @@ local function canVote(pl)
 end
 
 local function addActions(frame, gm)
-    if frame.models then
+    if not frame.joining and gm:FeatureEnabled("sprays") then
         frame.spraysButton = button(frame, "Moving Sprays", "paintcan", function()
-            if gm.PHMainMenu ~= frame then return end
+            if gm.PHMainMenu ~= frame or not gm:FeatureEnabled("sprays") then return end
             frame:Close()
             gm:OpenSprays()
         end)
+    end
+    if frame.models then
         frame.modelsButton = button(frame, "Player model", "user_suit", function()
             if gm.PHMainMenu == frame then gm:OpenPlayerModels() end
         end)
@@ -305,11 +328,16 @@ local function layout(frame)
     local h = math.min(458, frame.screenH-20)
     frame:SetSize(w, h)
     frame:Center()
-    place(frame.host, 14, 27, frame.modelsButton and w-298 or w-28, 34)
+    local right = w-12
     if frame.modelsButton then
-        place(frame.spraysButton, w-274, 30, 132, 28)
-        place(frame.modelsButton, w-136, 30, 124, 28)
+        place(frame.modelsButton, right-124, 30, 124, 28)
+        right = right-130
     end
+    if frame.spraysButton then
+        place(frame.spraysButton, right-132, 30, 132, 28)
+        right = right-138
+    end
+    place(frame.host, 14, 27, right-18, 34)
     place(frame.mapIcon, 14, 66, 16, 16)
     place(frame.map, 36, 64, w-344, 20)
     place(frame.playerIcon, w-295, 66, 16, 16)
@@ -360,7 +388,7 @@ local function refresh(frame, gm)
     frame.nextUpdate = RealTime() + 0.25
 end
 
-local function open(gm, joining)
+local function open(gm, joining, previous)
     if GetGlobalBool("InGamemodeVote", false) then return end
     local frame = gm.PHMainMenu
     if IsValid(frame) then
@@ -392,7 +420,7 @@ local function open(gm, joining)
     local key = input.LookupBinding("gm_showhelp")
     frame.shortcut = label(frame, key and ("Press " .. key:upper() .. " to reopen this menu.") or "")
     frame.shortcut:SetBright(true)
-    addPages(frame, gm)
+    addPages(frame, gm, previous)
     addActions(frame, gm)
     function frame:OnClose()
         gm.PHMainMenu = nil
@@ -404,6 +432,14 @@ local function open(gm, joining)
     local baseThink = frame.Think
     function frame:Think()
         baseThink(self)
+        if self.featuresChanged and gm.PHMainMenu == self then
+            -- Replace the contents once per profile update. Closing a
+            -- welcome frame normally would also open the team picker.
+            gm.PHMainMenu = nil
+            open(gm, self.joining, self)
+            self:Remove()
+            return
+        end
         if GetGlobalBool("InGamemodeVote", false) or (self.settings and not gm:CanEditServerSettings()) then
             self.skipPicker = true
             self:Close()
@@ -417,6 +453,13 @@ local function open(gm, joining)
     refresh(frame, gm)
     frame:MakePopup()
 end
+
+local affectsLayout = {selector=true, shop=true, dice=true, taunts=true, models=true,
+    sprays=true, unstuck=true, orbit=true, flashlight=true}
+hook.Add("PHFeatureChanged", "PH_MainMenu", function(key)
+    local frame = GAMEMODE.PHMainMenu
+    if affectsLayout[key] and IsValid(frame) then frame.featuresChanged = true end
+end)
 
 -- Fretta normally opens the team picker underneath the splash. Defer it
 -- until the welcome window closes so only one popup owns input.

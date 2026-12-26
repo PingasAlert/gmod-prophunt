@@ -3,6 +3,7 @@ local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P = 1, 2
 local now, start, round = 100, 100, 7
 local gm = {PHRoundGeneration=1, active=true}
+function gm:FeatureEnabled(key) assert(key=="dice") return not self.disabled end
 function gm:InRound() return self.active end
 function gm:ApplyDiceMovement(pl, effect)
     assert(not pl.movement, "movement stacked")
@@ -229,4 +230,16 @@ roll(e)
 gm.PHRoundGeneration=gm.PHRoundGeneration+1
 assert(not gm:GetDiceEffect(d) and not gm:GetDiceEffect(e), "stale round state")
 assert(d.restored==1 and e.restored==1)
+local test=add(P,8)
+roll(test)
+local cooldown=test.state[4]
+gm.disabled=true
+fire("PHFeatureChanged","dice",false)
+assert(not test.movement and test.state[2]==0 and test.state[4]==cooldown)
+rejected(test)
+gm.disabled=false
+fire("PHFeatureChanged","dice",true)
+rejected(test)
+advance(60)
+roll(test)
 print("PASS dice commands, role shuffles, owner clocks, cooldowns, effect expiry and lifecycle cleanup")

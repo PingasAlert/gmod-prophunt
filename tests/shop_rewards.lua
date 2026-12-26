@@ -2,6 +2,7 @@
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S = 1, 2, 1002
 local gm = {PHRoundGeneration=0}
+function gm:FeatureEnabled(name) assert(name=="shop") return not self.disabled end
 local hooks, players, result = {}, {}, 0
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S,
@@ -78,4 +79,13 @@ start(h,p)
 gm.PHRoundRoster = nil
 finish(P)
 assert(h.points==50 and p.points==35, "unscored rounds and missing roster")
+gm.disabled=true
+start(h,p)
+finish(P)
+gm.disabled=false
+gm:AwardShopRound()
+assert(h.points==50 and p.points==35, "no retroactive credits after re-enabling the shop")
+start(h,p)
+finish(P)
+assert(h.points==60 and p.points==50)
 print("PASS shop rewards, team wins, draws, bots, eligibility and duplicate round results")

@@ -403,8 +403,24 @@ assert(active.taunt == 3 and oldClient.taunt == 3)
 assert(oldClient.hunterHealth == nil and oldClient.hunterGrenades == nil, "keep six-field clients in sync")
 assert(oldClient.autoTaunt == nil)
 local late = realm(false)
+-- Feature-only changes leave the nine-field snapshot byte-for-byte identical.
+local originalFeatures = replicated["PHConfig.Features"]
+local disabled = copy(records[originalFeatures])
+assert(disabled.shop == 1 and active.shop == nil)
+disabled.shop = 0
+replicated["PHConfig.Features"] = encode(disabled)
+local changes = {}
+late.hook.Run = function(event, key, enabled)
+    assert(event == "PHFeatureChanged" and key == "shop" and late.GAMEMODE.PHFeatures.shop == enabled)
+    changes[#changes+1] = enabled
+end
 late.include("prop_hunt/settings.lua").bindClient()
 late.hooks["PHConfig.Active"]()
+assert(#changes == 1 and changes[1] == false, "late joiners receive disabled features")
+replicated["PHConfig.Features"] = originalFeatures
+late.hooks["PHConfig.Active"]()
+late.hooks["PHConfig.Active"]()
+assert(#changes == 2 and changes[2] == true, "deliver a switch-only edit exactly once")
 assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300 and late.HUNTER_KILL_BONUS == 0)
 assert(late.TAUNT_DELAY == 3 and late.AUTO_TAUNT_DELAY == 0)
 assert(late.HUNTER_START_HEALTH == 100 and late.HUNTER_SMG_GRENADES == 1)
@@ -508,6 +524,7 @@ local legacy = realm(true, {[profile] = legacyJSON})
 local current = legacy.GAMEMODE.PHConfig
 assert(legacy.HUNTER_KILL_BONUS == 100 and legacy.HUNTER_FIRE_PENALTY == 7 and legacy.ROUND_TIME == 250)
 assert(legacy.AUTO_TAUNT_DELAY == 45)
+replicated["PHConfig.Features"] = nil
 replicated["PHConfig.Active4"] = nil
 replicated["PHConfig.Active3"] = encode(manualOnly)
 late.hooks["PHConfig.Active"]()

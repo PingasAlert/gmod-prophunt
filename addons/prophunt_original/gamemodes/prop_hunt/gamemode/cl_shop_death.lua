@@ -38,6 +38,7 @@ local effects = {
 
 local window, bursts = 0, 0
 net.Receive("PH_ShopDeath", function()
+    if not GAMEMODE:FeatureEnabled("cosmetics") then return end
     local id = net.ReadUInt(8)
     local effect = effects[id]
     if not effect then return end

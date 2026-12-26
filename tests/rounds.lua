@@ -3,6 +3,8 @@
 local modes = "addons/prophunt_original/gamemodes/"
 local gm = {RoundBased=true, RoundLimit=4, RoundPreStartTime=0, RoundLength=120,
     RoundPostLength=3, PHConfig={startRound=function() end}}
+local features = {swap=false} -- Fixed roles for this fixture. teams.lua covers role changes.
+function gm:FeatureEnabled(key) return features[key] ~= false end
 local H, P = 1, 2
 local now, globals, timers, hooks = 0, {}, {}, {}
 local scores, messages, roster = {}, {}, {}
@@ -280,6 +282,17 @@ assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "re
 assert(releaseChecks==1, "only the current release checks spawn clearance")
 hunter:Flashlight(true)
 assert(hunter:FlashlightIsOn(), "released Hunter can turn on the flashlight")
+prop:Flashlight(true)
+features.flashlight=false
+hooks.PHFeatureChanged.PH_FlashlightOff("flashlight", false)
+assert(not hunter:FlashlightIsOn() and prop:FlashlightIsOn(), "disable only Hunter beams")
+hunter:Flashlight(true)
+assert(not hunter:FlashlightIsOn() and gm:PlayerSwitchFlashlight(prop,true))
+features.flashlight=true
+hooks.PHFeatureChanged.PH_FlashlightOff("flashlight", true)
+assert(not hunter:FlashlightIsOn(), "re-enable leaves the beam off")
+hunter:Flashlight(true)
+assert(hunter:FlashlightIsOn(), "released Hunter can toggle after re-enable")
 local clock, deadline = env.PHDevMenu.clock, globals.RoundEndTime
 local adjust = timer.Adjust
 timer.Adjust = function() return false end
@@ -300,4 +313,31 @@ assert(hunter.points==30 and prop.points==45, "timeout and delayed death pay onc
 assert(not gm:AddRoundTime(30) and not clock(4,true))
 fire("Fretta.NextRound")
 assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])
+
+-- Walk + Use belongs to the replacement shortcut only while it is enabled.
+local walker, copies = actor(P), 0
+local source = {IsMarkedForDeletion=noop, GetClass=function() return "prop_physics" end,
+    GetModel=function() return "can" end}
+walker.ph_prop = {GetModel=function() return "crate" end}
+function walker:IsOnGround() return true end
+function walker:Crouching() return false end
+function walker:KeyDown(key) return key == env.IN_WALK and self.walking end
+env.IN_WALK = 16
+env.table = setmetatable({HasValue=function(list, value)
+    for _, entry in ipairs(list) do if entry == value then return true end end
+    return false
+end}, {__index=table})
+function gm:TryPropDisguise(pl, ent)
+    assert(pl == walker and ent == source)
+    copies = copies + 1
+    return true
+end
+walker.walking = true
+assert(not gm:PlayerUse(walker, source) and copies == 0)
+features.selector = false
+assert(gm:PlayerUse(walker, source) and copies == 1, "walking can copy when selector is off")
+features.selector = true
+assert(not gm:PlayerUse(walker, source) and copies == 1, "replacement reserved after re-enable")
+walker.walking = false
+assert(gm:PlayerUse(walker, source) and copies == 2, "ordinary Use still copies")
 print("PASS map and player resets, round transitions, flashlight permissions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")

@@ -4,6 +4,7 @@ local H, P = 1, 2
 
 local function fixture(delay, count, duration)
     local gm = {PHRoundGeneration=7, round=2, active=true}
+    function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
     function gm:InRound() return self.active end
     local now, roster, catalog = 100, {}, {}
     for i=1,count do
@@ -77,8 +78,8 @@ local function fixture(delay, count, duration)
         now=t
         hooks.Think.PH_AutoTaunts()
     end
-    function env.event(event,pl)
-        for _,fn in pairs(hooks[event] or {}) do fn(pl) end
+    function env.event(event,...)
+        for _,fn in pairs(hooks[event] or {}) do fn(...) end
     end
     function env.play(pl,token)
         input={{16,token or pl.token},{10,1},{8,125}}
@@ -217,4 +218,19 @@ s.tick(105)
 assert(prop.auto==112, "enabling auto overlapped an existing clip")
 s.tick(112)
 assert(#prop.plays==3)
+s=fixture(5,1,1)
+prop=s.add(P)
+s.tick(100)
+assert(prop.auto==105)
+s.GM.disabled=true
+s.event("PHFeatureChanged","taunts",false)
+assert(prop.auto==0 and not prop.PHAutoTaunt)
+s.tick(106)
+assert(#prop.plays==0 and not prop.PHAutoTaunt)
+s.GM.disabled=false
+s.event("PHFeatureChanged","taunts",true)
+s.tick(107)
+assert(prop.auto==112 and #prop.plays==0)
+s.tick(112)
+assert(#prop.plays==1)
 print("PASS automatic taunts, owner clocks, shuffle, bots, manual resets, live intervals and cancellations")

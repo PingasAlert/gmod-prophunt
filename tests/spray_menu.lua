@@ -2,6 +2,7 @@
 local s = {Catalog={}, StockCount=6, Personal=1, HasActive=false}
 s.Motions, s.DefaultMotion = {"Still","Pulse","Spin","Sway","Bounce","Slide","Orbit"}, 2
 local gm, ui, vars = {PHSprays=s}, {}, {}
+function gm:FeatureEnabled(key) assert(key=="sprays") return not self.disabled end
 local sw, sh, now, voting = 640, 480, 0, false
 local calls, writes, notices, draws = {}, 0, 0, 0
 local account, updates = {}, 0
@@ -89,6 +90,9 @@ local function check(panel)
     end
 end
 catalog(6)
+gm.disabled=true
+assert(not gm:OpenSprays() and not gm.PHSprayMenu and #calls==0)
+gm.disabled=false
 local f=gm:OpenSprays()
 assert(gm:OpenSprays()==f and #calls==1 and calls[1]=="sync")
 assert(f.index==1 and f.next.hidden and f.place.enabled and not f.remove.enabled and writes==0)

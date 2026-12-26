@@ -3,6 +3,12 @@ local gm, ui, handlers, commands, timers = {}, {}, {}, {}, {}
 local voting, pending, replies, sent = false, nil, nil, {}
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local savedCategory, writes = nil, 0
+local features, hooks = {shop=true, cosmetics=true, tags=true}, {}
+function gm:FeatureEnabled(name) return features[name] end
+local function toggle(name, enabled)
+    features[name] = enabled
+    hooks.PHFeatureChanged(name, enabled)
+end
 function gm:WhenMenuPreferencesReady(callback) return callback() end
 function gm:GetMenuPreference(key, fallback)
     assert(key=="shopCategory" and fallback=="badge")
@@ -46,6 +52,7 @@ function ui:SetImage(value) self.image = value end
 function ui:GetImageColor() return self.color end
 function ui:GetMaterial() return self.image end
 function ui:SetEnabled(enabled) self.enabled = enabled end
+function ui:SetTooltip(text) self.tooltip = text end
 function ui:SetVisible(visible) self.hidden = not visible end
 function ui:SetSize(w, h) self.w, self.h = w, h end
 function ui:SetTall(h) self.h = h end
@@ -91,6 +98,7 @@ function surface.DrawTexturedRectRotated(x, y, w, h, angle)
 end
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, net=net, vgui={Create=create}, TOP=1,
+    hook={Add=function(name, _, fn) hooks[name]=fn end},
     surface=surface,
     Vector=vector, Color=function(...) return {...} end,
     IsValid=function(p) return p and not p.removed end,
@@ -320,4 +328,55 @@ gm.PHMainMenu=nil
 gm:ShowHelp()
 assert(gm.PHMainMenu.shop.category.slot=="badge" and savedCategory=="missing")
 assert(writes==previousWrites and #sent==previousSent)
+
+-- An unavailable category falls back to badges without changing the saved
+-- preference. An admin can switch it off while a purchase prompt is open.
+savedCategory="tag"
+gm.PHMainMenu=nil
+toggle("tags",false)
+gm:OpenPointsShop()
+p=gm.PHMainMenu.shop
+reply("",1,200,{}, {})
+assert(not p.categories[5].enabled and p.categories[5].tooltip and p.categories[2].enabled and p.category.slot=="badge")
+p.categories[5]:DoClick()
+assert(p.category.slot=="badge" and savedCategory=="tag" and writes==previousWrites)
+toggle("tags",true)
+assert(p.categories[5].enabled and not p.categories[5].tooltip)
+p.categories[5]:DoClick()
+local old=p.rows[1].action
+old:DoClick()
+assert(p.selected.id==17)
+count=#sent
+toggle("tags",false)
+old:DoClick()
+p.confirm:DoClick()
+assert(not p.selected and p.confirm.hidden and #sent==count and p.category.slot=="badge")
+toggle("tags",true)
+p.categories[4]:DoClick()
+p.rows[1].action:DoClick()
+toggle("cosmetics",false)
+for i=2,4 do
+    assert(not p.categories[i].enabled)
+    p.categories[i]:DoClick()
+end
+p.confirm:DoClick()
+assert(p.category.slot=="badge" and savedCategory=="hat" and p.categories[5].enabled)
+assert(not p.selected and #sent==count)
+toggle("cosmetics",true)
+p.categories[4]:DoClick()
+p.rows[1].action:DoClick()
+assert(p.selected.id==14)
+toggle("shop",false)
+p.confirm:DoClick()
+p.reload:DoClick()
+gm.PHMainMenu=nil
+commands.ph_shop()
+handlers.PH_OpenShop()
+assert(not gm.PHMainMenu and #sent==count)
+gm:ShowHelp()
+assert(not gm.PHMainMenu.shop)
+gm.PHMainMenu=nil
+toggle("shop",true)
+gm:OpenPointsShop()
+assert(gm.PHMainMenu.shop.category.slot=="hat" and #sent==count+1)
 print("PASS Points Shop F1, saved category, previews, private slots, purchase confirmation, rewards and retries")

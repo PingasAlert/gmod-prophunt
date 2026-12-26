@@ -4,6 +4,7 @@ local retryAt = 0
 s.HasActive, s.NextTime = false, 0
 
 function s.CanPlace()
+    if not GAMEMODE:FeatureEnabled("sprays") then return false, "Moving Sprays are disabled." end
     local pl = LocalPlayer()
     if not IsValid(pl) or (pl:Team() ~= TEAM_PROPS and pl:Team() ~= TEAM_HUNTERS) then
         return false, "Join a team to place sprays."
@@ -34,14 +35,14 @@ function s.Place(index, tint, motion)
 end
 
 function s.Remove()
-    if not s.HasActive then return end
+    if not s.HasActive or not GAMEMODE:FeatureEnabled("sprays") then return end
     net.Start("PH_SprayRemove")
     net.SendToServer()
 end
 
 local nextRequest = 0
 function s.Request()
-    if CurTime() < nextRequest then return end
+    if not GAMEMODE:FeatureEnabled("sprays") or CurTime() < nextRequest then return end
     nextRequest = CurTime() + 1
     net.Start("PH_SpraySync")
     net.SendToServer()
@@ -51,19 +52,29 @@ hook.Add("InitPostEntity", "PH_Sprays", s.Request)
 -- Keep the last snapshot until a fresh one actually arrives.
 hook.Add("OnReloaded", "PH_Sprays", s.Request)
 net.Receive("PH_SprayStatus", function()
+    if not GAMEMODE:FeatureEnabled("sprays") then return end
     s.HasActive, s.NextTime = net.ReadBool(), net.ReadFloat()
     local action, message = net.ReadUInt(2), net.ReadString()
     local frame = GAMEMODE.PHSprayMenu
     if IsValid(frame) then frame:SprayStatus(action, message) end
 end)
-net.Receive("PH_SprayClear", function()
+local function clear()
     marks = {}
     s.HasActive = false
+end
+net.Receive("PH_SprayClear", clear)
+hook.Add("PHFeatureChanged", "PH_Sprays", function(key, enabled)
+    if key ~= "sprays" then return end
+    if enabled then s.Request() return end
+    nextRequest = 0
+    clear()
+    if IsValid(GAMEMODE.PHSprayMenu) then GAMEMODE.PHSprayMenu:Close() end
 end)
 net.Receive("PH_SprayDelete", function()
     marks[net.ReadUInt(16)] = nil
 end)
 net.Receive("PH_SprayAdd", function()
+    if not GAMEMODE:FeatureEnabled("sprays") then return end
     local id, index, tint = net.ReadUInt(16), net.ReadUInt(8), net.ReadColor(true)
     local pos = net.ReadVector()
     local normal = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat())
@@ -98,7 +109,7 @@ hook.Add("PostDrawTranslucentRenderables", "PH_Sprays", function(depth, sky, sky
 end)
 
 local function open()
-    GAMEMODE:OpenSprays()
+    if GAMEMODE:FeatureEnabled("sprays") then GAMEMODE:OpenSprays() end
 end
 net.Receive("PH_SprayOpen", open)
 concommand.Add("ph_sprays", open)

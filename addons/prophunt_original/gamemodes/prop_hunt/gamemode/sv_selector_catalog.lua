@@ -359,12 +359,12 @@ end
 -- large folder can't crowd out the others.
 local curated, discovered = {}, {}
 local started = false
+local timerName = "PH_SelectorCatalog"
 local function startCatalog()
-    if started then return end
+    if started or not GAMEMODE:FeatureEnabled("selector") then return end
     started = true
     local seen, folders = {}, {}
     local index, folder, row = 1, 1, 1
-    local timerName = "PH_SelectorCatalog"
     timer.Create(timerName, 0.03, 0, function()
         if index > #propModels and #folders < #discoveredPropSearchPaths then
             local pattern = discoveredPropSearchPaths[#folders + 1]
@@ -416,6 +416,14 @@ local function startCatalog()
     end)
 end
 hook.Add("InitPostEntity", "PH_SelectorCatalog", startCatalog)
+hook.Add("PHFeatureChanged", "PH_SelectorCatalog", function(key, enabled)
+    if key ~= "selector" then return end
+    if timer.Exists(timerName) then
+        if enabled then timer.UnPause(timerName) else timer.Pause(timerName) end
+    elseif enabled then
+        startCatalog()
+    end
+end)
 
 function GM:BuildSelectorCatalog()
     startCatalog() -- Also start after a Lua refresh.

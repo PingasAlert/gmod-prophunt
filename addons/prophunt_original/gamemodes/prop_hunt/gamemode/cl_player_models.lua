@@ -11,6 +11,7 @@ local function savedHunter()
 end
 
 local function current()
+    if not GAMEMODE:FeatureEnabled("models") then return end
     local frame = GAMEMODE.PHMainMenu
     if IsValid(frame) and IsValid(frame.models) then return frame.models end
 end
@@ -175,6 +176,7 @@ local function place(item, x, y, w, h)
 end
 
 function GM:AddPlayerModels(frame, controls, tab)
+    if not self:FeatureEnabled("models") then return end
     local panel = vgui.Create("DPanel", controls)
     frame.models = panel
     panel.controls, panel.tab = controls, tab
@@ -261,7 +263,7 @@ end
 
 function GM:OpenPlayerModels()
     self:WhenMenuPreferencesReady(function()
-        if GetGlobalBool("InGamemodeVote", false) then return end
+        if not self:FeatureEnabled("models") or GetGlobalBool("InGamemodeVote", false) then return end
         self:ShowHelp()
         local panel = current()
         if not panel then return end

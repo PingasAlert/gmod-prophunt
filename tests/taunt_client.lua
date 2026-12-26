@@ -1,6 +1,7 @@
 -- Lua 5.4. Exercise the real Taunt Menu callbacks with simulated input and Derma.
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_taunts.lua"
 local gm, me = {}, {side=2}
+function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
 function me:Team() return self.side end
 function me:Alive() return not self.dead end
 function me:IsObserver() return self.observer end
@@ -637,4 +638,11 @@ preferences={tauntSort="bad",tauntPitch=false,tauntFavoritesOnly=1}
 f=open(71,0)
 assert(not f.list.sortColumn and not f.favorites:GetChecked() and f.pitch:GetValue()==100)
 assert(preferenceWrites==before and writes==7 and #starWrites==7 and #sent==0)
+gm.disabled=true
+tick()
+assert(not valid(f) and not gm.PHTauntMenu and not open(72,0))
+press()
+assert(#sent==0)
+gm.disabled=false
+assert(valid(open(73,0)))
 print("PASS Taunt Menu layout, input, playback, cooldown, pinning, search, favorites, saved preferences and stale offers")

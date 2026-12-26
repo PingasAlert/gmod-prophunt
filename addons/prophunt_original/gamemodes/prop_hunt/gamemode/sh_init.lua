@@ -20,6 +20,12 @@ GM.Author	= "Kowalski Dragon (kowalski7cc) - Original by AMT"
 GM.Email	= "kowalski.7cc@xspacesoft.com"
 GM.Website	= "https://github.com/kowalski7cc/prophunt-hidenseek-original"
 
+-- The client receives the same switches as the server when it joins.
+-- Older snapshots have every feature enabled.
+function GM:FeatureEnabled(key)
+    return not self.PHFeatures or self.PHFeatures[key] ~= false
+end
+
 -- Keep the legacy help string and the main menu on the same active rules.
 function GM:RefreshPropHuntHelp()
     local penalty = HUNTER_FIRE_PENALTY > 0
@@ -37,7 +43,9 @@ function GM:RefreshPropHuntHelp()
         props = ("You have %d seconds to hide before the Hunters can see. "):format(HUNTER_BLINDLOCK_TIME)
             .. "Aim at an object and press Use to copy it. Larger props have more health. "
             .. "Changing disguise keeps your remaining health percentage. Stay hidden until time runs out.",
-        light = "Props can use their flashlight while hiding. Hunters can turn theirs on after the blindfold lifts."
+        light = self:FeatureEnabled("flashlight")
+            and "Props can use their flashlight while hiding. Hunters can turn theirs on after the blindfold lifts."
+            or "Only Props can use a flashlight on this server."
     }
     self.PHGuide = guide
     self.Help = table.concat({
@@ -45,7 +53,8 @@ function GM:RefreshPropHuntHelp()
         "Props\n" .. guide.props .. " The default Use key is [E].",
         "Hunters\n" .. guide.hunters,
         "Use your flashlight key (default [F]) to toggle the light. " .. guide.light,
-        "Props can press [R] to lock their rotation. Right-click to orbit your Prop without turning it. Right-click again to return to your aim."
+        "Props can press [R] to lock their rotation." .. (self:FeatureEnabled("orbit")
+            and " Right-click to orbit your Prop without turning it. Right-click again to return to your aim." or "")
     }, "\n\n")
 end
 GM:RefreshPropHuntHelp()

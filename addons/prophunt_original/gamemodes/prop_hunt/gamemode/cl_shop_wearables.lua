@@ -15,10 +15,14 @@ GM.PHClearWearables = cleanup
 hook.Add("PreCleanupMap", "PH_Wearables", cleanup)
 hook.Add("OnReloaded", "PH_Wearables", cleanup)
 hook.Add("ShutDown", "PH_Wearables", cleanup)
+hook.Add("PHFeatureChanged", "PH_Wearables", function(feature, enabled)
+    if feature == "cosmetics" and not enabled then cleanup() end
+end)
 hook.Add("EntityRemoved", "PH_Wearables", function(ent) trails[ent] = nil end)
 
 local function playing()
-    return GetGlobalBool("InRound", false) and not GetGlobalBool("IsEndOfGame", false)
+    return GAMEMODE:FeatureEnabled("cosmetics") and GetGlobalBool("InRound", false)
+        and not GetGlobalBool("IsEndOfGame", false)
         and GetGlobalInt("RoundResult", 0) == 0
 end
 

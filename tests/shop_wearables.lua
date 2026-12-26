@@ -2,6 +2,7 @@
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S, eye = 1, 2, 1002, 4
 local gm, hooks, players, models = {}, {}, {}, {}
+function gm:FeatureEnabled(name) assert(name=="cosmetics") return not self.disabled end
 local now, round, active, ended, result = 1, 1, true, false, 0
 local viewer, beam, material, draws = nil, nil, nil, 0
 local vec = {}
@@ -169,6 +170,16 @@ loadHooks()
 assert(models[4].removed and hat(hunter))
 hooks.OnReloaded()
 assert(models[5].removed and hat(hunter))
-hooks.ShutDown()
+gm.disabled=true
+hooks.PHFeatureChanged("cosmetics",false)
 assert(models[6].removed)
+hunter.trail=7
+assert(not hat(hunter) and not move(hunter) and not move(hunter))
+gm.disabled=false
+hooks.PHFeatureChanged("cosmetics",true)
+assert(hat(hunter) and not move(hunter) and move(hunter))
+hooks.PHFeatureChanged("shop",false)
+assert(hat(hunter) and not models[7].removed)
+hooks.ShutDown()
+assert(models[7].removed)
 print("PASS private Prop trails, Hunter visibility, beam taper and resets, head accessories and cleanup")

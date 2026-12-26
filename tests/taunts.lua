@@ -5,6 +5,7 @@ local catalog = {
     {path="phe_taunts/sub/party.ogg", duration=2.67}
 }
 local gm = {PHRoundGeneration=1}
+function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
 function gm:InRound() return not self.between end
 local now, plays, messages = 50, {}, {}
 local function player(side)
@@ -26,6 +27,7 @@ local packet, input
 local function write(value) packet[#packet+1] = value end
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, TEAM_PROPS=2, TEAM_HUNTERS=1, CHAN_AUTO=0, TAUNT_DELAY=2,
+    player={GetAll=function() return {hunter,prop} end},
     include=function(name)
         if name == "sv_taunt_access.lua" then
             return function(list) return {manual=function() return list end, auto=list} end
@@ -178,6 +180,18 @@ env.ulx.tauntmenu(hunter, prop)
 token = list(prop, 0)
 env.ulx.tauntmenu(hunter)
 list(hunter, 0)
+gm.disabled=true
+hooks.PHFeatureChanged("taunts",false)
+now=now+1
+env.ulx.tauntmenu(hunter,prop)
+assert(prop.message:find("disabled") and not prop.PHTauntOffer and not hunter.PHTauntOffer)
+play(prop, token, 1, 100)
+gm.disabled=false
+play(prop, token, 1, 100)
+assert(#plays==3 and #messages==0)
+now=now+1
+commands.ph_tauntmenu(prop)
+token=list(prop,0)
 local old = catalog
 catalog = {old[2], old[1]}
 loadMenu()

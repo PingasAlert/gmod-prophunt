@@ -160,9 +160,10 @@ function GM:PlayerUse(pl, ent)
 	if !IsValid(ent) || ent:IsMarkedForDeletion() then return false end
 	if !pl:Alive() || pl:IsObserver() || pl:Team() == TEAM_SPECTATOR then return false end
 	if pl:Team() == TEAM_PROPS && !IsValid(pl.ph_prop) then return false end
-	-- Walk + Use is handled once by the replacement shortcut. Never also
-	-- perform a free E copy or pick up the object on a failed replacement.
-	if pl:Team() == TEAM_PROPS && pl:KeyDown(IN_WALK) && table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) then
+	-- Reserve Walk + Use only when the selector handles replacement.
+	-- Otherwise, walking should not prevent an ordinary disguise copy.
+	if pl:Team() == TEAM_PROPS && pl:KeyDown(IN_WALK) && self:FeatureEnabled("selector")
+		&& table.HasValue(USABLE_PROP_ENTITIES, ent:GetClass()) then
 		return false
 	end
 	
@@ -197,6 +198,7 @@ end
 function GM:PlayerSwitchFlashlight(pl, on)
 	if not on then return true end
 	local side = pl:Team()
+	if side == TEAM_HUNTERS and not self:FeatureEnabled("flashlight") then return false end
 	return (side == TEAM_HUNTERS or side == TEAM_PROPS)
 		and self:InRound() and pl:Alive() and not pl:IsObserver()
 		and not pl.PHHunterHiding and pl:CanUseFlashlight()
@@ -207,6 +209,10 @@ local function flashlightOff(pl)
 end
 hook.Add("PostPlayerDeath", "PH_FlashlightOff", flashlightOff)
 hook.Add("OnPlayerChangedTeam", "PH_FlashlightOff", flashlightOff)
+hook.Add("PHFeatureChanged", "PH_FlashlightOff", function(key, enabled)
+	if key ~= "flashlight" or enabled then return end
+	for _, pl in ipairs(team.GetPlayers(TEAM_HUNTERS)) do flashlightOff(pl) end
+end)
 
 -- Called when a player leaves
 function PlayerDisconnected(pl)

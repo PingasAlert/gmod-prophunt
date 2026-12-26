@@ -1,6 +1,7 @@
 -- Lua 5.4. Drive server registration, spawn choices and the real catalog protocol.
 local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_player_models.lua"
 local gm, hooks, channels, receivers, timers = {}, {}, {}, {}, {}
+function gm:FeatureEnabled(key) assert(key=="models") return not self.disabled end
 local now, packet, probes, removed = 0, nil, 0, 0
 local checked, registry = {}, {
     combine="models/player/combine_soldier.mdl", police="models/player/police.mdl",
@@ -72,6 +73,7 @@ local function player(key)
     function p:GetInfo(field) assert(field=="ph_hunter_model") return self.key end
     function p:GetInfoNum(field,default) assert(field=="ph_prop_use_hunter_model" and default==0) return self.prop end
     function p:IsBot() return self.bot or false end
+    function p:ChatPrint(message) self.message=message end
     return p
 end
 function gm:GetPlayerMenuPreference(pl, key, fallback)
@@ -110,6 +112,12 @@ local returning=player("police")
 returning.saved={hunterModel="Workshop Example",propUseHunter=true}
 assert(gm:ChooseDefaultPropModel(returning)==registry.Alias)
 assert(gm:ChooseHunterModel(returning)==registry.Alias)
+gm.disabled=true
+assert(classic[gm:ChooseHunterModel(returning)] and gm:ChooseDefaultPropModel(returning)==registry.kleiner)
+receivers.PH_RequestModels(0,returning)
+assert(hooks.PlayerSay(returning,"!models")=="" and returning.message:find("disabled") and #returning.messages==0)
+gm.disabled=false
+assert(gm:ChooseDefaultPropModel(returning)==registry.Alias and gm:ChooseHunterModel(returning)==registry.Alias)
 returning.prop,returning.saved.propUseHunter=1,false
 assert(gm:ChooseDefaultPropModel(returning)==registry.kleiner)
 returning.key,returning.saved.propUseHunter="Workshop Example",true
@@ -165,4 +173,10 @@ now=3
 request(0,a)
 drain()
 assert(#a.messages==12 and a.messages[1][1] and a.messages[2][1] and a.messages[12][2])
+now=4
+a.messages={}
+request(0,a)
+gm.disabled=true
+drain()
+assert(#a.messages==1, "disabled picker sent more catalog chunks")
 print("PASS model registry, rig and hitbox checks, spawn preferences, classic fallback, chat and bounded catalog delivery")

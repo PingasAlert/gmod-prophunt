@@ -1,6 +1,7 @@
 -- Lua 5.4. Record client output without changing any real player's permissions.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm = {BaseClass={}}
+function gm:FeatureEnabled(name) assert(name=="tags") return not self.disabled end
 local pl = {}
 function pl:IsPlayer() return true end
 function pl:IsSuperAdmin() return self.group == "superadmin" end
@@ -79,6 +80,9 @@ pl.group = "admin"
 filters = 72
 render(true, false, "30,160,40", "localized-chat.team ", "113,224,194", "[Admin] ", tag, "[Decoy] ")
 pl.group = "superadmin"
+gm.disabled = true
+fallback(pl) -- ordinary chat formatting even with both staff and purchased tags
+gm.disabled = false
 render(true, true, "255,30,40", "localized-chat.dead ", "30,160,40", "localized-chat.team ",
     "255,202,89", "[Superadmin] ", tag, "[Decoy] ")
 pl.tag = 0

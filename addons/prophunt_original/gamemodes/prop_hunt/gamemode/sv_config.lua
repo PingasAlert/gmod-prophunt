@@ -49,12 +49,18 @@ local function loadProfiles(startup)
     return values
 end
 
--- Older clients reject extra keys. Preserve both earlier snapshot formats.
+-- Older clients reject extra keys. Keep their snapshots free of new fields.
 local function publish(mode)
     rules.activate(mode, config.active)
     local legacy = table.Copy(config.active)
+    -- A combined JSON snapshot exceeds the engine's 199-byte string limit.
+    local features = {}
+    for _, field in ipairs(rules.features) do
+        features[field.key], legacy[field.key] = legacy[field.key], nil
+    end
+    SetGlobalString("PHConfig.Features", util.TableToJSON(features))
     if legacy.autoTaunt ~= nil then
-        SetGlobalString("PHConfig.Active4", util.TableToJSON(config.active))
+        SetGlobalString("PHConfig.Active4", util.TableToJSON(legacy))
         legacy.autoTaunt = nil
     end
     if legacy.hunterHealth and legacy.hunterGrenades then
@@ -74,12 +80,20 @@ function config.apply(values, version)
     if version ~= config.version then return false, "Settings changed. Review values." end
     local valid, reason = rules.validate(values)
     if not valid then return false, reason end
+    -- F1 and the LAN developer menu only submit numeric gameplay settings.
+    -- Never reset an administrator's feature choices from a partial draft.
+    local previous = config.values
     config.values = table.Copy(values)
     config.version = config.version + 1
     local active = config.active
     -- Round times and Hunter loadouts stay fixed through mid-round respawns.
     active.penalty, active.taunt, active.pause = values.penalty, values.taunt, values.pause
     active.reward, active.autoTaunt = values.reward, values.autoTaunt
+    for _, field in ipairs(rules.features) do
+        local key = field.key
+        config.values[key] = values[key] or previous[key]
+        active[key] = config.values[key]
+    end
     publish(GAMEMODE or gm)
     return true, "Applied until the map changes."
 end
@@ -96,6 +110,8 @@ if not config.active then
         log(reason .. " Using original defaults.")
         config.base = rules.defaults()
     end
+    for _, field in ipairs(rules.features) do config.base[field.key] = field.default end
+    if SWAP_TEAMS_EVERY_ROUND == 0 then config.base.swap = 0 end
     config.initial = loadProfiles(true)
     config.values, config.version = table.Copy(config.initial), 0
     config.startRound(gm)
@@ -104,7 +120,9 @@ else
     -- must not overwrite new fields or apply queued settings prematurely.
     local upgraded = false
     for key, default in pairs(rules.defaults()) do
-        for _, values in ipairs({config.base, config.initial, config.values, config.active}) do
+        if key == "swap" and SWAP_TEAMS_EVERY_ROUND == 0 then default = 0 end
+        for _, values in ipairs({config.base, config.initial, config.values, config.active,
+            config.profiles and config.profiles.inherited}) do
             if values[key] == nil then
                 values[key] = default
                 upgraded = true

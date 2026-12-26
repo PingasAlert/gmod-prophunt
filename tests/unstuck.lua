@@ -16,6 +16,7 @@ local hooks, commands, messages = {}, {}, {}
 local tick, now, start = nil, 100, 100
 local stuck, sealed, traces, moves = true, false, 0, 0
 local gm = {PHRoundGeneration=1}
+function gm:FeatureEnabled(key) assert(key=="unstuck") return not self.disabled end
 local pl = {team=2,pos=vec(0,0,0),ph_prop={}}
 function pl:Alive() return not self.dead end
 function pl:IsObserver() return self.observer end
@@ -120,4 +121,26 @@ pl.pos=pl.pos+vec(4,0,0) advance(2)
 assert(moves==2,"round, disguise and movement invalidate old requests")
 advance(0.25)
 assert(moves==3 and prop.pos==pl.pos-prop.PHShape.offset,"recovery after settling")
+hooks.PlayerSpawn(pl)
+commands.ph_unstuck(pl)
+assert(pl.PHStuck and pl.PHStuck.requested)
+hooks.PHFeatureChanged("sprays",false)
+assert(pl.PHStuck)
+gm.disabled=true
+hooks.PHFeatureChanged("unstuck",false)
+assert(not pl.PHStuck,"disabling cancels pending recovery immediately")
+before=traces
+advance(3)
+assert(hooks.PlayerSay(pl,"!unstuck")=="")
+assert(messages[#messages]:find("disabled"))
+advance(1)
+commands.ph_unstuck(pl)
+assert(messages[#messages]:find("disabled") and not gm:CheckUnstuck(pl,true))
+assert(moves==3 and traces==before and not pl.PHStuck,"no manual or automatic probes while off")
+gm.disabled=false
+hooks.PHFeatureChanged("unstuck",true)
+advance(2)
+assert(moves==3 and pl.PHStuck and not pl.PHStuck.requested,"new obstruction must settle from scratch")
+advance(0.25)
+assert(moves==4)
 print("PASS unstuck eligibility, chat, timer, cooldown, failed exits and lifecycle resets")

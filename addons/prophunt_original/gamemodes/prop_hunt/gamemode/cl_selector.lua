@@ -6,10 +6,12 @@ local nextRequest = 0
 
 local function canOpen()
     local pl = LocalPlayer()
-    return GetGlobalBool("InRound", false) and IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
+    return GAMEMODE:FeatureEnabled("selector") and GetGlobalBool("InRound", false)
+        and IsValid(pl) and pl:Team() == TEAM_PROPS and pl:Alive() and not pl:IsObserver()
 end
 
 local function send(action, id)
+    if not canOpen() then return end
     net.Start(action)
     if id then net.WriteUInt(id, 16) end
     net.SendToServer()

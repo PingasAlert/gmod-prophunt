@@ -55,6 +55,8 @@ function ui:GetWide() return self.w end
 function ui:GetTall() return self.h end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
+function ui:SetParent(parent) self.parent=parent end
+function ui:GetActiveTab() return self.active end
 function ui:AddSheet(name,panel)
     panel.parent=self
     self[name]=panel
@@ -64,7 +66,7 @@ function ui:AddSheet(name,panel)
 end
 function ui:SetActiveTab(tab)
     if self.active==tab then return end
-    self:OnActiveTabChanged(self.active,tab)
+    if self.OnActiveTabChanged then self:OnActiveTabChanged(self.active,tab) end
     self.active=tab
 end
 local function noop() end
@@ -79,6 +81,12 @@ local function newClient()
     local gm={Name="Prop Hunt",Author="AMT",TeamBased=true,RoundBased=true,RoundLength=300,
         RoundPostLength=5,SelectClass=true,PHGuide={hunters="Lose 5 HP.",props="Hide for 30 seconds.",light="Flashlight"}}
     function gm:GetTimeLimit() return limit end
+    local features, listeners = {}, {}
+    function gm:FeatureEnabled(key) return features[key] ~= false end
+    function gm:toggle(key, enabled)
+        features[key] = enabled
+        for _, listener in pairs(listeners) do listener(key,enabled) end
+    end
     local preferences={}
     function gm:WhenMenuPreferencesReady(callback) return callback() end
     function gm:GetMenuPreference(key, fallback)
@@ -96,6 +104,7 @@ local function newClient()
     function gm:AddTauntAccessTab(frame)
         assert(me.canEdit and frame.settings and not frame.joining)
         frame.tauntAccess=create("DPanel",frame.tabs)
+        frame.tauntAccess.tab=frame.tabs:AddSheet("Taunt access",frame.tauntAccess).Tab
     end
     function gm:PropHuntTeamChoice() return true end
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
@@ -103,6 +112,9 @@ local function newClient()
     function gm:OpenSprays() record("sprays") end
     local env=setmetatable({
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
+        hook={Add=function(event,name,listener)
+            if event=="PHFeatureChanged" then listeners[name]=listener end
+        end},
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
         CurTime=function() return now end,net={Receive=noop,Start=record,SendToServer=noop},
@@ -376,6 +388,21 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     assert(f.rulesTab:GetText()==(w==640 and "Rules" or "Server rules"))
     assert(settings.tab:GetText()==(w==640 and "Settings" or "Server settings"))
 end
+local access=f.tauntAccess
+settings.requested,settings.pending,settings.requestID=true,true,17
+access.requested,access.items=true,{{mask=3,saved=7}}
+f.tabs:SetActiveTab(access.tab)
+gm:toggle("shop",false)
+f:Think()
+assert(not valid(f))
+f=gm.PHMainMenu
+assert(not f.shop and f.tauntAccess==access and valid(access) and f.tabs:GetActiveTab()==access.tab)
+assert(access.items[1].mask==3 and f.settings==settings and valid(settings) and settings.requestID==17)
+f.tabs:SetActiveTab(settings.tab)
+gm:toggle("shop",true)
+f:Think()
+f=gm.PHMainMenu
+assert(f.shop and f.settings==settings and f.tabs:GetActiveTab()==settings.tab and settings.pending)
 me.canEdit=false
 f:Think()
 assert(not valid(settings) and not gm.PHMainMenu,"access lost with settings open")
@@ -438,4 +465,37 @@ d.roll:DoClick()
 d.roll:DoClick()
 expect("ph_rtd")
 assert(not gm.PHMainMenu)
-print("PASS main menu, welcome, F1, server settings, spectator bindings, voting, selectors, dice and shop")
+gm:ShowHelp()
+local full=gm.PHMainMenu
+gm:toggle("models",false)
+full:Think()
+local sprays=gm.PHMainMenu
+assert(not valid(full) and sprays.spraysButton and not sprays.modelsButton)
+checkRow(sprays,sprays.host,sprays.spraysButton)
+gm:toggle("models",true)
+gm:toggle("sprays",false)
+sprays:Think()
+local models=gm.PHMainMenu
+assert(models.modelsButton and not models.spraysButton and not models.binders.sprays)
+checkRow(models,models.host,models.modelsButton)
+for _,name in ipairs({"dice","shop","taunts","selector","orbit","unstuck","flashlight"}) do
+    gm:toggle(name,false)
+end
+models:Think()
+local limited=gm.PHMainMenu
+assert(not limited.dice and not limited.shop and not limited.manualDelay and not limited.autoDelay)
+assert(not limited.selector:IsVisible() and not limited.taunts:IsVisible())
+assert(not limited.binders.taunts and not limited.binders.selector and limited.binders.next)
+limited.selector:DoClick()
+limited.taunts:DoClick()
+assert(gm.PHMainMenu==limited)
+gm:toggle("shop",true)
+limited:Think()
+assert(gm.PHMainMenu.shop)
+gm.PHMainMenu:Close()
+gm:ShowSplash()
+gm:toggle("taunts",true)
+gm.PHMainMenu:Think()
+assert(gm.PHMainMenu.joining and not valid(gm.PHTeamPicker) and gm.PHMainMenu.binders.taunts)
+expect("")
+print("PASS main menu, welcome, feature changes, F1, server settings, spectator bindings, voting, selectors, dice and shop")

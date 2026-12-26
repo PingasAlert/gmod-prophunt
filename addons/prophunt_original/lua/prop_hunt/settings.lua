@@ -12,17 +12,42 @@ rules.fields = {
     { key = "autoTaunt", convar = "ph_auto_taunt_delay", label = "Auto-taunt interval", unit = "s", min = 0, max = 600, default = 45 }
 }
 
+-- Keep the nine-field F1 and developer-menu protocol stable. Feature
+-- switches are managed by the server console, ULX and map profiles.
+rules.features = {
+    {key="selector", convar="ph_selector_enabled", label="Prop Selector"},
+    {key="shop", convar="ph_shop_enabled", label="Points Shop"},
+    {key="dice", convar="ph_rtd_enabled", label="Roll the Dice"},
+    {key="sprays", convar="ph_sprays_enabled", label="Moving Sprays"},
+    {key="taunts", convar="ph_taunts_enabled", label="Custom Taunts"},
+    {key="tags", convar="ph_chat_tags_enabled", label="Chat Tags"},
+    {key="models", convar="ph_player_models_enabled", label="Player Model Selection"},
+    {key="cosmetics", convar="ph_cosmetics_enabled", label="Cosmetic Effects"},
+    {key="orbit", convar="ph_free_camera_enabled", label="Free Camera"},
+    {key="unstuck", convar="ph_unstuck_enabled", label="Unstuck"},
+    {key="swap", convar="ph_auto_swap_enabled", label="Automatic Team Swapping"},
+    {key="flashlight", convar="ph_hunter_flashlight_enabled", label="Hunter Flashlight"}
+}
+
 local defaults = {}
-for _, f in ipairs(rules.fields) do defaults[f.key] = f.default end
+rules.convars = {}
+for _, f in ipairs(rules.fields) do rules.convars[#rules.convars+1] = f end
+for _, f in ipairs(rules.features) do
+    f.min, f.max, f.default, f.unit, f.toggle = 0, 1, 1, "", true
+    rules.convars[#rules.convars+1] = f
+end
+for _, f in ipairs(rules.convars) do defaults[f.key] = f.default end
 
 function rules.validate(values)
     if type(values) ~= "table" then return false, "Expected a settings object." end
     for key in pairs(values) do
         if defaults[key] == nil then return false, "Unknown setting: " .. tostring(key) end
     end
-    for _, f in ipairs(rules.fields) do
+    for _, f in ipairs(rules.convars) do
         local n = values[f.key]
-        if type(n) ~= "number" or n % 1 ~= 0 or n < f.min or n > f.max then
+        if f.toggle then
+            if n ~= nil and n ~= 0 and n ~= 1 then return false, f.label .. " must be 0 or 1." end
+        elseif type(n) ~= "number" or n % 1 ~= 0 or n < f.min or n > f.max then
             return false, f.key .. " must be an integer from " .. f.min .. " to " .. f.max .. "."
         end
     end
@@ -42,22 +67,40 @@ function rules.activate(gm, v)
     HUNTER_SMG_GRENADES = v.hunterGrenades or defaults.hunterGrenades
     ROUND_TIME, HUNTER_BLINDLOCK_TIME, ROUND_POST_TIME = v.duration, v.hide, v.pause
     gm.RoundLength, gm.RoundPostLength = v.duration, v.pause
+    -- Install the whole snapshot before notifying any consumer. A profile
+    -- can change several related features at once.
+    local before, current = gm.PHFeatures or {}, {}
+    for _, f in ipairs(rules.features) do current[f.key] = v[f.key] ~= 0 end
+    gm.PHFeatures = current
     gm:RefreshPropHuntHelp()
+    if gm == GAMEMODE then
+        for _, f in ipairs(rules.features) do
+            if (before[f.key] ~= false) ~= current[f.key] then
+                hook.Run("PHFeatureChanged", f.key, current[f.key])
+            end
+        end
+    end
 end
 
 -- Only decode snapshots when they change, including the first one on join.
 function rules.bindClient()
-    local last
+    local last, lastFeatures
     local function sync()
         local raw = GetGlobalString("PHConfig.Active4", "")
+        local switches = GetGlobalString("PHConfig.Features", "")
         local manualOnly = raw == ""
         if manualOnly then raw = GetGlobalString("PHConfig.Active3", "") end
         local legacy = raw == ""
         if legacy then raw = GetGlobalString("PHConfig.Active", "") end
-        if raw == "" or raw == last or not GAMEMODE then return end
-        last = raw
+        if raw == "" or (raw == last and switches == lastFeatures) or not GAMEMODE then return end
+        last, lastFeatures = raw, switches
         local active = util.JSONToTable(raw)
         if type(active) ~= "table" then return end
+        if switches ~= "" then
+            local features = util.JSONToTable(switches)
+            if type(features) ~= "table" then return end
+            for _, field in ipairs(rules.features) do active[field.key] = features[field.key] end
+        end
         -- A refreshing client can still be connected to a server without automatic taunts.
         if manualOnly then active.autoTaunt = 0 end
         if legacy then

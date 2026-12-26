@@ -159,6 +159,9 @@ end
 
 -- Drive the actual client input hooks, then sample the same camera sweeps.
 local hooks, cursor, menu = {}, false, false
+local orbitEnabled = true
+function gm:FeatureEnabled(key) assert(key=="orbit") return orbitEnabled end
+env.GAMEMODE=gm
 env.hook={Add=function(event,_,fn) hooks[event]=fn end}
 env.GetConVar=function() return {GetFloat=function() return 0.022 end} end
 env.IsValid=function(p) return p==pl end
@@ -210,6 +213,22 @@ assert(orbit.p==89 and math.abs(orbit.y+140)<0.001)
 press(true)
 assert(not pl.PHOrbit and pl.PHRotationLocked and hooks.HUDShouldDraw("CHudCrosshair")==nil)
 assert(gm:PropCameraView(pl,cmd.aim,90).angles==cmd.aim,"restore aim")
+press(false)
+press(true)
+assert(pl.PHOrbit)
+hooks.PHFeatureChanged("sprays",false)
+assert(pl.PHOrbit)
+orbitEnabled=false
+hooks.PHFeatureChanged("orbit",false)
+assert(not pl.PHOrbit and pl.PHRotationLocked and gm:PropCameraView(pl,cmd.aim,90).angles==cmd.aim)
+assert(not hooks.InputMouseApply(cmd,10,10) and hooks.HUDShouldDraw("CHudCrosshair")==nil)
+press(false)
+press(true)
+assert(not pl.PHOrbit,"disabled orbit cannot be toggled")
+orbitEnabled=true
+hooks.PHFeatureChanged("orbit",true)
+press(true)
+assert(not pl.PHOrbit,"held attack must not toggle on re-enable")
 press(false)
 cursor=true
 press(true)

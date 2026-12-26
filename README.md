@@ -491,7 +491,7 @@ The gamemode owns the [shared settings](addons/prophunt_original/lua/prop_hunt/s
 
 After joining, press **F1 → Server settings** as the listen-server host or a superadmin. This tab works on LAN and public servers without ULX or the developer add-on. The server checks access on every request. A temporary `phdev_grant` gives access only to the LAN developer menu.
 
-Edit the numbers and choose **Apply** to try them until the map changes or restarts. Choose **Save for map** to keep the applied values on future visits. This includes changes waiting for the next round. **Server rules** continues to show the active round.
+Edit the numbers and choose **Apply** to try them until the map changes or restarts. This leaves [feature switches](#feature-toggles) unchanged. Choose **Save for map** to keep the applied values on future visits, including feature switches and changes waiting for the next round. **Server rules** continues to show the active round.
 
 | Setting | When the change takes effect |
 | --- | --- |
@@ -519,8 +519,10 @@ With ULX and ULib installed, open **Cmds → Prop Hunt → phcvar** in XGUI. Cho
 | `ulx phcvar ph_hide_time 20` | Give Props 20 seconds to hide starting next round. |
 | `ulx phcvar ph_auto_taunt_delay 0` | Disable automatic taunts immediately. |
 | `ulx phcvar ph_hunter_grenades 2` | Give each Hunter two SMG grenades starting next round. |
+| `ulx phcvar ph_shop_enabled 0` | Close the Points Shop and pause GPoint awards. |
+| `ulx phcvar ph_shop_enabled 1` | Reopen the shop and resume awards. |
 
-The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers only the [nine server ConVars](#persistent-settings). It grants no general console access or permission to save profiles. Replies go to the caller.
+The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers 21 ConVars, including the [nine numeric settings](#persistent-settings) and [twelve feature switches](#feature-toggles). It grants no general console access or permission to save profiles. Replies go to the caller.
 
 ConVars, F1 and the LAN developer menu share the same values and [timing rules](#server-settings-in-f1). Use whole numbers and leave at least five seconds to hunt. The server restores the previous value if an edit fails validation. If you have F1 open during another admin's change, choose **Reload** to see it.
 
@@ -535,6 +537,37 @@ Run `lua tests/convars.lua` and `lua tests/ulx_convars.lua` for the standalone c
 | `prop_hunt/maps/gm_construct.json` | `{"penalty":13,"duration":90,"hide":20}` |
 
 Start on `gm_construct`. The ULX run uses a bot to check permissions. Both runs change to `gm_flatgrass` and finish with `[PH511] DONE` and the selected test mode.
+
+### Feature toggles
+
+Each switch accepts `0` for off and `1` for on. All twelve start enabled unless a profile overrides them or a map disables team swapping. Use **Cmds → Prop Hunt → phcvar** in XGUI, enter `ulx phcvar ph_rtd_enabled 0` as a permitted player, or enter `ph_rtd_enabled 0` directly in the server console. Omit the value to check the current setting.
+
+| Server ConVar | Profile key | What changes when turned off |
+| --- | --- | --- |
+| `ph_selector_enabled` | `selector` | Disables the Prop Selector, replacement and reset. Props can still copy with Use, including while walking. |
+| `ph_shop_enabled` | `shop` | Hides the Points Shop and stops purchases, equipment changes and GPoint awards. Players keep their balances, items and equipped rewards. |
+| `ph_rtd_enabled` | `dice` | Stops new rolls and clears active effects. Existing cooldowns continue. |
+| `ph_sprays_enabled` | `sprays` | Clears placed Moving Sprays and blocks new ones. |
+| `ph_taunts_enabled` | `taunts` | Stops new manual and automatic taunts. A clip already playing can finish. |
+| `ph_chat_tags_enabled` | `tags` | Hides staff and cosmetic chat tags and disables the tag category in the shop. |
+| `ph_player_models_enabled` | `models` | Hides the model picker. New spawns use random Hunter models and Kleiner for undisguised Props. |
+| `ph_cosmetics_enabled` | `cosmetics` | Hides trails, Hunter accessories and death effects. Scoreboard badges and chat tags are independent. |
+| `ph_free_camera_enabled` | `orbit` | Returns orbiting Props to normal third person and disables free camera. |
+| `ph_unstuck_enabled` | `unstuck` | Stops automatic and requested unstuck checks. Spawn safety stays active. |
+| `ph_auto_swap_enabled` | `swap` | Skips automatic side swaps from the next round. Team balancing still follows the server rules. |
+| `ph_hunter_flashlight_enabled` | `flashlight` | Turns off Hunter flashlights. Props can still use theirs. |
+
+Players receive changes while connected and when joining. Switching off a feature preserves saved player preferences. To keep a change for this map, use `ph_config_save_map` in the server console. To disable rolls and sprays across maps, add `"dice": 0` and `"sprays": 0` to the [shared JSON profile](#persistent-settings) and run `ph_config_reload`.
+
+For a dedicated test, install [features_server.lua](tests/features_server.lua) under `garrysmod/lua/autorun/server/` on a disposable server named `PH-Features-Test` at `127.0.0.1:27189`. Use `sv_lan 1`, `sv_hibernate_think 1`, no players and at least two bot slots. Restore the following files under `garrysmod/data/` before each run.
+
+| File | Contents |
+| --- | --- |
+| `prop_hunt_feature_test.txt` | `with-ulx` for stock ULX and ULib or `standalone` for neither, without a newline |
+| `prop_hunt/settings.json` | `{"penalty":8,"sprays":0}` |
+| `prop_hunt/maps/gm_construct.json` | `{"sprays":1,"swap":0}` |
+
+Start on `gm_construct`. The test toggles all twelve features during a bot round, saves the map overrides and changes to `gm_flatgrass`. Look for `[PH512] DONE` followed by the test mode.
 
 ### Persistent settings
 

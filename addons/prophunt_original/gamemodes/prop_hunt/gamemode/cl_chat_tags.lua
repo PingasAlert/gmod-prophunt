@@ -3,7 +3,7 @@ local superColor, adminColor = Color(255, 202, 89), Color(113, 224, 194)
 
 -- Leave message delivery to the server and let other chat hooks run first.
 function GM:OnPlayerChat(pl, text, teamOnly, dead)
-    if not IsValid(pl) or not pl:IsPlayer() then
+    if not self:FeatureEnabled("tags") or not IsValid(pl) or not pl:IsPlayer() then
         return self.BaseClass.OnPlayerChat(self, pl, text, teamOnly, dead)
     end
 

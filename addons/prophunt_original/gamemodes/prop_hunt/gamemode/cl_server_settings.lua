@@ -53,7 +53,7 @@ local function update(panel, message, failed)
     for _, input in pairs(panel.inputs) do input:SetEnabled(ready) end
 
     local hint = changed and "Apply your edits before using Save for map."
-        or "Apply is temporary. Save for map keeps the applied settings for future visits."
+        or "Apply is temporary. Save for map also saves feature switches set through ULX or the console."
     panel.status:SetText(problem or (message and message ~= "" and message) or hint)
     panel.status:SetTextColor((problem or failed) and Color(140, 28, 24) or Color(36, 36, 36))
 end
@@ -69,6 +69,7 @@ end
 local function request(panel, values, saveMap)
     if panel.pending then return end
     panel.pending = true
+    panel.applying = values ~= nil
     update(panel, saveMap and "Saving map settings..." or values and "Applying changes..." or "Loading server settings...")
     local version = (values or saveMap) and panel.version
     if not GAMEMODE:RequestServerSettings(panel, values, version, saveMap) then
@@ -137,7 +138,7 @@ function GM:AddServerSettingsTab(frame)
         local values, changed = draft(panel)
         if values and changed then request(panel, values) end
     end)
-    panel.saveMap = button(panel, "Save for map", "disk", "Keep applied and queued settings for future loads of this map", function()
+    panel.saveMap = button(panel, "Save for map", "disk", "Keep applied and queued settings, including feature switches, for future loads of this map", function()
         if panel.pending or panel.version == nil then return end
         local values, changed = draft(panel)
         if values and not changed then request(panel, nil, true) end
@@ -148,9 +149,21 @@ function GM:AddServerSettingsTab(frame)
         self.pending = false
         self.version = version
         if values then
+            -- Feature switches share this revision. Keep the draft when
+            -- none of the fields the admin edited have changed on the server.
+            local keep = not ok and stale and self.saved and self.applying
+            if keep then
+                for key in pairs(self.inputs) do
+                    if self.saved[key] ~= values[key] then keep = false break end
+                end
+            end
             self.saved = values
-            fill(self, values)
-            if not ok and stale then message = message .. " Server values reloaded." end
+            if keep then
+                message = message .. " Your edits are still here. Review and apply again."
+            else
+                fill(self, values)
+                if not ok and stale then message = message .. " Server values reloaded." end
+            end
         end
         update(self, message, not ok)
     end

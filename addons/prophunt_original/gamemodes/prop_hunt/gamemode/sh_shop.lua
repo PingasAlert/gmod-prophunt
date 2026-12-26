@@ -43,6 +43,14 @@ shop.categories = {
 }
 
 shop.badges = shop.categories[1].items
+-- Keep all slots in the catalog and wire format even while their category
+-- is disabled. An equipped item can remain owned across feature changes.
+local features = {trail="cosmetics", death="cosmetics", hat="cosmetics", tag="tags"}
+function shop.CategoryEnabled(slot)
+    local feature = features[slot]
+    return not feature or GAMEMODE:FeatureEnabled(feature)
+end
+
 for _, category in ipairs(shop.categories) do
     for _, item in ipairs(category.items) do
         item.slot = category.slot

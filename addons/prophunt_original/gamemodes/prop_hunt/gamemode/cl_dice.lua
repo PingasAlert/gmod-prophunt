@@ -15,6 +15,7 @@ local function playing(side)
 end
 
 function GM:ActiveDiceEffect(pl)
+    if not self:FeatureEnabled("dice") then return end
     local state = self.PHDiceState
     if not state or state.index == 0 or state.deadline <= CurTime()
         or state.round ~= GetGlobalInt("RoundNumber", 0) or not GetGlobalBool("InRound", false)
@@ -117,7 +118,7 @@ function GM:AddDiceTab(frame)
         self.roll:SetEnabled(ready == true and #self.rows > 0)
     end
     function panel.roll:DoClick()
-        if frame ~= GAMEMODE.PHMainMenu then return end
+        if frame ~= GAMEMODE.PHMainMenu or not GAMEMODE:FeatureEnabled("dice") then return end
         panel:RefreshDice(LocalPlayer())
         if not self:IsEnabled() then return end
         frame:Close()

@@ -69,6 +69,7 @@ local function angle(p,y,r)
 end
 
 local gm,pl,hooks,commands,receivers={},{team=2},{},{},{}
+function gm:FeatureEnabled(key) assert(key=="sprays") return not self.disabled end
 local owner={ready=false}
 function owner:IsPlayer() return true end
 function pl:IsPlayer() return true end
@@ -346,5 +347,23 @@ render(1)
 assert(shown[2]==6)
 event("Clear",{})
 assert(not s.HasActive)
+render(0)
+commands.ph_sprays()
+local before=opens
+add(3,2,wall)
+event("Status",{2},true,170,0,"")
+gm.disabled=true
+hooks.PHFeatureChanged("sprays",false)
+assert(gm.PHSprayMenu.removed and not s.HasActive and s.NextTime==170)
+render(0)
+now=200
+commands.ph_sprays()
+event("Open",{})
+s.Request()
+s.Place(2,tint)
+assert(not sent and not s.CanPlace() and opens==before)
+gm.disabled=false
+hooks.PHFeatureChanged("sprays",true)
+expect("Sync")
 render(0)
 print("PASS spray resources, shortcuts, RGBA and motion placement, cooldowns, personal owners, late downloads, render passes and cleanup")

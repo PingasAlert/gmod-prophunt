@@ -75,6 +75,7 @@ return function(access)
         local now = CurTime()
         if now < nextCheck then return end
         nextCheck = now + 0.1
+        if not GAMEMODE:FeatureEnabled("taunts") then return end
         for _, pl in ipairs(player.GetAll()) do
             if IsValid(pl) then update(pl, now, false) end
         end
@@ -82,6 +83,10 @@ return function(access)
     hook.Add("PlayerSpawn", "PH_AutoTaunts", clear)
     hook.Add("PostPlayerDeath", "PH_AutoTaunts", clear)
     hook.Add("OnPlayerChangedTeam", "PH_AutoTaunts", clear)
+    hook.Add("PHFeatureChanged", "PH_AutoTaunts", function(key, enabled)
+        if key ~= "taunts" or enabled then return end
+        for _, pl in ipairs(player.GetAll()) do clear(pl) end
+    end)
     hook.Add("PlayerDisconnected", "PH_AutoTaunts", function(pl) pl.PHAutoTaunt = nil end)
 
     return function(pl) update(pl, CurTime(), true) end

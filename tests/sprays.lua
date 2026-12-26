@@ -20,6 +20,7 @@ s.Motions={"Still","Pulse","Spin","Sway","Bounce","Slide","Orbit"}
 s.DefaultMotion=2
 for i=1,70 do s.Catalog[i]=i end
 local gm = {PHSprays=s,active=true}
+function gm:FeatureEnabled(key) assert(key=="sprays") return not self.disabled end
 function gm:InRound() return self.active end
 local function player(id,side)
     local pl = {id=id,side=side,ph_prop=side==P and {} or nil}
@@ -336,4 +337,29 @@ now=173
 sync(0,a)
 pop("Clear",a)
 status(a,0,false,192)
+now=192
+place(a,2,white)
+mark(2,white,wall,192)
+status(a,1,true,212)
+gm.disabled=true
+hooks.PHFeatureChanged("sprays",false)
+pop("Clear")
+local before=calls
+now=193
+assert(say(b,"!mspray")=="" and b.chat:find("disabled"))
+sync(0,b)
+remove(0,a)
+empty()
+place(b,2,white)
+status(b,3,false)
+assert(calls==before,"disabled spray reached placement traces")
+gm.disabled=false
+hooks.PHFeatureChanged("sprays",true)
+sync(0,a)
+pop("Clear",a)
+status(a,0,false,212)
+now=194
+place(b,2,white)
+mark(2,white,wall,194)
+status(b,1,true,214)
 print("PASS moving sprays, motion and legacy defaults, RGBA, personal owner privacy, placement, cooldowns, late sync and cleanup")

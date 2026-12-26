@@ -98,6 +98,7 @@ local function find(class, id)
 end
 local keys, binding, down, held, enabled, now = {}, "P", nil, false, true, 0
 local gm,preferences,writes={PHKeys=keys},{},0
+function gm:FeatureEnabled(key) assert(key=="selector") return not self.disabled end
 function gm:WhenMenuPreferencesReady(callback) return callback() end
 function gm:GetMenuPreference(key,fallback)
     return preferences[key] or fallback
@@ -474,3 +475,13 @@ show(1)
 order()
 assert(find("DLabel","no eligible props"),"empty catalog should display an explanation")
 print("PASS empty catalog")
+gm.disabled=true
+hooks.Think()
+before=#sent
+now=now+1
+commands.ph_propselector_menu()
+open(1)
+assert(#sent==before and not find("DFrame"),"selector disabled during a round")
+gm.disabled=false
+show(1)
+assert(find("DFrame"))

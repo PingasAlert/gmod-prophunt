@@ -139,7 +139,7 @@ function GM:PreparePropHuntTeams(number)
     -- A second preparation for the same round would reverse the first swap.
     if self.PHPreparedRound == number then return end
     self.PHPreparedRound = number
-    local swap = number > 1 and SWAP_TEAMS_EVERY_ROUND == 1
+    local swap = number > 1 and self:FeatureEnabled("swap")
     local hunters, props = team.GetPlayers(TEAM_HUNTERS), team.GetPlayers(TEAM_PROPS)
     local larger = #hunters > #props and hunters or props
     local corrections = self.ForceJoinBalancedTeams and math.floor(math.abs(#hunters - #props) / 2) or 0

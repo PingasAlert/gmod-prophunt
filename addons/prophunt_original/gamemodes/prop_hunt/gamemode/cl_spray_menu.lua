@@ -246,7 +246,7 @@ local function submit(f, remove)
 end
 
 local function open(self)
-    if GetGlobalBool("InGamemodeVote", false) then return end
+    if not self:FeatureEnabled("sprays") or GetGlobalBool("InGamemodeVote", false) then return end
     if IsValid(self.PHSprayMenu) then self.PHSprayMenu:MakePopup() return self.PHSprayMenu end
     local f = vgui.Create("DFrame")
     self.PHSprayMenu = f

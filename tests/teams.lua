@@ -32,9 +32,10 @@ function team.GetColor(id) return {r=100,g=150,b=255,a=255} end
 
 local function loadTeams(client)
     local gm = {TeamBased=true, ForceJoinBalancedTeams=true, AllowAutoTeam=true, AllowSpectating=true}
+    function gm:FeatureEnabled(key) assert(key=="swap") return self.swap ~= false end
     local env = setmetatable({
         GM=gm, CLIENT=client, team=team, TEAM_SPECTATOR=S, TEAM_UNASSIGNED=U,
-        SWAP_TEAMS_EVERY_ROUND=1, IsValid=function(obj) return obj ~= nil end,
+        IsValid=function(obj) return obj ~= nil end,
         LocalPlayer=function() return localPlayer end,
         GetGlobalBool=function(key)
             if key=="InGamemodeVote" then return false end
@@ -51,7 +52,7 @@ local function loadTeams(client)
     return gm,env
 end
 
-local gm, server = loadTeams(false)
+local gm = loadTeams(false)
 -- The delayed death check must use the team at the time of the event.
 local observer = add(S)
 local joining = add(U)
@@ -122,9 +123,17 @@ gm:PreparePropHuntTeams(1)
 assert(bot.id == P and newest.id == H)
 roster = {first, second, newest, prop}
 newest.PHBalanceRound = 1
-server.SWAP_TEAMS_EVERY_ROUND = 0
+gm.swap = false
 gm:PreparePropHuntTeams(2)
 assert(second.id == P and first.id == H and newest.id == H)
+gm:PreparePropHuntTeams(3)
+assert(first.id==H and second.id==P and newest.id==H and prop.id==P,"balanced sides stay put")
+gm.swap = true
+gm:PreparePropHuntTeams(3)
+assert(first.id==H and second.id==P,"enabling swap does not repeat round preparation")
+gm:PreparePropHuntTeams(4)
+assert(first.id==P and second.id==H and newest.id==P and prop.id==H,"resume swapping next round")
+gm:PreparePropHuntTeams(5)
 assert(not gm:PropHuntTeamChoice(first, P), "2-2 must not become 1-3")
 assert(not gm:PropHuntTeamChoice(first, 77), "ignore third-party teams")
 localPlayer = add(U)

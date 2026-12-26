@@ -10,6 +10,7 @@ local hints = {
 local earnings = "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win."
 
 local function current()
+    if not GAMEMODE:FeatureEnabled("shop") then return end
     local frame = GAMEMODE.PHMainMenu
     if IsValid(frame) and IsValid(frame.shop) then return frame.shop end
 end
@@ -38,7 +39,7 @@ end
 
 local function request(panel, action, id)
     if current() ~= panel or panel.pending then return end
-    if action ~= OPEN and not panel.state then return end
+    if action ~= OPEN and (not panel.state or not shop.CategoryEnabled(panel.category.slot)) then return end
     local ticket = {}
     panel.pending, panel.selected = ticket, nil
     update(panel, action == OPEN and "Loading the shop..." or "Updating your items...")
@@ -159,7 +160,7 @@ local function itemRow(panel, item, height)
     row.action = button(row, "", function()
         local state = panel.state
         if not state or panel.pending or panel.selected or current() ~= panel
-            or panel.category.slot ~= item.slot then return end
+            or panel.category.slot ~= item.slot or not shop.CategoryEnabled(item.slot) then return end
         if state.owned[item.id] then
             request(panel, state.equipped[item.slot] == item.id and REMOVE or EQUIP, item.id)
         elseif state.balance >= item.price then
@@ -204,7 +205,25 @@ local function showCategory(panel, category)
     update(panel, message)
 end
 
+-- Changing a feature can invalidate a purchase prompt. Fall back to badges
+-- without overwriting the player's preferred category.
+local function refreshCategories(panel)
+    for i, category in ipairs(shop.categories) do
+        local enabled = shop.CategoryEnabled(category.slot)
+        panel.categories[i]:SetEnabled(enabled)
+        panel.categories[i]:SetTooltip(not enabled and "Disabled on this server." or nil)
+    end
+    if not shop.CategoryEnabled(panel.category.slot) then showCategory(panel, shop.categories[1]) end
+end
+
+hook.Add("PHFeatureChanged", "PH_ShopCategories", function(feature)
+    if feature ~= "cosmetics" and feature ~= "tags" then return end
+    local panel = current()
+    if panel then refreshCategories(panel) end
+end)
+
 function GM:AddShopTab(frame)
+    if not self:FeatureEnabled("shop") then return end
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.shop = panel
@@ -212,9 +231,9 @@ function GM:AddShopTab(frame)
     local saved = self:GetMenuPreference("shopCategory", "badge")
     local initial = shop.categories[1]
     for i, category in ipairs(shop.categories) do
-        if category.slot == saved then initial = category end
+        if category.slot == saved and shop.CategoryEnabled(category.slot) then initial = category end
         panel.categories[i] = button(panel, category.name, function()
-            if current() ~= panel or panel.category == category then return end
+            if current() ~= panel or panel.category == category or not shop.CategoryEnabled(category.slot) then return end
             self:SetMenuPreference("shopCategory", category.slot)
             showCategory(panel, category)
         end)
@@ -248,6 +267,7 @@ function GM:AddShopTab(frame)
         place(self.reload, w-100, h-36, 92, 28)
     end
     showCategory(panel, initial)
+    refreshCategories(panel)
     panel.tab = tabs:AddSheet("Points Shop", panel, "icon16/coins.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
@@ -261,7 +281,7 @@ end
 
 function GM:OpenPointsShop()
     self:WhenMenuPreferencesReady(function()
-        if GetGlobalBool("InGamemodeVote", false) then return end
+        if not self:FeatureEnabled("shop") or GetGlobalBool("InGamemodeVote", false) then return end
         self:ShowHelp()
         local panel = current()
         if panel then self.PHMainMenu.tabs:SetActiveTab(panel.tab) end

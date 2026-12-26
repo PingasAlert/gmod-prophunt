@@ -1,11 +1,12 @@
 -- Native server ConVars and optional ULX commands share the same edits as
 -- F1. Profiles own persistence. Engine archives must not override a new map.
 local config = (GM or GAMEMODE).PHConfig
-local fields = include("prop_hunt/settings.lua").fields
+local fields = include("prop_hunt/settings.lua").convars
 local byName, variables = {}, {}
 local callback = "PHConfig.ConVars"
 
 local function range(field)
+    if field.toggle then return "0 = off, 1 = on" end
     return field.min .. "-" .. field.max .. (field.unit ~= "" and " " .. field.unit or "")
 end
 
@@ -23,6 +24,9 @@ function config.syncConVars()
 end
 
 local function apply(field, raw)
+    if field.toggle and raw ~= "0" and raw ~= "1" then
+        return false, field.convar .. " expects 0 (off) or 1 (on)."
+    end
     if type(raw) ~= "string" or not raw:match("^%d+$") then
         return false, field.convar .. " expects an integer in " .. range(field) .. "."
     end

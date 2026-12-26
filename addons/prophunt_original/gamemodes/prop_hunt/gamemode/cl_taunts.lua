@@ -3,6 +3,7 @@ local keys = GM.PHKeys
 local nextOpen = 0
 
 local function eligible(pl)
+    if not GAMEMODE:FeatureEnabled("taunts") then return false end
     if not IsValid(pl) or not pl:Alive() or pl:IsObserver() then return false end
     return (pl:Team() == TEAM_PROPS or pl:Team() == TEAM_HUNTERS) and GetGlobalBool("InRound", false)
 end

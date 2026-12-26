@@ -32,6 +32,7 @@ function GM:SelectorUsesLeft(pl)
 end
 
 function GM:CanUseSelector(pl)
+    if not self:FeatureEnabled("selector") then return false, "The Prop Selector is disabled." end
     if not self:InRound() or not self:HasLiveDisguise(pl) then
         return false, "Only living Props can use the selector during a round."
     end
@@ -49,6 +50,7 @@ end
 
 -- Only send presentation data. IDs are tied to this opening and this life.
 function GM:PrepareSelector(pl)
+    if not self:FeatureEnabled("selector") then return nil, "The Prop Selector is disabled." end
     if not self:InRound() or not self:HasLiveDisguise(pl) then
         return nil, "Only living Props can open the selector during a round."
     end
@@ -99,6 +101,12 @@ end
 util.AddNetworkString("PH_SelectorOpen")
 util.AddNetworkString("PH_SelectorRequest")
 util.AddNetworkString("PH_SelectorChoose")
+
+-- Re-enabling the selector must not revive old offers or replenish uses.
+hook.Add("PHFeatureChanged", "PH_Selector", function(key, enabled)
+    if key ~= "selector" or enabled then return end
+    for _, pl in ipairs(player.GetAll()) do pl.PHSelectorOffer = nil end
+end)
 
 local function open(pl)
     if not IsValid(pl) or CurTime() < (pl.PHNextSelectorOpen or 0) then return end
@@ -180,7 +188,8 @@ end
 net.Receive("PH_SelectorReplace", function(_, pl) replace(pl) end)
 concommand.Add("phe_replaceprop", replace)
 hook.Add("KeyPress", "PH_ReplaceShortcut", function(pl, key)
-    if (key == IN_USE or key == IN_ATTACK) and pl:KeyDown(IN_WALK) and pl:Team() == TEAM_PROPS then
+    if (key == IN_USE or key == IN_ATTACK) and pl:KeyDown(IN_WALK) and pl:Team() == TEAM_PROPS
+        and GAMEMODE:FeatureEnabled("selector") then
         replace(pl)
     end
 end)

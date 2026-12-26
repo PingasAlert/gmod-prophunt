@@ -92,6 +92,7 @@ end
 
 function GM:PlaceSpray(pl, index, tint, motion)
     if not IsValid(pl) or not pl:IsPlayer() then return false end
+    if not self:FeatureEnabled("sprays") then return deny(pl, "Moving Sprays are disabled.") end
     if not s.Catalog[index] or not visibleColor(tint) then
         return deny(pl, "Choose a spray and a visible color.")
     end
@@ -146,6 +147,7 @@ end
 
 function GM:RemoveSpray(pl)
     if not IsValid(pl) or not pl:IsPlayer() then return false end
+    if not self:FeatureEnabled("sprays") then return false end
     if not remove(pl) then return deny(pl, "You have no spray to remove.") end
     status(pl, 2, "Spray removed.")
     return true
@@ -171,7 +173,7 @@ local function ready(pl, field, delay)
 end
 
 net.Receive("PH_SpraySync", function(bits, pl)
-    if bits ~= 0 or not ready(pl, "PHNextSpraySync", 1) then return end
+    if bits ~= 0 or not GAMEMODE:FeatureEnabled("sprays") or not ready(pl, "PHNextSpraySync", 1) then return end
     s.SendCatalog(pl)
     net.Start("PH_SprayClear")
     net.Send(pl)
@@ -196,6 +198,10 @@ hook.Add("PlayerSay", "PH_Sprays", function(pl, text)
     local cmd = text:lower():Trim()
     if cmd ~= "!mspray" and cmd ~= "!movingspray" and cmd ~= "!clearmsprays" then return end
     if not ready(pl, "PHNextSprayCommand", 0.5) then return "" end
+    if not GAMEMODE:FeatureEnabled("sprays") then
+        pl:ChatPrint("Moving Sprays are disabled.")
+        return ""
+    end
     if cmd == "!clearmsprays" then
         if pl:IsAdmin() or pl:IsListenServerHost() then
             GAMEMODE:ResetSprays()
@@ -213,3 +219,6 @@ end)
 hook.Add("PlayerDisconnected", "PH_Sprays", function(pl) remove(pl) end)
 hook.Add("PreCleanupMap", "PH_Sprays", function() GAMEMODE:ResetSprays() end)
 hook.Add("OnReloaded", "PH_Sprays", function() GAMEMODE:ResetSprays() end)
+hook.Add("PHFeatureChanged", "PH_Sprays", function(key, enabled)
+    if key == "sprays" and not enabled then GAMEMODE:ResetSprays() end
+end)

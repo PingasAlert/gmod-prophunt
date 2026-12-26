@@ -175,7 +175,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Expose the nine server settings as ConVars and show their names in F1.
   - [x] Add `ulx phcvar` for queries and edits through ULX or XGUI. Default access to superadmins.
   - [x] Verify permissions, validation, queued settings and map changes on isolated servers with and without ULX.
-- [ ] Modular feature enable/disable settings.
+- [x] 5.12 [Feature toggles](README.md#feature-toggles).
+  - [x] Expose twelve switches in the server console, `ulx phcvar` and XGUI. Support shared defaults and map overrides.
+  - [x] Update live menus and gameplay without clearing saved preferences, purchases or unrelated F1 edits.
+  - [x] Verify permissions, live changes, late joins and map inheritance with Lua tests, isolated dedicated servers with and without ULX, and a local XGUI client.
 
 ## Phase 6 — Optimization and release
 

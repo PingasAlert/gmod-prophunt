@@ -94,7 +94,7 @@ local function updateDice(panel, pl, release)
 end
 
 local function updateOrbit(panel, pl)
-    if pl:Team() ~= TEAM_PROPS or not pl.PHOrbit or not pl:Alive() or pl:IsObserver() then
+    if not GAMEMODE:FeatureEnabled("orbit") or pl:Team() ~= TEAM_PROPS or not pl.PHOrbit or not pl:Alive() or pl:IsObserver() then
         hide(panel)
         return
     end
@@ -123,7 +123,7 @@ end
 
 local function updateTaunts(notices, pl)
     local clock = GAMEMODE.PHTauntClock
-    if not clock or clock.round ~= GetGlobalInt("RoundNumber", 0)
+    if not GAMEMODE:FeatureEnabled("taunts") or not clock or clock.round ~= GetGlobalInt("RoundNumber", 0)
         or pl:Team() ~= TEAM_PROPS or not pl:Alive() or pl:IsObserver() then
         hide(notices.auto)
         hide(notices.manual)

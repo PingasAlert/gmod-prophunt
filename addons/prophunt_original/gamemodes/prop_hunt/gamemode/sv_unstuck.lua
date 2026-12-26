@@ -128,6 +128,10 @@ end
 -- Both the periodic check and !unstuck require a persistent, stationary
 -- obstruction. A player standing perfectly still in the clear is just hiding.
 function GM:CheckUnstuck(pl, manual)
+    if not self:FeatureEnabled("unstuck") then
+        pl.PHStuck = nil
+        return false, "Unstuck is disabled on this server."
+    end
     local now = CurTime()
     if not eligible(self, pl, now) then
         pl.PHStuck = nil
@@ -173,10 +177,17 @@ function GM:CheckUnstuck(pl, manual)
 end
 
 timer.Create("PH_Unstuck", 0.25, 0, function()
+    if not GAMEMODE:FeatureEnabled("unstuck") then return end
     for _, pl in player.Iterator() do
         local moved, message, requested = GAMEMODE:CheckUnstuck(pl)
         if moved or requested then pl:ChatPrint(message) end
     end
+end)
+
+hook.Add("PHFeatureChanged", "PH_Unstuck", function(key, enabled)
+    if key ~= "unstuck" or enabled then return end
+    -- Discard old observations and requests without resetting cooldowns.
+    for _, pl in player.Iterator() do pl.PHStuck = nil end
 end)
 
 local function request(pl)
@@ -201,4 +212,4 @@ end
 hook.Add("PlayerSpawn", "PH_Unstuck", reset)
 hook.Add("PostPlayerDeath", "PH_Unstuck", reset)
 hook.Add("OnPlayerChangedTeam", "PH_Unstuck", reset)
-print("[Prop Hunt] Unstuck recovery enabled.")
+if GM:FeatureEnabled("unstuck") then print("[Prop Hunt] Unstuck recovery enabled.") end

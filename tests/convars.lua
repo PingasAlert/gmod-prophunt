@@ -6,7 +6,11 @@ local names = {
     penalty="ph_hunter_penalty", taunt="ph_taunt_delay", duration="ph_round_time",
     hide="ph_hide_time", pause="ph_round_pause", reward="ph_hunter_kill_bonus",
     hunterHealth="ph_hunter_health", hunterGrenades="ph_hunter_grenades",
-    autoTaunt="ph_auto_taunt_delay"
+    autoTaunt="ph_auto_taunt_delay",
+    selector="ph_selector_enabled", shop="ph_shop_enabled", dice="ph_rtd_enabled",
+    sprays="ph_sprays_enabled", taunts="ph_taunts_enabled", tags="ph_chat_tags_enabled",
+    models="ph_player_models_enabled", cosmetics="ph_cosmetics_enabled", orbit="ph_free_camera_enabled",
+    unstuck="ph_unstuck_enabled", swap="ph_auto_swap_enabled", flashlight="ph_hunter_flashlight_enabled"
 }
 local function noop() end
 local function copy(t)
@@ -27,8 +31,8 @@ local function decode(raw)
     if t then return copy(t) end
 end
 local files = {
-    [shared]=encode({duration=180, hide=25, penalty=12, hunterHealth=110}),
-    [map]=encode({duration=90, penalty=0, hunterGrenades=2})
+    [shared]=encode({duration=180, hide=25, penalty=12, hunterHealth=110, shop=0, dice=0}),
+    [map]=encode({duration=90, penalty=0, hunterGrenades=2, shop=1, taunts=0})
 }
 local vars, callbacks, commands, reload, pending = {}, {}, {}, {}, {}
 local function create(name, default, flags)
@@ -75,8 +79,16 @@ local env = setmetatable({
     },
     table=setmetatable({Copy=copy},{__index=table}),
     util={TableToJSON=encode, JSONToTable=decode},
-    print=noop, IsValid=function(p) return p~=nil end, SetGlobalString=noop
+    print=noop, IsValid=function(p) return p~=nil end
 }, {__index=_G})
+local snapshots, events = {}, {}
+function env.SetGlobalString(name, raw) snapshots[name]=decode(raw) end
+function env.hook.Run(event, key, enabled)
+    assert(event=="PHFeatureChanged" and type(enabled)=="boolean")
+    local states = copy(env.GAMEMODE.PHFeatures)
+    assert(states[key]==enabled)
+    events[#events+1] = {key=key, enabled=enabled, states=states}
+end
 function env.include(path) return assert(loadfile(root.."lua/"..path,"t",env))() end
 local rules = env.include("prop_hunt/settings.lua")
 local function loadMode()
@@ -91,6 +103,7 @@ end
 
 -- The engine may already have a value from the previous map.
 create(names.duration,"420",0)
+create(names.selector,"0",0)
 local config = loadMode()
 local function mirrored()
     flush()
@@ -100,11 +113,22 @@ local function mirrored()
         local first = assert(next(handlers))
         assert(not next(handlers,first), name.." registered twice")
     end
+    for _,field in ipairs(rules.features) do
+        local key = field.key
+        local value = config.values[key]
+        assert(config.active[key]==value and env.GAMEMODE.PHFeatures[key]==(value==1))
+        assert(snapshots["PHConfig.Features"][key]==value)
+        for _,suffix in ipairs({"4","3",""}) do
+            assert(snapshots["PHConfig.Active"..suffix][key]==nil, "toggle leaked into an older protocol")
+        end
+    end
 end
-assert(#rules.fields==9)
-for _,field in ipairs(rules.fields) do assert(field.convar==names[field.key]) end
+assert(#rules.fields==9 and #rules.features==12 and #rules.convars==21)
+for _,field in ipairs(rules.convars) do assert(field.convar==names[field.key]) end
+for _,f in ipairs(rules.features) do assert(f.toggle and f.min==0 and f.max==1 and f.default==1) end
 assert(config.version==0 and config.values.duration==90 and config.values.hide==25)
 assert(config.values.penalty==0 and config.values.hunterHealth==110 and config.values.hunterGrenades==2)
+assert(config.values.shop==1 and config.values.dice==0 and config.values.taunts==0 and config.values.selector==1)
 mirrored()
 
 local function command(name,raw,expected)
@@ -169,11 +193,13 @@ assert(config.values.hunterHealth==200 and config.values.hunterGrenades==0)
 
 -- A menu update and a Lua refresh must preserve queued values without
 -- treating each mirrored field as another admin edit.
-local draft = copy(config.values)
+local draft = {}
+for _,field in ipairs(rules.fields) do draft[field.key]=config.values[field.key] end
 draft.duration,draft.hide,draft.penalty = 60,20,7
 assert(config.apply(draft,config.version))
 mirrored()
 assert(config.version==10 and env.HUNTER_FIRE_PENALTY==7 and env.ROUND_TIME==90)
+assert(config.values.shop==1 and config.values.dice==0 and config.values.taunts==0, "F1 reset a switch")
 assert(loadMode()==config)
 for _,fn in pairs(reload) do fn() end
 mirrored()
@@ -194,6 +220,7 @@ assert(active:find(names.duration.." = 60 ",1,true) and not active:find("next ro
 assert(writes==0 and config.saveMap(config.version))
 local saved = decode(files[map])
 assert(saved.duration==60 and saved.penalty==7 and saved.hunterGrenades==0)
+assert(saved.shop==1 and saved.taunts==0 and saved.dice==nil and saved.selector==nil)
 files[map] = encode({duration=30,hide=26})
 commands.ph_config_reload(nil)
 mirrored()
@@ -203,4 +230,48 @@ commands.ph_config_reload(nil)
 mirrored()
 assert(config.version==12 and config.values.duration==40 and env.ROUND_TIME==60)
 assert(env.HUNTER_FIRE_PENALTY==2 and config.values.hunterHealth==110)
-print("PASS server ConVars, command validation, menu sync, queued changes and profiles")
+assert(config.values.shop==0 and config.values.dice==0 and config.values.taunts==1)
+
+-- Every switch is strict and applies immediately, including during a round
+-- with pending timing edits. Each real change invalidates older menu drafts.
+local savedWrites = writes
+for _,field in ipairs(rules.features) do
+    local key,name = field.key,field.convar
+    local old,version,count = config.values[key],config.version,#events
+    local readback = command(name,nil,true)
+    assert(readback:find(name.." = "..old,1,true) and readback==command(name,"",true))
+    for _,bad in ipairs({"2","-1","on","false","0.0","01","1 extra"}) do
+        command(name,bad,false)
+        edit(key,bad)
+    end
+    edit(key,"")
+    assert(config.version==version and #events==count)
+    local value = 1-old
+    local note = command(name,tostring(value),true)
+    assert(note:find(name.." = "..value,1,true) and not note:find("next round",1,true))
+    assert(not config.apply(draft,version) and not config.saveMap(version))
+    assert(config.version==version+1 and #events==count+1 and events[#events].key==key)
+    assert(events[#events].enabled==(value==1))
+    assert(command(name,tostring(value),true)==note and config.version==version+1)
+    edit(key,tostring(old))
+    assert(config.version==version+2 and #events==count+2 and events[#events].enabled==(old==1))
+    assert(config.values[key]==old and config.values.duration==40 and env.ROUND_TIME==60)
+end
+assert(writes==savedWrites)
+
+-- Invalid profile switches reject the entire reload. Subscribers see the
+-- complete replacement state from the very first event on a valid reload.
+local version,count = config.version,#events
+for _,bad in ipairs({2,0.5,"1",false}) do
+    files[map] = encode({shop=1, tags=bad, penalty=9})
+    commands.ph_config_reload(nil)
+    mirrored()
+    assert(config.version==version and config.values.shop==0 and env.HUNTER_FIRE_PENALTY==2)
+end
+files[map] = encode({shop=1, dice=1, tags=0})
+commands.ph_config_reload(nil)
+mirrored()
+assert(config.version==version+1 and #events==count+3)
+local first = events[count+1].states
+assert(first.shop and first.dice and first.tags==false)
+print("PASS 21 server ConVars, switch validation, F1 edits, queued changes, feature events and profiles")

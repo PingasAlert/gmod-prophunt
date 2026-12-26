@@ -15,6 +15,7 @@ function GM:AwardShopRound()
     if result ~= TEAM_HUNTERS and result ~= TEAM_PROPS and result ~= 1001 then return end
 
     self.PHShopPaidRound = generation
+    if not self:FeatureEnabled("shop") then return end
     for _, side in ipairs({TEAM_HUNTERS, TEAM_PROPS}) do
         local amount = self.PHShop.complete + (result == side and self.PHShop.win or 0)
         for _, pl in ipairs(roster[side]) do
