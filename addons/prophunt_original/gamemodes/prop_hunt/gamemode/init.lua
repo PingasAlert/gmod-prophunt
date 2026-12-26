@@ -48,6 +48,7 @@ end
 
 -- Include the required lua files
 include("sh_init.lua")
+include("sv_accounts.lua")
 include("sv_player_models.lua")
 include("sh_dice.lua")
 include("sv_dice_effects.lua")

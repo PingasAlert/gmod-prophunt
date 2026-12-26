@@ -32,7 +32,7 @@ local function player(id,side)
     function pl:IsObserver() return self.observer end
     function pl:Team() return self.side end
     function pl:UserID() return self.id end
-    function pl:SteamID64() return self.lan and "0" or "7656119800000000"..self.id end
+    function pl:SteamID64() return self.steam or (self.lan and "0" or "7656119800000000"..self.id) end
     function pl:ChatPrint(text) self.chat=text end
     function pl:EyePos() return V(0,0,64) end
     function pl:EyeAngles()
@@ -131,6 +131,7 @@ local env=setmetatable({
         Send=finish,Broadcast=function() finish(nil) end
     }
 },{__index=_G})
+assert(loadfile(root.."sv_accounts.lua","t",env))()
 assert(loadfile(root.."sv_sprays.lua","t",env))()
 env.TEAM_HUNTERS,env.TEAM_PROPS=H,P
 local function place(pl,index,tint,bits,motion)
@@ -362,4 +363,34 @@ now=194
 place(b,2,white)
 mark(2,white,wall,194)
 status(b,1,true,214)
+b.lan=false
+hooks.PlayerAuthed(b)
+hooks.PlayerDisconnected(b)
+pop("Delete")
+local reconnect=player(6,P)
+place(reconnect,2,white)
+status(reconnect,3,false,214)
+
+local x,y=player(7,P),player(8,H)
+for _,pl in ipairs({x,y}) do
+    pl.steam="00000000000000000"
+    place(pl,2,white)
+    mark(2,white,wall,194)
+    status(pl,1,true,214)
+end
+now=195
+x.steam=""
+place(x,2,white)
+status(x,3,true,214)
+now=196
+x.steam=nil
+place(x,2,white)
+status(x,3,true,214)
+hooks.PlayerAuthed(x)
+assert(gm.PHSprayCooldowns[x:SteamID64()]==214,"lazy transfer is not repeated on authentication")
+y.steam=nil
+gm.PHSprayCooldowns[y:SteamID64()]=216
+hooks.PlayerAuthed(y)
+place(y,2,white)
+status(y,3,true,216)
 print("PASS moving sprays, motion and legacy defaults, RGBA, personal owner privacy, placement, cooldowns, late sync and cleanup")

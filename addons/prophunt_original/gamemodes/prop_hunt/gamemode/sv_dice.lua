@@ -8,10 +8,19 @@ GM.PHDiceActive, GM.PHDicePlayers = active, accounts
 util.AddNetworkString("PH_DiceState")
 
 local function playerKey(pl)
-    local id = pl:SteamID64()
-    if id and id ~= "" and id ~= "0" then return id end
-    -- Unauthenticated LAN players must not share a single cooldown.
-    return "lan:" .. pl:UserID()
+    local id = GAMEMODE:PropHuntAccountID(pl)
+    if not id then return pl end
+    -- Authentication can finish after the first roll. Retain each Steam
+    -- bag already in progress and carry over any missing role's bag.
+    local pending = accounts[pl]
+    if pending then
+        local saved = accounts[id] or pending
+        saved.nextRoll = math.max(saved.nextRoll, pending.nextRoll)
+        saved[TEAM_PROPS] = saved[TEAM_PROPS] or pending[TEAM_PROPS]
+        saved[TEAM_HUNTERS] = saved[TEAM_HUNTERS] or pending[TEAM_HUNTERS]
+        accounts[id], accounts[pl] = saved, nil
+    end
+    return id
 end
 
 local function sendState(pl)
@@ -137,7 +146,11 @@ hook.Add("PlayerSpawn", "PH_Dice", function(pl)
 end)
 hook.Add("PostPlayerDeath", "PH_Dice", function(pl) clear(pl) end)
 hook.Add("OnPlayerChangedTeam", "PH_Dice", function(pl) clear(pl) end)
-hook.Add("PlayerDisconnected", "PH_Dice", function(pl) clear(pl, true) end)
+hook.Add("PlayerAuthed", "PH_Dice", function(pl) playerKey(pl) end)
+hook.Add("PlayerDisconnected", "PH_Dice", function(pl)
+    clear(pl, true)
+    accounts[pl] = nil
+end)
 hook.Add("OnReloaded", "PH_Dice", function() GAMEMODE:ResetDiceEffects() end)
 hook.Add("PHFeatureChanged", "PH_Dice", function(key, enabled)
     if key == "dice" and not enabled then GAMEMODE:ResetDiceEffects() end

@@ -59,7 +59,7 @@ local function add(side, id)
     function pl:Alive() return not self.dead end
     function pl:IsObserver() return self.observer or false end
     function pl:Team() return self.side end
-    function pl:SteamID64() return self.lan and "0" or "7656119800000000"..id end
+    function pl:SteamID64() return self.steam or (self.lan and "0" or "7656119800000000"..id) end
     function pl:UserID() return id end
     function pl:Nick() return "Player"..id end
     function pl:ChatPrint(text) self.message=text end
@@ -80,6 +80,7 @@ end
 -- CreateTeams runs after gamemode scripts are included.
 math.randomseed(553)
 env.include("sh_dice.lua")
+env.include("sv_accounts.lua")
 env.include("sv_dice.lua")
 env.TEAM_HUNTERS,env.TEAM_PROPS=H,P
 local dice=gm.PHDice
@@ -230,6 +231,14 @@ roll(e)
 gm.PHRoundGeneration=gm.PHRoundGeneration+1
 assert(not gm:GetDiceEffect(d) and not gm:GetDiceEffect(e), "stale round state")
 assert(d.restored==1 and e.restored==1)
+d.lan=false
+fire("PlayerAuthed",d)
+fire("PlayerDisconnected",d)
+local resumed=add(H,6)
+fire("PlayerSpawn",resumed)
+assert(resumed.state[4]==now+60 and #gm.PHDicePlayers[resumed:SteamID64()][H]==3,
+    "authentication before disconnect must preserve the cooldown and remaining bag")
+rejected(resumed)
 local test=add(P,8)
 roll(test)
 local cooldown=test.state[4]
@@ -242,4 +251,27 @@ fire("PHFeatureChanged","dice",true)
 rejected(test)
 advance(60)
 roll(test)
+
+-- Two unverified clients must get independent rolls. Steam can resolve
+-- between actions even if the server did not see PlayerAuthed.
+local x,y=add(P,9),add(H,10)
+x.steam,y.steam="00000000000000000","00000000000000000"
+roll(x)
+roll(y)
+x.steam=""
+advance(1)
+assert(not gm:RollDice(x))
+x.steam="76561198123456789"
+assert(not gm:RollDice(x) and x.state[4]==now+59)
+local account=gm.PHDicePlayers[x.steam]
+assert(#account[P]==5)
+fire("PlayerAuthed",x)
+assert(gm.PHDicePlayers[x.steam]==account and account.nextRoll==now+59)
+local known=gm.PHDicePlayers[test:SteamID64()]
+local bag=known[P]
+known.nextRoll=now+60
+y.steam=test:SteamID64()
+fire("PlayerAuthed",y)
+assert(gm.PHDicePlayers[y.steam]==known and known.nextRoll==now+60 and known[P]==bag and #known[H]==3,
+    "preserve the longer Steam cooldown and both roles' bags")
 print("PASS dice commands, role shuffles, owner clocks, cooldowns, effect expiry and lifecycle cleanup")

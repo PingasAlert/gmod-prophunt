@@ -1,6 +1,6 @@
 -- Lua 5.4. Selector actions share a server gate, including the reset in sh_hulls.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
-local gm, pl = {}, {ph_prop={}}
+local gm, pl = {}, {ph_prop={}, id="76561198000000001"}
 local now, catalogReads = 1, 0
 local commands, hooks, receivers = {}, {}, {}
 local function noop() end
@@ -11,8 +11,8 @@ function gm:BuildSelectorCatalog()
     return {{model="box"}}
 end
 function pl:IsOnGround() return true end
-function pl:IsBot() return false end
-function pl:SteamID64() return "test player" end
+function pl:IsBot() return self.bot or false end
+function pl:SteamID64() return self.id end
 function pl:Crouching() return false end
 function pl:Team() return 2 end
 function pl:KeyDown() return true end
@@ -26,7 +26,7 @@ local env=setmetatable({
     concommand={Add=function(name,fn) commands[name]=fn end},
     net={Receive=function(name,fn) receivers[name]=fn end,ReadUInt=function() return 1 end}
 },{__index=_G})
-for _,name in ipairs({"sh_hulls","sv_selector"}) do
+for _,name in ipairs({"sv_accounts","sh_hulls","sv_selector"}) do
     assert(loadfile(root..name..".lua","t",env))()
 end
 function gm:HasLiveDisguise(p) return p==pl end
@@ -60,6 +60,27 @@ gm.disabled=false
 hooks.PHFeatureChanged("selector",true)
 assert(not gm:ChooseSelectorProp(pl,1) and gm:SelectorUsesLeft(pl)==4)
 assert(gm:PrepareSelector(pl) and pl.PHSelectorOffer.choices[2])
+
+-- A pending Steam ID is never a shared account. Late authentication must
+-- retain earlier changes on this connection and on the same account.
+local function guest(id)
+    return {id=id, SteamID64=pl.SteamID64, IsBot=pl.IsBot}
+end
+for _,id in ipairs({"0","","00000000000000000"}) do
+    local a,b=guest(id),guest(id)
+    gm:FinishSelectorChange(a)
+    assert(gm:SelectorUsesLeft(a)==4 and gm:SelectorUsesLeft(b)==5)
+end
+local late=guest(nil)
+gm:FinishSelectorChange(late)
+late.id=pl.id
+hooks.PlayerAuthed(late)
+hooks.PlayerAuthed(late)
+hooks.PlayerDisconnected(late)
+assert(gm:SelectorUsesLeft(late)==3 and gm:SelectorUsesLeft(guest(pl.id))==3)
+local bot=guest(pl.id)
+bot.bot=true
+assert(gm:SelectorUsesLeft(bot)==5)
 
 -- A disabled selector should not run the background model probes.
 local created, paused = 0, false

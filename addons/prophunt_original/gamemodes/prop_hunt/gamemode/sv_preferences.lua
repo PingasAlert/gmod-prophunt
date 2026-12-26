@@ -8,9 +8,9 @@ util.AddNetworkString("PH_MenuPrefsUpdate")
 util.AddNetworkString("PH_MenuPrefsUnavailable")
 
 local function account(pl)
-    if not IsValid(pl) or not pl:IsPlayer() or pl:IsBot() then return end
-    local id = pl:SteamID64()
-    if not id or #id ~= 17 or not id:match("^%d+$") or id == "00000000000000000" then return end
+    if not IsValid(pl) or not pl:IsPlayer() then return end
+    local id = GAMEMODE:PropHuntAccountID(pl)
+    if not id then return end
     local record = pl.PHMenuProfile
     if record and record.id == id then return record end
     local raw = pl:GetPData(key)

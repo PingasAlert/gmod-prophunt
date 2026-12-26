@@ -59,7 +59,7 @@ local function player(id)
     end
     return pl
 end
-for _,name in ipairs({"sh_shop","sh_preferences","sv_preferences"}) do
+for _,name in ipairs({"sv_accounts","sh_shop","sh_preferences","sv_preferences"}) do
     assert(loadfile(root..name..".lua","t",env))()
 end
 assert(channels.PH_MenuPrefsRequest and channels.PH_MenuPrefsUpdate)

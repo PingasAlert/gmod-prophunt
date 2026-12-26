@@ -69,7 +69,7 @@ local function player(id)
     end
     return pl
 end
-for _,name in ipairs({"sh_shop","sv_shop"}) do assert(loadfile(root..name..".lua","t",env))() end
+for _,name in ipairs({"sv_accounts","sh_shop","sv_shop"}) do assert(loadfile(root..name..".lua","t",env))() end
 local shop=gm.PHShop
 local function request(pl,action,id,revision,bits)
     input={{2,action or 0},{8,id or 0},{32,revision or 0}}
@@ -138,7 +138,8 @@ bot.bot=true
 before=reads
 assert(not request(a,3,1,6,41) and not request(a,3,1,6,43))
 assert(not request(bot) and not gm:CreditGPoints(bot,15))
-for _,pl in ipairs({player(nil),player("0"),player("not-a-steam-id")}) do
+for _,pl in ipairs({player(nil),player("0"),player("00000000000000000"),player("not-a-steam-id")}) do
+    hooks.PlayerInitialSpawn(pl)
     denied(request(pl))
     assert(not gm:CreditGPoints(pl,10))
 end

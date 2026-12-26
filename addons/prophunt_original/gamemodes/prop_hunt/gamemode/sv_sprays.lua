@@ -10,9 +10,13 @@ for _, name in ipairs({"Sync", "Place", "Remove", "Add", "Delete", "Clear", "Ope
 end
 
 local function account(pl)
-    local id = pl:SteamID64()
-    if id and id ~= "" and id ~= "0" and not pl:IsBot() then return id end
-    return "lan:" .. pl:UserID()
+    local id = GAMEMODE:PropHuntAccountID(pl)
+    if not id then return pl end
+    if cooldowns[pl] then
+        cooldowns[id] = math.max(cooldowns[id] or 0, cooldowns[pl])
+        cooldowns[pl] = nil
+    end
+    return id
 end
 
 local function status(pl, action, message)
@@ -216,7 +220,11 @@ hook.Add("PlayerSay", "PH_Sprays", function(pl, text)
     return ""
 end)
 
-hook.Add("PlayerDisconnected", "PH_Sprays", function(pl) remove(pl) end)
+hook.Add("PlayerAuthed", "PH_Sprays", function(pl) account(pl) end)
+hook.Add("PlayerDisconnected", "PH_Sprays", function(pl)
+    remove(pl)
+    cooldowns[pl] = nil
+end)
 hook.Add("PreCleanupMap", "PH_Sprays", function() GAMEMODE:ResetSprays() end)
 hook.Add("OnReloaded", "PH_Sprays", function() GAMEMODE:ResetSprays() end)
 hook.Add("PHFeatureChanged", "PH_Sprays", function(key, enabled)

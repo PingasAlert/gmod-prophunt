@@ -15,8 +15,7 @@ local function unsigned(value)
 end
 
 local function readAccount(pl)
-    local id = pl:SteamID64()
-    if not id or #id ~= 17 or not id:match("^%d+$") then
+    if not GAMEMODE:PropHuntAccountID(pl) then
         return nil, "A Steam account is required to save GPoints."
     end
     local raw = pl:GetPData(key)

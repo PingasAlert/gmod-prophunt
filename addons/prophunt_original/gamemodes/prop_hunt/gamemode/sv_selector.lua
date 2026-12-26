@@ -22,13 +22,29 @@ function GM:SelectorModelInfo(model)
     return info
 end
 
-local function identity(pl)
-    return pl:IsBot() and pl or pl:SteamID64()
+local function quota(gm, pl)
+    gm.PHSelectorUses = gm.PHSelectorUses or {}
+    local uses = gm.PHSelectorUses
+    local id = gm:PropHuntAccountID(pl)
+    if not id then return uses, pl end
+    -- Authentication can finish after the player's first change.
+    if uses[pl] then
+        uses[id] = (uses[id] or 0) + uses[pl]
+        uses[pl] = nil
+    end
+    return uses, id
 end
 
+hook.Add("PlayerAuthed", "PH_SelectorQuota", function(pl)
+    if GAMEMODE.PHSelectorUses and GAMEMODE.PHSelectorUses[pl] then quota(GAMEMODE, pl) end
+end)
+hook.Add("PlayerDisconnected", "PH_SelectorQuota", function(pl)
+    if GAMEMODE.PHSelectorUses then GAMEMODE.PHSelectorUses[pl] = nil end
+end)
+
 function GM:SelectorUsesLeft(pl)
-    self.PHSelectorUses = self.PHSelectorUses or {}
-    return math.max(0, changesPerRound - (self.PHSelectorUses[identity(pl)] or 0))
+    local uses, key = quota(self, pl)
+    return math.max(0, changesPerRound - (uses[key] or 0))
 end
 
 function GM:CanUseSelector(pl)
@@ -42,8 +58,8 @@ function GM:CanUseSelector(pl)
 end
 
 function GM:FinishSelectorChange(pl)
-    local key = identity(pl)
-    self.PHSelectorUses[key] = (self.PHSelectorUses[key] or 0) + 1
+    local uses, key = quota(self, pl)
+    uses[key] = (uses[key] or 0) + 1
     pl.PHSelectorOffer = nil
     return true, "Selector changes left this round: " .. self:SelectorUsesLeft(pl)
 end
