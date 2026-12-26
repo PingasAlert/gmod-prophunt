@@ -2,6 +2,16 @@
 local gm, ui, handlers, commands, timers = {}, {}, {}, {}, {}
 local voting, pending, replies, sent = false, nil, nil, {}
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+local savedCategory, writes = nil, 0
+function gm:WhenMenuPreferencesReady(callback) return callback() end
+function gm:GetMenuPreference(key, fallback)
+    assert(key=="shopCategory" and fallback=="badge")
+    return savedCategory or fallback
+end
+function gm:SetMenuPreference(key, value)
+    assert(key=="shopCategory")
+    savedCategory, writes = value, writes+1
+end
 local function create(class, parent)
     local p = setmetatable({class=class, children={}}, {__index=ui})
     if parent then table.insert(parent.children, p) end
@@ -246,10 +256,12 @@ stale:DoClick()
 assert(p.selected.id==1)
 local count = #sent
 assert(#p.categories==5 and #gm.PHShop.items==21)
+assert(writes==0,"opening and buying items must not store a category")
 for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
     if index>1 then
         p.list:SetScroll(60)
         p.categories[index]:DoClick()
+        assert(savedCategory==slot)
         local item = p.category.items[1]
         assert(p.category.slot==slot and p.list.scroll==0 and not p.selected and p.confirm.hidden)
         stale:DoClick()
@@ -291,4 +303,21 @@ for _, index in ipairs({4,5}) do
     reply("", revision, balance, equipped, owned)
     assert(#replies==0 and row.action.text=="Remove" and p.state.balance==balance)
 end
-print("PASS Points Shop F1, five categories, chat tag previews, private slots, purchase confirmation, rewards and retries")
+-- F1 builds all tabs in advance. Restoring a category must not request an
+-- account, re-open a purchase prompt or overwrite an unavailable choice.
+local previousWrites,previousSent = writes,#sent
+assert(savedCategory=="tag")
+gm.PHMainMenu=nil
+gm:ShowHelp()
+local restored=gm.PHMainMenu.shop
+assert(restored.category.slot=="tag" and restored.rows[1].item.id==17)
+assert(not restored.requested and not restored.selected and not restored.state)
+p.categories[1]:DoClick()
+restored.categories[5]:DoClick()
+assert(savedCategory=="tag" and writes==previousWrites)
+savedCategory="missing"
+gm.PHMainMenu=nil
+gm:ShowHelp()
+assert(gm.PHMainMenu.shop.category.slot=="badge" and savedCategory=="missing")
+assert(writes==previousWrites and #sent==previousSent)
+print("PASS Points Shop F1, saved category, previews, private slots, purchase confirmation, rewards and retries")

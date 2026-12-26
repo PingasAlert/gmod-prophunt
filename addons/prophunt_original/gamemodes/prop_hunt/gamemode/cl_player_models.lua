@@ -6,6 +6,10 @@ local random = {key="", name="Random (classic four)", path="models/player/combin
 local perPage = 60
 local nextRequest = 0
 
+local function savedHunter()
+    return GAMEMODE:GetMenuPreference("hunterModel", hunter:GetString())
+end
+
 local function current()
     local frame = GAMEMODE.PHMainMenu
     if IsValid(frame) and IsValid(frame.models) then return frame.models end
@@ -58,7 +62,7 @@ local function display(panel, page)
     local list = panel.list
     list:Clear()
     list.VBar:SetScroll(0)
-    local saved = hunter:GetString()
+    local saved = savedHunter()
     for i = first, last do
         local entry = matches[i]
         local line = list:AddLine(entry.name)
@@ -132,7 +136,7 @@ net.Receive("PH_PlayerModels", function()
     panel.catalog, panel.pending, panel.chunks = panel.chunks, nil, nil
     panel.reload:SetEnabled(true)
     filter(panel)
-    local saved = hunter:GetString()
+    local saved = savedHunter()
     for _, entry in ipairs(panel.catalog) do
         if entry.key == saved then
             if preview(panel, entry) then status(panel) else
@@ -208,10 +212,12 @@ function GM:AddPlayerModels(frame, controls, tab)
         if current() ~= panel or self:GetLine(index) ~= line then return end
         local entry = line.entry
         if not preview(panel, entry) then
-            for _, row in ipairs(self:GetLines()) do row:SetSelected(row.entry.key == hunter:GetString()) end
+            local saved = savedHunter()
+            for _, row in ipairs(self:GetLines()) do row:SetSelected(row.entry.key == saved) end
             status(panel, "Model unavailable on this computer. Choice unchanged.")
             return
         end
+        GAMEMODE:SetMenuPreference("hunterModel", entry.key)
         hunter:SetString(entry.key)
         status(panel)
     end
@@ -223,9 +229,11 @@ function GM:AddPlayerModels(frame, controls, tab)
     panel.prop = vgui.Create("DCheckBoxLabel", panel)
     panel.prop:SetText("Use my Hunter model as a Prop")
     panel.prop:SetDark(true)
-    panel.prop:SetChecked(prop:GetBool())
+    panel.prop:SetChecked(self:GetMenuPreference("propUseHunter", prop:GetBool()))
     function panel.prop:OnChange(value)
-        if current() == panel then prop:SetBool(value) end
+        if current() ~= panel then return end
+        GAMEMODE:SetMenuPreference("propUseHunter", value)
+        prop:SetBool(value)
     end
     panel.detail = label(panel, "Before copying a prop and after a reset.")
     function panel:PerformLayout(w)
@@ -252,12 +260,14 @@ function GM:AddPlayerModels(frame, controls, tab)
 end
 
 function GM:OpenPlayerModels()
-    if GetGlobalBool("InGamemodeVote", false) then return end
-    self:ShowHelp()
-    local panel = current()
-    if not panel then return end
-    self.PHMainMenu.tabs:SetActiveTab(panel.tab)
-    panel.controls:GetVBar():SetScroll(0)
+    self:WhenMenuPreferencesReady(function()
+        if GetGlobalBool("InGamemodeVote", false) then return end
+        self:ShowHelp()
+        local panel = current()
+        if not panel then return end
+        self.PHMainMenu.tabs:SetActiveTab(panel.tab)
+        panel.controls:GetVBar():SetScroll(0)
+    end)
 end
 
 local function open() GAMEMODE:OpenPlayerModels() end

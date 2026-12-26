@@ -1,5 +1,7 @@
 -- Send the required lua files to the client
 AddCSLuaFile("cl_init.lua")
+AddCSLuaFile("sh_preferences.lua")
+AddCSLuaFile("cl_preferences.lua")
 AddCSLuaFile("sh_dice.lua")
 AddCSLuaFile("cl_dice.lua")
 AddCSLuaFile("sh_shop.lua")
@@ -66,6 +68,8 @@ include("sv_hazards.lua")
 include("sv_selector.lua")
 include("sv_selector_catalog.lua")
 include("sv_taunts.lua")
+include("sh_preferences.lua")
+include("sv_preferences.lua")
 include("rotation_lock.lua")
 
 

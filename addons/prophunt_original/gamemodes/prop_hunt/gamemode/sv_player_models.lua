@@ -97,9 +97,15 @@ function GM:GetHunterModels()
 end
 hook.Add("InitPostEntity", "PH_PlayerModels", function() GAMEMODE:GetHunterModels() end)
 
+-- Both the saved key and the userinfo fallback must pass the same rig checks.
+local function selectedModel(gm, pl)
+    gm:GetHunterModels()
+    local key = gm:GetPlayerMenuPreference(pl, "hunterModel", pl:GetInfo("ph_hunter_model"))
+    return paths and paths[key]
+end
+
 function GM:ChooseHunterModel(pl)
-    self:GetHunterModels()
-    local chosen = paths and paths[pl:GetInfo("ph_hunter_model")]
+    local chosen = selectedModel(self, pl)
     if not chosen then
         chosen = random and #random > 0 and random[math.random(#random)] or "models/player/combine_soldier.mdl"
     end
@@ -108,9 +114,9 @@ function GM:ChooseHunterModel(pl)
 end
 
 function GM:ChooseDefaultPropModel(pl)
-    if pl:GetInfoNum("ph_prop_use_hunter_model", 0) ~= 1 then return "models/player/kleiner.mdl" end
-    self:GetHunterModels()
-    return (paths and paths[pl:GetInfo("ph_hunter_model")]) or pl.PHLastHunterModel or self:ChooseHunterModel(pl)
+    local localChoice = pl:GetInfoNum("ph_prop_use_hunter_model", 0) == 1
+    if not self:GetPlayerMenuPreference(pl, "propUseHunter", localChoice) then return "models/player/kleiner.mdl" end
+    return selectedModel(self, pl) or pl.PHLastHunterModel or self:ChooseHunterModel(pl)
 end
 
 util.AddNetworkString("PH_RequestModels")

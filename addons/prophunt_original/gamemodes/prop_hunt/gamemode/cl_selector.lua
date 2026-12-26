@@ -322,6 +322,7 @@ local function toolbar(frame, models, filter)
     local material = vgui.Create("DComboBox", row)
     frame.material = material
     material:SetSortItems(false)
+    local savedMaterial = GAMEMODE:GetMenuPreference("selectorMaterial", "")
     material:AddChoice("All materials", "", true)
     local seen, materials = {}, {}
     for _, item in ipairs(models) do
@@ -331,15 +332,16 @@ local function toolbar(frame, models, filter)
         end
     end
     table.sort(materials)
-    for _, value in ipairs(materials) do material:AddChoice(value, value) end
+    for _, value in ipairs(materials) do material:AddChoice(value, value, value == savedMaterial) end
 
     local sort = vgui.Create("DComboBox", row)
     frame.sort = sort
     sort:SetSortItems(false)
+    local savedSort = GAMEMODE:GetMenuPreference("selectorSort", "catalog")
     sort:AddChoice("Catalog order", "catalog", true)
-    sort:AddChoice("Name (A-Z)", "name")
-    sort:AddChoice("Lowest HP", "low")
-    sort:AddChoice("Highest HP", "high")
+    sort:AddChoice("Name (A-Z)", "name", savedSort == "name")
+    sort:AddChoice("Lowest HP", "low", savedSort == "low")
+    sort:AddChoice("Highest HP", "high", savedSort == "high")
 
     function row:PerformLayout(w)
         local compact = w < 570
@@ -361,8 +363,15 @@ local function toolbar(frame, models, filter)
         row:InvalidateLayout()
         filter()
     end
-    material.OnSelect = filter
-    sort.OnSelect = filter
+    -- Bind after restoring the dropdowns. A map missing a saved material
+    -- shows all props without erasing the preference for other maps.
+    local function selected(key, value)
+        if selector ~= frame then return end
+        GAMEMODE:SetMenuPreference(key, value)
+        filter()
+    end
+    function material:OnSelect(_, _, value) selected("selectorMaterial", value) end
+    function sort:OnSelect(_, _, value) selected("selectorSort", value) end
 end
 
 -- Keep only enough DModelPanels for the visible rows. Reuse their slots
@@ -530,7 +539,11 @@ net.Receive("PH_SelectorOpen", function()
     local length = net.ReadUInt(16)
     local content = util.Decompress(net.ReadData(length))
     local models = content and util.JSONToTable(content)
-    if type(models) == "table" then open(usesLeft, models) end
+    if type(models) ~= "table" then return end
+    local round = GetGlobalInt("RoundNumber", 0)
+    GAMEMODE:WhenMenuPreferencesReady(function()
+        if canOpen() and round == GetGlobalInt("RoundNumber", 0) then open(usesLeft, models) end
+    end)
 end)
 
 local function toggleMenu()

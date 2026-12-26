@@ -2,6 +2,16 @@
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, ui, vars, handlers, commands, timers = {}, {}, {}, {}, {}, {}
 local clock, sent, writes, previews, voting = 0, 0, 0, 0, false
+local account, updates = {}, 0
+function gm:WhenMenuPreferencesReady(callback) return callback() end
+function gm:GetMenuPreference(key, fallback)
+    if account[key]~=nil then return account[key] end
+    return fallback
+end
+function gm:SetMenuPreference(key, value)
+    assert(key=="hunterModel" and type(value)=="string" or key=="propUseHunter" and type(value)=="boolean")
+    account[key], updates=value,updates+1
+end
 local function convar(key, default, archive, userinfo)
     local expected = {ph_hunter_model="", ph_prop_use_hunter_model="0"}
     assert(archive and userinfo and default==expected[key] and not vars[key])
@@ -139,6 +149,7 @@ p.list:Click(1)
 assert(vars.ph_hunter_model.value==addon[1] and p.preview.model==addon[2] and p.status.text:find("next spawn"))
 p.prop:OnChange(true)
 assert(vars.ph_prop_use_hunter_model:GetBool() and writes==2)
+assert(account.hunterModel==addon[1] and account.propUseHunter and updates==2)
 search(p,"no such item")
 assert(#p.list.lines==0 and p.count.text:find("No matching"))
 p.clear:DoClick()
@@ -178,4 +189,26 @@ clock=10
 p.reload:DoClick()
 chunk(true,true,{})
 assert(#p.catalog==1 and p.status.text:find("Using Random") and vars.ph_hunter_model.value=="Model 1024")
+
+-- A new machine may have different archived choices. Opening the panel,
+-- missing files and stale controls must not overwrite either set of values.
+local old=p
+account={hunterModel=addon[1], propUseHunter=false}
+gm.PHMainMenu=nil
+clock=12
+gm:OpenPlayerModels()
+p=gm.PHMainMenu.models
+chunk(true,true,{addon,{"missing","models/missing.mdl"}})
+assert(p.list.lines[2].selected and p.caption.text==addon[1] and not p.prop.checked)
+p.list:Click(3)
+assert(p.list.lines[2].selected and p.status.text:find("unavailable"))
+old.prop:OnChange(true)
+clock=14
+p.reload:DoClick()
+chunk(true,true,{})
+assert(p.status.text:find("Using Random") and account.hunterModel==addon[1])
+assert(account.propUseHunter==false and vars.ph_prop_use_hunter_model:GetBool())
+assert(vars.ph_hunter_model.value=="Model 1024" and writes==4 and updates==4)
+p.list:Click(1)
+assert(account.hunterModel=="" and vars.ph_hunter_model.value=="" and updates==5)
 print("PASS player model selection, search, chunking, preview guards, archives, timing, resize and recovery")

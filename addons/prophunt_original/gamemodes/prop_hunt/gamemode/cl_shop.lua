@@ -209,8 +209,15 @@ function GM:AddShopTab(frame)
     local panel = vgui.Create("DPanel", tabs)
     frame.shop = panel
     panel.categories = {}
+    local saved = self:GetMenuPreference("shopCategory", "badge")
+    local initial = shop.categories[1]
     for i, category in ipairs(shop.categories) do
-        panel.categories[i] = button(panel, category.name, function() showCategory(panel, category) end)
+        if category.slot == saved then initial = category end
+        panel.categories[i] = button(panel, category.name, function()
+            if current() ~= panel or panel.category == category then return end
+            self:SetMenuPreference("shopCategory", category.slot)
+            showCategory(panel, category)
+        end)
     end
     panel.balance = label(panel, "", true)
     panel.balance:SetContentAlignment(6)
@@ -240,7 +247,7 @@ function GM:AddShopTab(frame)
         place(self.cancel, w-96, h-36, 88, 28)
         place(self.reload, w-100, h-36, 92, 28)
     end
-    showCategory(panel, shop.categories[1])
+    showCategory(panel, initial)
     panel.tab = tabs:AddSheet("Points Shop", panel, "icon16/coins.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
@@ -253,10 +260,12 @@ function GM:AddShopTab(frame)
 end
 
 function GM:OpenPointsShop()
-    if GetGlobalBool("InGamemodeVote", false) then return end
-    self:ShowHelp()
-    local panel = current()
-    if panel then self.PHMainMenu.tabs:SetActiveTab(panel.tab) end
+    self:WhenMenuPreferencesReady(function()
+        if GetGlobalBool("InGamemodeVote", false) then return end
+        self:ShowHelp()
+        local panel = current()
+        if panel then self.PHMainMenu.tabs:SetActiveTab(panel.tab) end
+    end)
 end
 
 local function open() GAMEMODE:OpenPointsShop() end

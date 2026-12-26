@@ -28,6 +28,8 @@ include("cl_player_models.lua")
 include("cl_main_menu.lua")
 include("cl_map_vote.lua")
 include("cl_taunts.lua")
+include("sh_preferences.lua")
+include("cl_preferences.lua")
 
 include("prop_hunt/settings.lua").bindClient()
 

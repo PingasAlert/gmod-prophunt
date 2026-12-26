@@ -10,7 +10,8 @@ local function channel(n)
 end
 
 local function savedColor()
-    local r,g,b,a = tint:GetString():match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
+    local saved = GAMEMODE:GetMenuPreference("sprayColor", tint:GetString())
+    local r,g,b,a = saved:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
     return Color(channel(r), channel(g), channel(b), channel(a))
 end
 
@@ -176,7 +177,9 @@ local function gallery(f)
         if not current(f) then return end
         -- DColorMixer edits its own Color in place. Save a separate snapshot.
         f.tint = Color(channel(c.r), channel(c.g), channel(c.b), channel(c.a))
-        tint:SetString(("%d %d %d %d"):format(f.tint.r, f.tint.g, f.tint.b, f.tint.a))
+        local value = ("%d %d %d %d"):format(f.tint.r, f.tint.g, f.tint.b, f.tint.a)
+        GAMEMODE:SetMenuPreference("sprayColor", value)
+        tint:SetString(value)
         update(f)
     end
     f.reset = button(f.body, "Reset color", "arrow_refresh", function()
@@ -192,7 +195,9 @@ local function gallery(f)
     for i = 1, perPage do
         local b = button(f.body, "", nil, function(self)
             if not current(f) or not sprays.Catalog[self.index] or not self.available then return end
-            design:SetString(sprays.Catalog[self.index].key)
+            local key = sprays.Catalog[self.index].key
+            GAMEMODE:SetMenuPreference("sprayDesign", key)
+            design:SetString(key)
             f.untilTime = 0
             selectDesign(f, self.index)
         end)
@@ -211,7 +216,7 @@ local function gallery(f)
 end
 
 local function motionPicker(f)
-    local saved = motion:GetString()
+    local saved = GAMEMODE:GetMenuPreference("sprayMotion", motion:GetString())
     f.motion = sprays.DefaultMotion
     f.motionLabel = label(f, "Motion", true, true)
     f.motionBox = vgui.Create("DComboBox", f)
@@ -224,6 +229,7 @@ local function motionPicker(f)
     function f.motionBox:OnSelect(index)
         if not current(f) or not sprays.Motions[index] or f.motion == index then return end
         f.motion = index
+        GAMEMODE:SetMenuPreference("sprayMotion", sprays.Motions[index])
         motion:SetString(sprays.Motions[index])
     end
 end
@@ -239,7 +245,7 @@ local function submit(f, remove)
     if remove then sprays.Remove() else sprays.Place(f.index, f.tint, f.motion) end
 end
 
-function GM:OpenSprays()
+local function open(self)
     if GetGlobalBool("InGamemodeVote", false) then return end
     if IsValid(self.PHSprayMenu) then self.PHSprayMenu:MakePopup() return self.PHSprayMenu end
     local f = vgui.Create("DFrame")
@@ -261,7 +267,7 @@ function GM:OpenSprays()
     f.cancel = button(f, "Close", "cross", function() f:Close() end)
     function f:RefreshCatalog()
         if not current(self) then return end
-        local saved, index = design:GetString(), 1
+        local saved, index = GAMEMODE:GetMenuPreference("sprayDesign", design:GetString()), 1
         for i, entry in ipairs(sprays.Catalog) do
             if entry.key == saved then index = i break end
         end
@@ -303,4 +309,8 @@ function GM:OpenSprays()
     f:MakePopup()
     sprays.Request()
     return f
+end
+
+function GM:OpenSprays()
+    return self:WhenMenuPreferencesReady(function() return open(self) end)
 end

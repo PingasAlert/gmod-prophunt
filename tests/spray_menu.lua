@@ -4,6 +4,15 @@ s.Motions, s.DefaultMotion = {"Still","Pulse","Spin","Sway","Bounce","Slide","Or
 local gm, ui, vars = {PHSprays=s}, {}, {}
 local sw, sh, now, voting = 640, 480, 0, false
 local calls, writes, notices, draws = {}, 0, 0, 0
+local account, updates = {}, 0
+function gm:WhenMenuPreferencesReady(callback) return callback() end
+function gm:GetMenuPreference(key, fallback)
+    return account[key] or fallback
+end
+function gm:SetMenuPreference(key, value)
+    assert((key=="sprayDesign" or key=="sprayColor" or key=="sprayMotion") and type(value)=="string")
+    account[key], updates=value,updates+1
+end
 local function convar(key, value, save, public)
     assert(save and not public)
     local v = {value=value}
@@ -112,6 +121,8 @@ f.tiles[3]:DoClick()
 f.mixer:SetColor(color(48,96,140,227))
 assert(writes==9 and f.index==3 and rgba(f.tint)=="48 96 140 227")
 assert(vars.ph_spray_color.value=="48 96 140 227")
+assert(account.sprayColor=="48 96 140 227" and account.sprayDesign=="art3")
+assert(account.sprayMotion=="Orbit" and updates==writes)
 s.blocked="Hunters released in 10s"
 f:Think()
 f.place:DoClick()
@@ -198,6 +209,8 @@ assert(writes==before)
 f.next:DoClick()
 assert(f.page==4 and f.tiles[1].index==17 and f.heading.text:find("Server designs"))
 f:Close()
+-- No server snapshot yet, so use the archived settings.
+account={}
 vars.ph_spray_color.value="-5 300 12 0"
 f=gm:OpenSprays()
 assert(f.motion==1 and f.motionBox.text=="Still" and writes==before)
@@ -219,4 +232,21 @@ assert(f.place.enabled)
 voting=true
 f:Think()
 assert(not gm.PHSprayMenu and not gm:OpenSprays())
+
+-- A saved server design may arrive after the picker opens. Neither the
+-- temporary default nor a catalog refresh should write preferences.
+voting=false
+account={sprayDesign="art70",sprayColor="0 108 250 66",sprayMotion="Slide"}
+catalog(16)
+f=gm:OpenSprays()
+assert(f.index==1 and f.motion==6 and rgba(f.tint)=="0 108 250 66")
+catalog(80)
+f:RefreshCatalog()
+assert(f.index==70 and f.page==12 and f.motionBox.text=="Slide")
+assert(writes==before and updates==before and account.sprayDesign=="art70")
+assert(vars.ph_spray_design.value=="" and vars.ph_spray_motion.value=="unknown")
+assert(vars.ph_spray_color.value=="invalid color")
+f.reset:DoClick()
+assert(account.sprayColor=="255 255 255 255" and vars.ph_spray_color.value==account.sprayColor)
+assert(account.sprayMotion=="Slide" and account.sprayDesign=="art70" and updates==before+1)
 print("PASS spray galleries, motion previews and preferences, RGBA, resize, placement, removal, cooldown and recovery")

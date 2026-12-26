@@ -8,6 +8,7 @@ local function eligible(pl)
 end
 
 local function current(frame)
+    if not IsValid(frame) or frame ~= GAMEMODE.PHTauntMenu then return false end
     local pl = LocalPlayer()
     return eligible(pl) and pl:Team() == frame.side and GetGlobalInt("RoundNumber", 0) == frame.round
 end
@@ -61,7 +62,12 @@ local function update(frame)
     frame.status:SetText(status)
 end
 
+local function pitchValue(value)
+    return math.Clamp(math.floor(value + 0.5), 50, 255)
+end
+
 local function play(frame, row)
+    if not IsValid(frame) or frame.loading then return end
     if not current(frame) then frame:Close() return end
     if not IsValid(row) or not row:IsVisible() or CurTime() < frame.readyAt or CurTime() < frame.pendingUntil then return end
     frame.selected = row
@@ -69,7 +75,7 @@ local function play(frame, row)
     net.Start("PH_TauntPlay")
     net.WriteUInt(frame.token, 16)
     net.WriteUInt(row.tauntIndex, 10)
-    net.WriteUInt(math.Clamp(math.floor(frame.pitch:GetValue() + 0.5), 50, 255), 8)
+    net.WriteUInt(pitchValue(frame.pitch:GetValue()), 8)
     net.SendToServer()
     update(frame)
 end
@@ -156,10 +162,15 @@ local function addStar(frame, row)
         row:SetSortValue(3, (saved and "0" or "1") .. row.fileName:lower())
     end
     function star:DoClick()
-        if not row:IsVisible() then return end
+        if not current(frame) or not row:IsVisible() then return end
         local saved = frame.saved
         saved[row.fileName] = not saved[row.fileName] or nil
-        cookie.Set(favoritesKey, util.TableToJSON(saved))
+        -- Mirror only the explicit click. A server's saved choices must
+        -- never overwrite local stars from other servers or sound packs.
+        local legacy = loadFavorites()
+        legacy[row.fileName] = saved[row.fileName]
+        cookie.Set(favoritesKey, util.TableToJSON(legacy))
+        GAMEMODE:SetTauntStar(row.fileName, saved[row.fileName] == true)
         refresh()
         if frame.list.sortColumn == 3 then frame.list:SortByColumn(3, frame.list.descending) end
         filter(frame, false)
@@ -168,7 +179,6 @@ local function addStar(frame, row)
 end
 
 local function addFilters(frame)
-    frame.saved = loadFavorites()
     frame.search = vgui.Create("DTextEntry", frame)
     frame.search:SetPlaceholderText("Search taunts by name or folder")
     frame.search:SetUpdateOnType(true)
@@ -179,10 +189,60 @@ local function addFilters(frame)
     end)
     frame.favorites = vgui.Create("DCheckBoxLabel", frame)
     frame.favorites:SetBright(true)
-    frame.favorites.OnChange = function() filter(frame, true) end
     frame.noResults = vgui.Create("DLabel", frame)
     frame.noResults:SetDark(true)
     frame.noResults:SetContentAlignment(5)
+end
+
+-- Apply saved values before attaching callbacks. Opening a menu or refreshing
+-- its list must never save defaults over the player's actual choices.
+local function preferences(frame, names)
+    local list = frame.list
+    frame.saved = GAMEMODE:GetTauntStars(names, loadFavorites())
+    for _, row in ipairs(list.Lines) do addStar(frame, row) end
+
+    local pitch = GAMEMODE:GetMenuPreference("tauntPitch", 100)
+    frame.pitch:SetValue(pitch)
+    function frame.pitch:OnValueChanged(value)
+        if not current(frame) then return end
+        local nextPitch = pitchValue(value)
+        if nextPitch == pitch then return end
+        pitch = nextPitch
+        GAMEMODE:SetMenuPreference("tauntPitch", pitch)
+    end
+
+    -- A different team or sound pack may have none of the player's stars.
+    if GAMEMODE:GetMenuPreference("tauntFavoritesOnly", false) then
+        for _, row in ipairs(list.Lines) do
+            if frame.saved[row.fileName] then
+                frame.favorites:SetChecked(true)
+                break
+            end
+        end
+    end
+    function frame.favorites:OnChange(value)
+        if not current(frame) then return end
+        GAMEMODE:SetMenuPreference("tauntFavoritesOnly", value)
+        filter(frame, true)
+    end
+
+    local order = GAMEMODE:GetMenuPreference("tauntSort", 0)
+    if order ~= 0 then
+        list.sortColumn, list.descending = math.abs(order), order < 0
+        list:SortByColumn(list.sortColumn, list.descending)
+        -- Derma stores the direction to use on the *next* header click.
+        list.Columns[list.sortColumn]:SetDescending(not list.descending)
+    end
+    local sort = list.SortByColumn
+    function list:SortByColumn(column, descending)
+        if not current(frame) then return end
+        self.sortColumn, self.descending = column, descending
+        sort(self, column, descending)
+        local nextOrder = descending and -column or column
+        if nextOrder == order then return end -- re-sorting after starring a row
+        order = nextOrder
+        GAMEMODE:SetMenuPreference("tauntSort", order)
+    end
 end
 
 local function place(p, x, y, w, h)
@@ -214,6 +274,8 @@ local function open(token, wait, count)
     if IsValid(GAMEMODE.PHTauntMenu) then GAMEMODE.PHTauntMenu:Close() end
     local frame = vgui.Create("DFrame")
     GAMEMODE.PHTauntMenu = frame
+    frame.loading = true
+    frame:SetVisible(false)
     frame.side, frame.round = LocalPlayer():Team(), GetGlobalInt("RoundNumber", 0)
     frame.token, frame.readyAt, frame.pendingUntil = token, CurTime() + wait, 0
     frame.empty = count == 0
@@ -231,16 +293,12 @@ local function open(token, wait, count)
     frame.nameColumn = list:AddColumn("Taunts")
     list:AddColumn("Length"):SetFixedWidth(74)
     list:AddColumn("Favorite"):SetFixedWidth(68)
-    local sort = list.SortByColumn
-    function list:SortByColumn(column, descending)
-        self.sortColumn, self.descending = column, descending
-        sort(self, column, descending)
-    end
     addFilters(frame)
-    local byName = {}
+    local byName, names = {}, {}
     for i = 1, count do
         local path, tenths = net.ReadString(), net.ReadUInt(16)
         local fileName = path:gsub("^phe_taunts/", "")
+        names[i] = fileName
         local name = fileName:sub(1, -5):gsub("_", " ")
         -- Show exact filenames when two clips would otherwise share a label.
         local previous = byName[name:lower()]
@@ -256,7 +314,6 @@ local function open(token, wait, count)
         row.searchText = fileName:lower() .. "\n" .. name:lower()
         row:SetSortValue(1, label:lower())
         row:SetSortValue(2, tenths)
-        addStar(frame, row)
         row:SetTooltip(path)
     end
     function list:OnRowSelected(_, row)
@@ -271,7 +328,6 @@ local function open(token, wait, count)
     frame.pitch:SetMax(255)
     frame.pitch:SetDecimals(0)
     frame.pitch:SetDefaultValue(100)
-    frame.pitch:SetValue(100)
     frame.reset = button(frame, "Reset pitch", "arrow_refresh", function() frame.pitch:SetValue(100) end)
 
     frame.shortcut = vgui.Create("DCheckBoxLabel", frame)
@@ -284,8 +340,16 @@ local function open(token, wait, count)
     frame.play = button(frame, "Play selected", "control_play_blue", function() play(frame, frame.selected) end)
     frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
     layout(frame)
-    filter(frame, true)
-    setPinned(frame, false)
+    -- Consume the full offer above, even if its preferences are still in
+    -- flight. A replaced offer, role change or reset cancels the callback.
+    GAMEMODE:WhenMenuPreferencesReady(function()
+        if not current(frame) or not frame.loading then return end
+        frame.loading = nil
+        preferences(frame, names)
+        filter(frame, true)
+        frame:SetVisible(true)
+        setPinned(frame, false)
+    end)
 end
 
 net.Receive("PH_TauntList", function()
@@ -312,6 +376,10 @@ hook.Add("Think", "PH_TauntKey", function()
     local frame = GAMEMODE.PHTauntMenu
     if IsValid(frame) then
         if not current(frame) then frame:Close() return end
+        if frame.loading then
+            if pressed then frame:Close() end
+            return
+        end
         if frame.sw ~= ScrW() or frame.sh ~= ScrH() then layout(frame) end
         if frame.shortcutName ~= keys.Name("taunts") then updateShortcut(frame) end
         if frame.pinned then

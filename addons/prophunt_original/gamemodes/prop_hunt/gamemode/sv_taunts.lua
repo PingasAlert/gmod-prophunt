@@ -1,6 +1,11 @@
 -- Manual playback for the project's custom Taunt Menu. Only the server
 -- selects the actual sound path and the player who emits it.
 local catalog = include("sv_taunt_catalog.lua")
+-- Preferences use stable filenames, never the transient menu row number.
+GM.PHTauntFiles = {}
+for _, sound in ipairs(catalog) do
+    GM.PHTauntFiles[sound.path:sub(#"phe_taunts/" + 1):lower()] = true
+end
 local access = include("sv_taunt_access.lua")(catalog)
 local installAutoTaunts = include("sv_auto_taunts.lua")
 local manualPlayed = installAutoTaunts(access)

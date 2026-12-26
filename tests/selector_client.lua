@@ -97,6 +97,15 @@ local function find(class, id)
     end
 end
 local keys, binding, down, held, enabled, now = {}, "P", nil, false, true, 0
+local gm,preferences,writes={PHKeys=keys},{},0
+function gm:WhenMenuPreferencesReady(callback) return callback() end
+function gm:GetMenuPreference(key,fallback)
+    return preferences[key] or fallback
+end
+function gm:SetMenuPreference(key,value)
+    assert(key=="selectorSort" or key=="selectorMaterial")
+    preferences[key],writes=value,writes+1
+end
 function keys.Name(id) assert(id=="selector") return binding end
 function keys.Pressed(id)
     local old=held
@@ -104,7 +113,7 @@ function keys.Pressed(id)
     return held and not old and enabled
 end
 local env=setmetatable({
-    CLIENT=true, TEAM_PROPS=2, GM={PHKeys=keys}, net=net,
+    CLIENT=true, TEAM_PROPS=2, GM=gm, GAMEMODE=gm, net=net,
     LocalPlayer=function() return pl end, IsValid=valid,
     GetGlobalBool=function(name) assert(name=="InRound") return inRound end,
     GetGlobalInt=function(name) assert(name=="RoundNumber") return round end,
@@ -237,6 +246,7 @@ local function choose(box,index)
     frame.grid:Think()
 end
 order(42,71,65535)
+assert(writes==0,"opening and searching should not store preferences")
 choose(sort,2) order(65535,42,71)
 choose(sort,3) order(71,65535,42)
 choose(sort,4) order(42,65535,71)
@@ -312,6 +322,35 @@ end
 chooseProp:DoClick()
 assert(not find("DFrame") and #sent==4 and sent[4][1]=="PH_SelectorChoose" and sent[4][2]==65535,
     "details must choose the filtered item's original 16-bit ID")
+
+-- Restore explicit choices, but never carry a search or a pending selection.
+assert(preferences.selectorMaterial=="Metal" and preferences.selectorSort=="low")
+local priorWrites=writes
+frame=show(2)
+assert(frame.search:GetText()=="" and frame.material.selected==3 and frame.sort.selected==3)
+order(65535,42)
+sort:ChooseOptionID(1)
+material:ChooseOptionID(1)
+assert(writes==priorWrites,"old dropdowns must not change the new selector")
+local original=models
+models={original[2]}
+frame=show(2)
+order(71)
+assert(frame.material.selected==1 and frame.sort.selected==3 and preferences.selectorMaterial=="Metal")
+models=original
+frame=show(2)
+order(65535,42)
+assert(writes==priorWrites and #sent==4,"restoring a preference must be local and read-only")
+preferences={selectorMaterial="missing",selectorSort="invalid"}
+frame=show(2)
+order(42,71,65535)
+assert(frame.material.selected==1 and frame.sort.selected==1 and writes==priorWrites)
+choose(frame.material,2)
+choose(frame.sort,2)
+choose(frame.material,1)
+choose(frame.sort,1)
+assert(preferences.selectorMaterial=="" and preferences.selectorSort=="catalog")
+print("PASS selector sort, material, unavailable choices and local fallback")
 
 -- Optional arguments require the corresponding control to be present.
 local required={}

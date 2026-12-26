@@ -430,5 +430,5 @@ end
 
 function GM:ShowHelp()
     if GetGlobalBool("InGamemodeVote", false) then return self:ShowMapVote() end
-    open(self, false)
+    self:WhenMenuPreferencesReady(function() open(self, false) end)
 end

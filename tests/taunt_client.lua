@@ -27,6 +27,41 @@ local function expect(message)
     sent={}
 end
 
+local preferences,preferenceWrites,starWrites={},0,{}
+local pending,starRules,offered
+function gm:WhenMenuPreferencesReady(callback)
+    if pending then pending[#pending+1]=callback else callback() end
+end
+local defaults={tauntPitch=100,tauntSort=0,tauntFavoritesOnly=false}
+function gm:GetMenuPreference(key,fallback)
+    assert(defaults[key]==fallback)
+    local value=preferences[key]
+    -- The preference module supplies the fallback for missing or invalid data.
+    if type(value)~=type(fallback) then return fallback end
+    return value
+end
+function gm:SetMenuPreference(key,value)
+    assert(type(defaults[key])==type(value))
+    if key=="tauntPitch" then assert(value%1==0 and value>=50 and value<=255) end
+    if key=="tauntSort" then assert(value%1==0 and math.abs(value)>=1 and math.abs(value)<=3) end
+    preferences[key]=value
+    preferenceWrites=preferenceWrites+1
+end
+function gm:GetTauntStars(names,localStars)
+    offered=names
+    local stars={}
+    for _,name in ipairs(names) do
+        local selected=localStars[name]
+        if starRules and starRules[name]~=nil then selected=starRules[name] end
+        if selected then stars[name]=true end
+    end
+    return stars
+end
+function gm:SetTauntStar(name,value)
+    assert(type(value)=="boolean")
+    starWrites[#starWrites+1]={name,value}
+end
+
 -- Treat JSON as an opaque string and copy the saved object across each
 -- encode/decode boundary. Changing a decoded table must not save it.
 local cookieName="ulx_tauntmenu_favorites"
@@ -63,7 +98,7 @@ local ui = {}
 local function create(class,parent)
     local panel=setmetatable({class=class,parent=parent},{__index=ui})
     if class=="DListView" then
-        panel.Lines,panel.Sorted={},{}
+        panel.Lines,panel.Sorted,panel.Columns={},{},{}
         panel.VBar=create("DVScrollBar",panel)
     end
     return panel
@@ -85,6 +120,8 @@ function ui:SetValue(value)
         if self.OnChange then self:OnChange(value) end
     else
         self.value=value
+        -- DNumSlider can emit twice for a single change.
+        if self.OnValueChanged then self:OnValueChanged(value) self:OnValueChanged(value) end
     end
 end
 function ui:GetValue() return self.class=="DTextEntry" and self:GetText() or self.value end
@@ -107,6 +144,13 @@ function ui:MakePopup() self.mouse,self.keyboard=true,true end
 function ui:AddColumn(name)
     local column=create("DListView_Column",self)
     column:SetText(name)
+    local index=#self.Columns+1
+    self.Columns[index]=column
+    function column:SetDescending(value) self.descending=value end
+    function column:DoClick()
+        self.parent:SortByColumn(index,self.descending)
+        self:SetDescending(not self.descending)
+    end
     return column
 end
 function ui:SetColumnText(index,value) self.columns[index]=value end
@@ -223,6 +267,9 @@ press()
 expect("PH_TauntOpen")
 local f=open(50,0)
 assert(valid(f) and f.skin=="Default" and #input==0)
+assert(preferenceWrites==0 and writes==0 and #starWrites==0)
+assert(not f.favorites:GetChecked() and f.list.sortColumn==nil)
+assert(#offered==2 and offered[1]=="example_sound.ogg" and offered[2]=="sub/Short.ogg")
 checkLayout(f)
 assert(f.shortcut.convar=="ulx_tauntmenu_c_bind")
 assert(f.shortcut:GetText()=="Open this menu with C")
@@ -236,6 +283,7 @@ f.pitch:SetValue(150)
 f.reset:DoClick()
 assert(f.pitch:GetValue()==100)
 f.pitch:SetValue(122.75)
+assert(preferenceWrites==4 and preferences.tauntPitch==123 and preferences.tauntSort==2)
 assert(f.play:IsEnabled() and #sent==0,"selection alone must not play")
 f.play:DoClick()
 f.play:DoClick()
@@ -288,6 +336,17 @@ assert(#sent==0,"old key reopened the menu")
 press("BACKSPACE")
 expect("PH_TauntOpen")
 f=open(61,0)
+assert(preferenceWrites==4 and f.pitch:GetValue()==123)
+assert(not f.pinned and not f.selected and not f.play:IsEnabled())
+assert(f.list.Sorted[1].tauntIndex==2 and f.list.Columns[2].descending)
+f.list.Columns[2]:DoClick()
+assert(preferences.tauntSort==-2 and f.list.Sorted[1].tauntIndex==1)
+f.pitch:SetValue(267)
+assert(preferences.tauntPitch==255)
+f.pitch:SetValue(1)
+assert(preferences.tauntPitch==50)
+f.reset:DoClick()
+assert(preferences.tauntPitch==100)
 f.pin:DoClick()
 gm.PHMainMenu=create("DFrame")
 enabled=false tick(1)
@@ -299,6 +358,7 @@ me.side=1
 press()
 expect("PH_TauntOpen")
 f=open(51,2)
+assert(f.list.Sorted[1].tauntIndex==1 and f.list.Columns[2].descending==false)
 row=f.list.Lines[1]
 f.list:SelectItem(row)
 wait(50,0)
@@ -389,11 +449,14 @@ visible(false,true)
 assert(f.favorites:GetText():find("(1)",1,true),"exclude unavailable favorites from this pack's count")
 f.list:SortByColumn(3,false)
 assert(f.list.Sorted[1]==second,"starred files sort together")
+local before=preferenceWrites
 first.star:DoClick()
 assert(writes==0,"opening or filtering saved the cookie")
 f.list:SelectItem(second)
 second.star:DoClick()
 visible(false,false)
+assert(preferenceWrites==before,"re-sorting after starring saved the sort order again")
+assert(#starWrites==1 and starWrites[1][1]=="sub/Short.ogg" and starWrites[1][2]==false)
 assert(f.list.Sorted[1]==first,"removing a star should refresh an active favorites sort")
 assert(writes==1 and not objects[saved]["sub/Short.ogg"] and objects[saved]["other_pack.ogg"])
 assert(objects[saved]["other_pack.MP3"] and not objects[saved]["other_pack.flac"])
@@ -433,14 +496,16 @@ f:Close()
 -- server pack cannot erase a player's favorites.
 me.side=1
 assert(loadfile(path,"t",env))()
+before=preferenceWrites
 f=open(58,0,true)
-f.favorites:SetValue(true)
+assert(not f.favorites:GetChecked() and preferences.tauntFavoritesOnly and preferenceWrites==before)
 assert(f.noResults:IsVisible() and not f.play:IsEnabled() and writes==3)
 assert(f.noResults:GetText():find("Hunters") and f.status:GetText():find("team"))
 f:Close()
 f=open(59,0)
 first,second=f.list.Lines[1],f.list.Lines[2]
-f.favorites:SetValue(true)
+assert(f.favorites:GetChecked() and preferenceWrites==before and f.list.descending and f.list.sortColumn==3)
+assert(f.search:GetText()=="" and not f.selected and not f.pinned)
 visible(true,true)
 assert(writes==3)
 f:Close()
@@ -459,6 +524,8 @@ local function mixed(token)
     first,second,third=table.unpack(f.list.Lines)
 end
 mixed(62)
+visible(true,false,false)
+f.favorites:SetValue(false)
 assert(first.columns[1]=="sub/Short.ogg" and second.columns[1]=="sub/Short.WaV")
 assert(second.tooltip=="phe_taunts/sub/Short.WaV")
 assert(first.sort[1]=="sub/short.ogg" and second.sort[1]=="sub/short.wav")
@@ -512,4 +579,62 @@ first,second=f.list.Lines[1],f.list.Lines[2]
 f.favorites:SetValue(true)
 visible(false,false)
 assert(writes==6 and #sent==0,"invalid saved data should be ignored on load")
-print("PASS Taunt Menu layout, remapped input, sorted playback, cooldown, pinning, search, WAV, MP3 and Ogg favorites and access changes")
+
+-- A new team's list can be populated yet lack any of our stars. Temporarily
+-- show the full catalog without clearing the preference for the original team.
+before=preferenceWrites
+f=open(65,0)
+assert(not f.favorites:GetChecked() and preferences.tauntFavoritesOnly and preferenceWrites==before)
+visible(true,true)
+saved="legacy"
+starRules={["sub/Short.ogg"]=false,["sub/Short.Mp3"]=true}
+mixed(66)
+visible(false,false,true)
+assert(f.favorites:GetChecked() and preferenceWrites==before and writes==6 and #starWrites==6)
+assert(#offered==3 and offered[2]=="sub/Short.WaV" and offered[3]=="sub/Short.Mp3")
+f.favorites:SetValue(false)
+second.star:DoClick()
+assert(starWrites[7][1]=="sub/Short.WaV" and starWrites[7][2]==true and writes==7)
+assert(objects[saved]["sub/Short.WaV"] and objects[saved]["other_pack.ogg"])
+assert(objects[saved]["sub/Short.ogg"] and not objects[saved]["sub/Short.Mp3"],
+    "only explicit star changes may mirror to the local cookie")
+
+-- Consume the whole packet while waiting for the profile. Neither a stale
+-- callback nor a retired window may save preferences, stars or play a clip.
+local stale=f
+pending={}
+before=preferenceWrites
+local retired=open(67,0)
+assert(not retired:IsVisible() and not retired.keyboard and #input==0 and #pending==1)
+retired.list:DoDoubleClick(1,retired.list.Lines[1])
+f=open(68,0)
+assert(not valid(retired) and #input==0 and #pending==2)
+pending[1]()
+assert(not f:IsVisible() and gm.PHTauntMenu==f)
+preferences={tauntSort=-2,tauntPitch=180,tauntFavoritesOnly=true}
+pending[2]()
+assert(f:IsVisible() and f.keyboard and not f.favorites:GetChecked() and f.pitch:GetValue()==180)
+assert(f.list.sortColumn==2 and f.list.descending and not f.list.Columns[2].descending)
+stale.pitch:SetValue(99)
+stale.favorites:SetValue(true)
+stale.list:SortByColumn(1,false)
+second.star:DoClick()
+stale.list:DoDoubleClick(second.id,second)
+assert(preferenceWrites==before and writes==7 and #starWrites==7 and #sent==0)
+f=open(69,0)
+reset(69)
+pending[3]()
+assert(not valid(f) and gm.PHTauntMenu==nil)
+f=open(70,0)
+me.side=1
+pending[4]()
+assert(not f:IsVisible())
+tick()
+assert(not valid(f) and preferenceWrites==before and writes==7 and #starWrites==7 and #sent==0)
+
+pending=nil
+preferences={tauntSort="bad",tauntPitch=false,tauntFavoritesOnly=1}
+f=open(71,0)
+assert(not f.list.sortColumn and not f.favorites:GetChecked() and f.pitch:GetValue()==100)
+assert(preferenceWrites==before and writes==7 and #starWrites==7 and #sent==0)
+print("PASS Taunt Menu layout, input, playback, cooldown, pinning, search, favorites, saved preferences and stale offers")

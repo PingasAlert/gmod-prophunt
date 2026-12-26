@@ -79,6 +79,13 @@ local function newClient()
     local gm={Name="Prop Hunt",Author="AMT",TeamBased=true,RoundBased=true,RoundLength=300,
         RoundPostLength=5,SelectClass=true,PHGuide={hunters="Lose 5 HP.",props="Hide for 30 seconds.",light="Flashlight"}}
     function gm:GetTimeLimit() return limit end
+    local preferences={}
+    function gm:WhenMenuPreferencesReady(callback) return callback() end
+    function gm:GetMenuPreference(key, fallback)
+        if preferences[key]==nil then return fallback end
+        return preferences[key]
+    end
+    function gm:SetMenuPreference(key, value) preferences[key]=value end
     function gm:GetGameTimeLeft() return left end
     function gm:CanEditServerSettings() return me.canEdit end
     function gm:AddServerSettingsTab(frame)

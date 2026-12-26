@@ -74,6 +74,11 @@ local function player(key)
     function p:IsBot() return self.bot or false end
     return p
 end
+function gm:GetPlayerMenuPreference(pl, key, fallback)
+    assert(key=="hunterModel" or key=="propUseHunter")
+    if pl.saved and pl.saved[key]~=nil then return pl.saved[key] end
+    return fallback
+end
 local function start()
     assert(loadfile(path,"t",env))()
     hooks.InitPostEntity()
@@ -98,6 +103,23 @@ for _,key in ipairs({"","models/player/kleiner.mdl","unknown","missing","tiny","
     assert(classic[model] and gm:ChooseDefaultPropModel(b)==model)
 end
 assert(probes==1 and gm:GetHunterModels()==list)
+
+-- On the first spawn a returning player's saved key wins over this
+-- computer's userinfo. Empty and false are intentional choices too.
+local returning=player("police")
+returning.saved={hunterModel="Workshop Example",propUseHunter=true}
+assert(gm:ChooseDefaultPropModel(returning)==registry.Alias)
+assert(gm:ChooseHunterModel(returning)==registry.Alias)
+returning.prop,returning.saved.propUseHunter=1,false
+assert(gm:ChooseDefaultPropModel(returning)==registry.kleiner)
+returning.key,returning.saved.propUseHunter="Workshop Example",true
+for _,saved in ipairs({"","missing","tiny","models/Custom/My Model.mdl"}) do
+    returning.saved.hunterModel=saved
+    local model=gm:ChooseHunterModel(returning)
+    assert(classic[model] and gm:ChooseDefaultPropModel(returning)==model)
+    assert(returning.saved.hunterModel==saved)
+end
+assert(gm:ChooseDefaultPropModel(a)=="models/custom/mixed.mdl")
 
 local request=receivers.PH_RequestModels
 request(1,a)

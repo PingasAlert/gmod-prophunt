@@ -41,13 +41,31 @@ From **F1**, choose **Change Team** or request a [map vote](#map-voting) when th
 
 Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
 
+### Player preferences
+
+Join the same server with the same Steam account on another computer and these choices follow you.
+
+| Menu | What the server remembers |
+| --- | --- |
+| Prop Selector | Material filter and sort order |
+| Taunt Menu | Stars, Favorites only, pitch, sort column and direction |
+| Points Shop | Last category you opened |
+| Player model | Hunter model and whether to use it as an undisguised Prop |
+| Moving Sprays | Design, color, opacity and motion |
+
+The first time you join, Prop Hunt uses your existing model and spray settings for any missing choices. Opening the Taunt Menu imports matching local stars. Removing a star on one computer keeps it off even if another computer still has an older favorite. Missing materials and sound packs keep their saved choices for when they return.
+
+Keybinds, search text and personal spray files stay on each computer. Choosing **My GMod spray** uses the image configured on the computer you're playing on. The server saves preferences separately from GPoints and purchases in Garry's Mod player data under `prop_hunt.menu.v1`. If saving is unavailable, a chat message lets you know that changes are temporary.
+
+Run `lua tests/preferences.lua` and `lua tests/preferences_client.lua` with Lua 5.4 to check account separation, first-time imports, reconnects and storage failures.
+
 ### Player models
 
 After joining, open **F1 → Player model** to jump to the top of **Controls**. You can also type **!models** in chat or run `ph_models` in the console. Search by name or path and click a model to preview and select it. Changes apply on your next spawn.
 
 Hunters start with **Random (classic four)**, which picks Combine, Prison Guard, Elite or Police. Props start as Kleiner in a T-pose with arms extended to the sides and palms down. Check **Use my Hunter model as a Prop** to use your selection in the same pose. With Random, Props reuse your last Hunter model or draw one if needed. [Reset to default](docs/disguises.md#reset-to-default) always restores the model you started that life with.
 
-Prop Hunt saves both choices on your computer and leaves `cl_playermodel` alone. In the console, set `ph_hunter_model` to a listed name, such as `ph_hunter_model "police"`, or use `ph_hunter_model ""` for Random. Set `ph_prop_use_hunter_model` to `1` to match your Hunter model or `0` for Kleiner.
+Prop Hunt saves both choices in your [player preferences](#player-preferences) and leaves `cl_playermodel` alone. In the console, set `ph_hunter_model` to a listed name, such as `ph_hunter_model "police"`, or use `ph_hunter_model ""` for Random. Set `ph_prop_use_hunter_model` to `1` to match your Hunter model or `0` for Kleiner.
 
 The picker lists built-in models and compatible Workshop models registered on the server, up to 1,024 per map. The server checks size, animation, bones and hitboxes for both roles. You also need the model installed locally to select it. If the server lacks your saved choice, Hunters use Random and your preference stays saved.
 
@@ -348,7 +366,7 @@ Run `lua tests/chat_tags.lua` to check tag order, role changes, native chat mark
 
 Aim at a flat wall or floor within 192 units. Press **G** or open **F1 → Moving Sprays**, choose artwork, then click **Place spray**. You can also use **!mspray**, **!movingspray** or the console command `ph_sprays`.
 
-Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your selection, tint and opacity are saved locally.
+Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your [player preferences](#player-preferences) include the design, tint and opacity.
 
 Choose **Motion** at the bottom of the menu to preview **Still**, **Pulse** (the default), **Spin**, **Sway**, **Bounce**, **Slide** or **Orbit**. Spin turns the image in place. Orbit moves it in a circle while keeping it upright. Still keeps the artwork fixed and lets animated textures play their frames. The menu remembers your choice. To change the motion of an existing spray, choose a new one and click **Replace spray** when the cooldown ends.
 
@@ -370,7 +388,7 @@ Run `lua tests/sprays.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.l
 
 Living Hunters and Props can press the Taunt Menu key (**C** by default), type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
 
-Select a sound and click **Play selected**, or double-click its row. Click **Length** to sort by duration. The pitch slider ranges from 50 to 255 and resets to 100. The server plays the sound from your player and enforces the cooldown, which defaults to two seconds. Reopening the menu keeps the remaining wait.
+Select a sound and click **Play selected**, or double-click its row. Click **Length** to sort by duration. The pitch slider remembers your last value from 50 to 255. Click **Reset pitch** to return to 100. The server plays the sound from your player and enforces the cooldown, which defaults to two seconds. Reopening the menu keeps the remaining wait.
 
 **Keep on screen** returns control to the game with the list visible. Press the key shown in the title to use the list again. The shortcut checkbox preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
 
@@ -380,7 +398,7 @@ Click a **star** to save or remove a taunt. Check **Favorites only** to narrow t
 
 Type part of a name, filename or folder in the search box. Search ignores capitalization and matches both spaces in the displayed name and underscores in the original filename. **Clear** removes the search text and keeps your current filter and sort order. If a filter hides your selection, select a visible taunt before playing.
 
-Favorites are saved on this computer and shared between Hunters and Props. The menu reads the original ULX favorites and keeps entries from other sound packs and teams. If an OGG, WAV or MP3 shares a name with another clip, the menu shows their extensions and remembers each star separately. Your stars and search have no effect on automatic taunts.
+Hunters and Props share your [saved stars](#player-preferences). The menu reads original ULX favorites and keeps entries from other sound packs and teams. If your current team has no starred sounds, the menu shows all available sounds until favorites are available again. If an OGG, WAV or MP3 shares a name with another clip, the menu shows their extensions and remembers each star separately. Your stars and search have no effect on automatic taunts.
 
 ### Taunt access
 

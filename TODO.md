@@ -167,7 +167,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Preview and buy five cosmetic tags with GPoints. Save one equipped tag independently of other cosmetics.
   - [x] Show Admin and Superadmin tags automatically using current permissions. Keep staff tags out of the shop.
   - [x] Verify tag switching, changes in staff roles and private team chat in a local game.
-- [ ] Player preference saving.
+- [x] 5.10 [Player preferences](README.md#player-preferences).
+  - [x] Save the selector filter and sort order, taunt stars and options, and last Points Shop category per Steam account on this server.
+  - [x] Restore Hunter and Prop model choices, spray design, color, opacity and motion. Keep keybinds and personal spray files local.
+  - [x] Check separate accounts in Lua and verify the menus and starting Prop model in a local game after clearing the test client's settings.
 - [ ] Optional ULX integration.
 - [ ] Modular feature enable/disable settings.
 
