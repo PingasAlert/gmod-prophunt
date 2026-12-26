@@ -260,11 +260,16 @@ function GM:PlayerRequestClass( ply, class, disablemessage )
 	
 end
 
-concommand.Add( "changeclass", function( pl, cmd, args ) hook.Call( "PlayerRequestClass", GAMEMODE, pl, tonumber(args[1]) ) end )
+concommand.Add( "changeclass", function( pl, cmd, args )
+	if not IsValid(pl) or not pl:IsPlayer() then return end
+	if #args ~= 1 or not args[1]:match("^[1-9]%d*$") then return end
+	hook.Call( "PlayerRequestClass", GAMEMODE, pl, tonumber(args[1]) )
+end )
 
 
 local function SeenSplash( ply )
 
+	if not IsValid(ply) or not ply:IsPlayer() then return end
 	if ( ply.m_bSeenSplashScreen ) then return end
 	ply.m_bSeenSplashScreen = true
 	

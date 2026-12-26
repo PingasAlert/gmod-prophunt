@@ -38,10 +38,16 @@ hooks.PHFeatureChanged("selector",false)
 assert(not pl.PHSelectorOffer)
 commands.ph_propselector(pl)
 assert(pl.message:find("disabled") and not gm:PrepareSelector(pl) and catalogReads==1)
-for _,name in ipairs({"Choose","Replace","Reset"}) do
+for _,name in ipairs({"Request","Choose","Replace","Reset"}) do
     pl.message=nil
     now=now+1
-    receivers["PH_Selector"..name](16,pl)
+    local receive = receivers["PH_Selector"..name]
+    local bits = name=="Choose" and 16 or 0
+    receive(bits+1,pl)
+    if bits>0 then receive(bits-1,pl) end
+    assert(not pl.message, name.." processed the wrong payload size")
+    receive(bits,nil)
+    receive(bits,pl)
     assert(pl.message:find("disabled"))
 end
 pl.message=nil

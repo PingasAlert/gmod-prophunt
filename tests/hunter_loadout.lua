@@ -1,10 +1,11 @@
 -- Lua 5.4. Run Fretta's actual PlayerLoadout -> OnLoadout -> Hunter class path.
 -- Record grant requests, leaving weapon clips and pickup ammunition to engine tests.
 local modes = "addons/prophunt_original/gamemodes/"
-local gm, meta, classes = {}, {}, {}
+local gm, meta, classes, commands = {}, {}, {}, {}
 local function noop() end
 local env = setmetatable({
-    GM=gm, GAMEMODE=gm, SERVER=true, include=noop, AddCSLuaFile=noop, concommand={Add=noop},
+    GM=gm, GAMEMODE=gm, SERVER=true, include=noop, AddCSLuaFile=noop,
+    concommand={Add=function(name,fn) commands[name]=fn end},
     FindMetaTable=function(name) assert(name=="Player") return meta end,
     player_class={Register=function(name,c) classes[name]=c end, Get=function(name) return classes[name] end},
     team={GetClass=function() return {"Hunter"} end},
@@ -22,6 +23,30 @@ loadGLua("fretta/gamemode/init.lua")
 loadGLua("fretta/gamemode/player_extension.lua")
 loadGLua("prop_hunt/gamemode/player_class/class_hunter.lua")
 loadGLua("prop_hunt/gamemode/player_class/class_prop.lua")
+
+-- Only a player's single decimal class index can reach their team's class list.
+local caller = {IsPlayer=function() return true end, Team=function() return 1 end, Alive=function() return false end}
+function caller:SetPlayerClass(class) self.class=class end
+env.IsValid=function(p) return p==caller end
+local requests=0
+env.hook={Call=function(name,mode,...)
+    assert(name=="PlayerRequestClass" and mode==gm)
+    requests=requests+1
+    return mode[name](mode,...)
+end}
+commands.seensplash(nil)
+commands.changeclass(nil,"changeclass",{"1"})
+for _,args in ipairs({{},{"1","extra"},{"0"},{"-1"},{"0x1"},{"1.0"},{"1e0"}}) do
+    commands.changeclass(caller,"changeclass",args)
+end
+assert(requests==0)
+commands.changeclass(caller,"changeclass",{"2"})
+assert(requests==1 and not caller.class)
+commands.changeclass(caller,"changeclass",{"1"})
+assert(requests==2 and caller.class=="Hunter")
+gm.TeamBased=true
+commands.seensplash(caller)
+assert(caller.m_bSeenSplashScreen)
 
 -- Fretta only resets these on a class change when both fields are present.
 assert(classes.Prop.StartHealth==100 and classes.Prop.MaxHealth==100, "Props must not inherit Hunter health")

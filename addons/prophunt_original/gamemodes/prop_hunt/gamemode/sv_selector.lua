@@ -120,7 +120,9 @@ local function open(pl)
     net.Send(pl)
 end
 
-net.Receive("PH_SelectorRequest", function(_, pl) open(pl) end)
+net.Receive("PH_SelectorRequest", function(bits, pl)
+    if bits == 0 then open(pl) end
+end)
 concommand.Add("ph_propselector", open)
 hook.Add("PlayerSay", "PH_SelectorChat", function(pl, text)
     local command = text:lower():Trim()
@@ -131,7 +133,7 @@ hook.Add("PlayerSay", "PH_SelectorChat", function(pl, text)
 end)
 
 local function request(pl, action, arg)
-    if CurTime() < (pl.PHNextSelectorAction or 0) then return end
+    if not IsValid(pl) or CurTime() < (pl.PHNextSelectorAction or 0) then return end
     pl.PHNextSelectorAction = CurTime() + 0.25
     local _, message = action(GAMEMODE, pl, arg)
     if message then pl:ChatPrint(message) end
@@ -181,11 +183,15 @@ end
 
 util.AddNetworkString("PH_SelectorReplace")
 util.AddNetworkString("PH_SelectorReset")
-net.Receive("PH_SelectorReset", function(_, pl) request(pl, GAMEMODE.ResetDefaultProp) end)
+net.Receive("PH_SelectorReset", function(bits, pl)
+    if bits == 0 then request(pl, GAMEMODE.ResetDefaultProp) end
+end)
 local function replace(pl)
-    if IsValid(pl) then request(pl, GAMEMODE.ReplaceLookedAtProp) end
+    request(pl, GAMEMODE.ReplaceLookedAtProp)
 end
-net.Receive("PH_SelectorReplace", function(_, pl) replace(pl) end)
+net.Receive("PH_SelectorReplace", function(bits, pl)
+    if bits == 0 then replace(pl) end
+end)
 concommand.Add("phe_replaceprop", replace)
 hook.Add("KeyPress", "PH_ReplaceShortcut", function(pl, key)
     if (key == IN_USE or key == IN_ATTACK) and pl:KeyDown(IN_WALK) and pl:Team() == TEAM_PROPS
