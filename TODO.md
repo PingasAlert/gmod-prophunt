@@ -188,10 +188,12 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 6.4 [Review server-side validation](docs/phase6.md#validation-and-lan-accounts). Check action senders, payload sizes, permissions and stale requests.
 - [x] 6.5 [Fix confirmed LAN account bugs](docs/phase6.md#validation-and-lan-accounts). Separate pending players and preserve their limits after authentication.
 - [x] 6.6 [Test multiple maps](docs/phase6.md#four-map-test). Run a four-bot round and 14 checks on each of four maps.
-- [ ] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test).
+- [ ] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test). **On hold until a second human player is available.**
   - [x] Verify the deployed build with one Steam client and one practice bot, including a late join, team swap and Hunter release.
   - [ ] Play both roles with two human clients, compare their views and scores, and record the results for 1.8.
-- [ ] Test add-on compatibility.
+- [x] 6.8 [Test add-on compatibility](docs/phase6.md#add-on-compatibility).
+  - [x] Run 94 checks across seven dedicated server setups covering the standalone gamemode, developer menu, ULib, ULX and mounted content.
+  - [x] Preserve an existing `ulx tauntmenu` command and handle delayed ULX loading.
 - [ ] Create gamemode branding and icons.
   - [ ] Use Garry's Mod's default Derma style for artwork on the GitHub repository and Steam Workshop pages.
 - [ ] Complete documentation and credits.

@@ -80,7 +80,7 @@ The script joins Props, resizes the host's disguise, opens TAB, requests taunts 
 
 ## Two-player LAN test
 
-**Phase 6.7 is in progress.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
+**Phase 6.7 is on hold until a second human player is available.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
 
 In round 2, the server recorded one active player on each side. The human spawned as a Prop and the bot as a Hunter. After hiding time, the Hunter was unlocked with four weapons. The second player's view and controls still need a human check.
 
@@ -95,3 +95,32 @@ Use two separate game clients on the same LAN server, with team rotation enabled
 5. **Reverse roles.** Confirm one swap, then let the Prop survive until timeout. Both clients should show one point for Props and the previous point for Hunters.
 
 Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). Keep the separate stair, door, trap, selector and unstuck checks open until tested.
+
+## Add-on compatibility
+
+Phase 6.8 passed **94 checks across seven isolated dedicated servers** on `gm_construct`. Every setup loaded the original gamemode and ran a round with one Hunter bot and one Prop bot. The checks covered the 21 server ConVars, menu edits, Hunter release, disguise creation, the Prop Selector, the chat shortcut and both teams' taunt lists.
+
+| Profile | Additional components | Passed |
+| --- | --- | ---: |
+| `base` | None | 12/12 |
+| `dev` | LAN developer menu | 13/13 |
+| `ulib` | ULib 2.72 alone | 12/12 |
+| `ulx` | ULib 2.72 and ULX 3.81 | 15/15 |
+| `owner` | ULib and ULX with another module that registered `ulx tauntmenu` first | 14/14 |
+| `content` | Mounted add-on with two model registrations, a spray material and 120 OGG taunts | 12/12 |
+| `full` | ULib, ULX, developer menu and 120 loose OGG taunts | 16/16 |
+
+**Command conflict fixed.** Build `45685cf` replaced the earlier module's command when its handler was local. The same test now preserves that registration. Prop Hunt also retries registration when ULX finishes loading. The [Lua regression test](../tests/taunts.lua) checks partial loading and repeated initialization. With the normal ULX setup, an ordinary player was denied access, an admin opened another player's menu, and demotion removed access.
+
+The content test registered a stock Combine model under a new name and rejected a can as a player model. The server listed the extra spray and all 120 taunts. The other five profiles ran with empty taunt lists. These results cover server discovery and gameplay. Client downloads, custom model rendering and audio playback need separate checks with the actual content pack.
+
+### Repeat the add-on test
+
+1. Use an empty, disposable dedicated server with clean data and only `addons/prophunt_original` plus the components in the chosen row. Copy [addons_server.lua](../tests/addons_server.lua) to `garrysmod/lua/autorun/server/`. Write the profile name without a newline to `garrysmod/data/prop_hunt_addons_test.txt`.
+2. For `owner`, copy [ph68_owner.lua](../tests/support/ph68_owner.lua) to `garrysmod/addons/ph68_owner/lua/ulx/modules/`. This makes ULX load the test command before the gamemode.
+3. For `content`, copy [addon_fixture](../tests/support/addon_fixture) into `garrysmod/addons/` and put a valid taunt pack in that add-on's `sound/phe_taunts/` folder. For `full`, place the pack in `garrysmod/sound/phe_taunts/` instead. The test accepts any nonempty pack. Compare the logged count with the number of eligible files.
+4. Start each profile separately with the arguments below. Leave it empty and look for `[PH68] DONE` with the expected count, no `[PH68] FAIL` lines and no Lua errors. Stop the server before switching profiles.
+
+```text
+-game garrysmod -console -condebug -noworkshop -ip 127.0.0.1 -port 27190 -strictportbind +sv_lan 1 +hostname PH-Addons-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_construct
+```

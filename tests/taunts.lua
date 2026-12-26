@@ -180,7 +180,20 @@ env.ulx = {command=function(category, name, fn, alias)
         help=function() end
     }
 end}
+-- The API can still be loading during Initialize. Another add-on can also
+-- own the command without defining a global ulx.tauntmenu function.
 hooks.Initialize()
+assert(registrations == 0 and not env.ulx.tauntmenu)
+local foreign = {category="Other"}
+env.ULib.cmds.translatedCmds = {["ulx tauntmenu"]=foreign}
+hooks.Initialize()
+assert(registrations == 0 and not env.ulx.tauntmenu and env.ULib.cmds.translatedCmds["ulx tauntmenu"] == foreign)
+env.ULib.cmds.translatedCmds["ulx tauntmenu"] = nil
+hooks.ULXLoaded()
+assert(registrations == 1)
+hooks.Initialize()
+hooks.ULXLoaded()
+assert(registrations == 1)
 now = now + 1
 env.ulx.tauntmenu(hunter, prop)
 token = list(prop, 0)

@@ -107,14 +107,19 @@ end)
 -- Keep the original optional admin command. The public chat shortcut above
 -- is self-only and also works on servers without ULX.
 local function registerULX()
-    if not ulx or not ulx.command or not ULib or not ULib.cmds or ulx.tauntmenu then return end
+    local args = ULib and ULib.cmds
+    if not ulx or not ulx.command or ulx.tauntmenu or not args or not ULib.ACCESS_ADMIN then return end
+    if not args.PlayerArg or not args.optional or not args.translatedCmds then return end
+    local command = "ulx tauntmenu"
+    if args.translatedCmds[command] then return end
     function ulx.tauntmenu(caller, target)
         GAMEMODE:OpenTauntMenu(target or caller)
     end
-    local cmd = ulx.command("Taunts", "ulx tauntmenu", ulx.tauntmenu)
-    cmd:addParam{type=ULib.cmds.PlayerArg, ULib.cmds.optional}
+    local cmd = ulx.command("Taunts", command, ulx.tauntmenu)
+    cmd:addParam{type=args.PlayerArg, args.optional}
     cmd:defaultAccess(ULib.ACCESS_ADMIN)
     cmd:help("Open the Taunt Menu for yourself or another player.")
 end
 hook.Add("Initialize", "PH_TauntMenu", registerULX)
+hook.Add("ULXLoaded", "PH_TauntMenu", registerULX)
 registerULX()

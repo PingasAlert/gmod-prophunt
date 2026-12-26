@@ -6,7 +6,7 @@ Development starts from [Kowalski7cc's original release source at b4fef29](https
 
 The server loads `prop_hunt` from `garrysmod/addons/prophunt_original`. The developer menu lives in a separate add-on. The standalone prototype below is archived for reference.
 
-See the [Phase 6 test report](docs/phase6.md) for network measurements, server and client checks, LAN account fixes and the four-map test.
+See the [Phase 6 test report](docs/phase6.md) for performance and map checks. The [add-on compatibility table](docs/phase6.md#add-on-compatibility) covers the standalone gamemode, developer menu, ULib, ULX and mounted content.
 
 ### Sync the LAN server
 
@@ -452,7 +452,9 @@ The server logs skipped WAVs and MP3s. It measures MP3 frames for the automatic 
 
 Audio and access settings stay outside this repository and LAN sync. Restart the server after adding the files. The gamemode scans subfolders and registers the sounds for clients at startup. The list supports up to 512 sounds within a 48 KiB message budget. An empty folder leaves playback disabled.
 
-The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX. With ULX installed, admins can use `ulx tauntmenu [player]` to open it for themselves or another eligible player.
+The gamemode includes the manual controls and automatic playback from the custom ULX Taunt Menu. Leave the old `ulx_ph_taunt_menu.lua` autorun script disabled to avoid duplicate shortcuts and timers. The menu works without ULX.
+
+With ULX installed, admins can use `ulx tauntmenu [player]` to open the menu for themselves or another eligible player. If another add-on already registered that command, it keeps control of it. Players can still open Prop Hunt's menu with `ph_tauntmenu` in the game console.
 
 Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua`, `lua tests/taunt_client.lua`, `lua tests/taunt_access.lua` and `lua tests/taunt_access_client.lua` with Lua 5.4 to check sound discovery, playback rules and both menus.
 
