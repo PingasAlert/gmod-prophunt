@@ -182,6 +182,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [ ] Test with real multiplayer sessions.
 - [ ] Test add-on compatibility.
 - [ ] Create gamemode branding and icons.
+  - [ ] Use Garry's Mod's default Derma style for artwork on the GitHub repository and Steam Workshop pages.
 - [ ] Complete documentation and credits.
 - [ ] Prepare Workshop packaging.
 - [ ] Release version 1.0.
