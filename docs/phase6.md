@@ -120,6 +120,8 @@ The updated `base` profile passed 12 checks with 32 starter sounds and no custom
 
 For the private LAN profile, the gamemode's Ogg reader measured all 47 selected files and skipped the other 73. A separate dedicated server test used silent files matching all 120 filenames. All 16 checks passed. Both teams received exactly 79 entries, including the 32 starter sounds. The automatic taunt list also contained 79 entries. This test covered selection and timing metadata. Listening in a game client is still pending.
 
+**LAN deployment.** All 164 add-on files matched build `affa4ec`. The restarted server loaded the private selection from `garrysmod/data/prop_hunt/taunt_pack.json`. Its live catalog contained all 47 reviewed filenames and 32 starter entries. The Hunter, Prop and automatic lists each contained 79 sounds. The server also reported 14 dice outcomes, 21 cosmetics and 16 spray slots. The selection file and LAN audio stay outside Git and the add-on sync.
+
 To repeat `pack`, follow the add-on test below with the [fixture add-on](../tests/support/addon_fixture). Put two valid PCM files named `click.wav` and `skip.wav` under its `sound/prop_hunt/taunts/qa/` folder. Silence is fine. In `garrysmod/data/prop_hunt/`, save `{"custom":["QA/Click.wav"]}` as `taunt_pack.json` and copy the example arrays into [shop.json](shop.md#add-server-cosmetics) and [dice.json](dice.md#add-custom-pairs). The test checks that only `click.wav` joins the starter sounds and that the role lists and shop include the extra items.
 
 ### Repeat the add-on test
