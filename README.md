@@ -496,11 +496,13 @@ The importer preserves subfolders and leaves originals untouched. It skips exist
 
 At the end of a match, players choose the next map and stay in Prop Hunt. The server looks for installed maps with the original `ph_`, `cs_` and `de_` prefixes. With one eligible map it skips the vote and loads that map directly. With none it restarts the current map.
 
-Each choice shows a local preview from `maps/thumb/<map>.png` or `maps/<map>.png`. If neither preview loads, the ballot shows Garry's Mod's map icon.
+Every map on the ballot, including **Replay**, uses the same preview lookup. The game checks for a server thumbnail, then a local map browser image in `maps/thumb/` or `maps/`. For mounted Workshop maps it can also load the parent add-on's preview. Voting stays available while Steam responds. If no artwork loads, the row keeps a map icon.
 
-To request an earlier vote, use **F1 → Vote for map** or enter `voteforchange` in the game console. TAB marks each request with a green check. The server counts connected human players, including spectators, at the round break. By default at least 75% must have requested a vote and the map must have been running for 30 seconds. The current round always finishes first.
+To supply a preview for any map, put a square PNG or JPG in `garrysmod/materials/prop_hunt/maps/` or the equivalent folder in a mounted add-on. Use the lowercase map name, for example `ph_warehouse.png`. PNG takes priority over JPG. The server registers previews for maps in the rotation when it loads the map. The included screenshots for `ph_office` and `ph_smallhouse` also work offline.
 
-Click a map to vote. You can switch your choice until the countdown ends. Closing the ballot keeps your vote. Press **F1** to reopen it. The list shows up to 12 maps, including **Replay** when the current map qualifies. Larger pools get a random selection of other maps. Ties are decided randomly among the leaders. If nobody votes, a different map is chosen at random. The winner appears for five seconds before the level changes.
+To request an earlier vote, open **F1** and click **Vote to start map vote** beside the current map, or enter `voteforchange` in the game console. The button changes to **Vote requested** and TAB shows a green check. The server counts connected human players, including spectators, at the round break. By default at least 75% must have requested a vote and the map must have been running for 30 seconds. The current round always finishes first. **Map vote imminent** appears during the brief wait before the ballot opens.
+
+Click a map to vote. **Minimize** hides the ballot and keeps your vote. Press **F1** to reopen it and choose a different map before time runs out. The list shows up to 12 maps, including **Replay** when the current map qualifies. Larger pools get a random selection of other maps. Ties are decided randomly among the leaders. If nobody votes, a different map is chosen at random. The winner appears for five seconds before the level changes.
 
 | Server setting | Default | Effect |
 | --- | --- | --- |

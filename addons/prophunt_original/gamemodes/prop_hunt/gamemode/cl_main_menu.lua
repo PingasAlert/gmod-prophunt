@@ -271,10 +271,12 @@ local function hasClasses(gm, pl)
     return classes ~= nil and #classes > 1
 end
 
+local voteLabel = "Vote to start map vote"
+
 local function canVote(pl)
     return IsValid(pl) and GetGlobalBool("PH_MapVoteAvailable", false)
         and GetConVar("fretta_voting_enabled"):GetBool() and GetConVar("fretta_voting_gamemode"):GetBool()
-        and not GetGlobalBool("IsEndOfGame", false)
+        and not GetGlobalBool("IsEndOfGame", false) and not GetGlobalBool("InGamemodeVote", false)
 end
 
 local function addActions(frame, gm)
@@ -283,13 +285,13 @@ local function addActions(frame, gm)
         if not frame.joining then gm:ShowTeam() end
     end)
     frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
-    frame.vote = button(frame, "Vote for map", "tick", function()
+    frame.vote = button(frame, voteLabel, "map", function()
         local pl = LocalPlayer()
         if frame.joining or not canVote(pl) or pl:GetNWBool("WantsVote", false) then return end
         frame:Close()
         RunConsoleCommand("voteforchange")
     end)
-    frame.vote:SetTooltip("Request a map vote after this round.")
+    frame.vote:SetTooltip("Request a vote between rounds. You'll choose a map when voting opens.")
     frame.classButton = button(frame, "Change Class", "user", function()
         local pl = LocalPlayer()
         if frame.joining or not hasClasses(gm, pl) then return end
@@ -343,7 +345,6 @@ local function layout(frame)
     frame:Center()
     place(frame.host, 14, 27, w-28, 34)
     place(frame.mapIcon, 14, 66, 16, 16)
-    place(frame.map, 36, 64, w-344, 20)
     place(frame.playerIcon, w-295, 66, 16, 16)
     place(frame.players, w-273, 64, 110, 20)
     place(frame.timeIcon, w-153, 66, 16, 16)
@@ -355,11 +356,32 @@ local function layout(frame)
     place(frame.teams, frame.joining and w-162 or w-222, h-36, frame.joining and 154 or 124, 28)
 end
 
+local function refreshMap(frame, pl)
+    -- The request button supplies the map icon when voting is available.
+    local show = not frame.joining and canVote(pl)
+    frame.mapIcon:SetVisible(not show)
+    frame.vote:SetVisible(show)
+    local x = show and 14 or 36
+    local available = frame.playerIcon:GetX()-12-x
+    if show then
+        local requested = pl:GetNWBool("WantsVote", false)
+        frame.vote:SetEnabled(not requested)
+        frame.vote:SetText(requested and "Vote requested" or voteLabel)
+        -- Keep the button still when a request is acknowledged.
+        available = available-frame.voteWidth-10
+    end
+    local wide = math.min(available, frame.mapWidth)
+    place(frame.map, x, 64, wide, 20)
+    frame.map:SetMouseInputEnabled(wide < frame.mapWidth)
+    if show then place(frame.vote, x+wide+10, 62, frame.voteWidth, 24) end
+end
+
 local function refresh(frame, gm)
     local pl = LocalPlayer()
     frame.host:SetText(GetHostName())
     frame.players:SetText(player.GetCount() .. " / " .. game.MaxPlayers() .. " players")
     frame.clock:SetText(timeLeft(gm))
+    refreshMap(frame, pl)
     updateGuide(frame, gm)
     if frame.dice then frame.dice:RefreshDice(pl) end
     frame.cancel:SetVisible(not frame.joining)
@@ -372,13 +394,7 @@ local function refresh(frame, gm)
             x = x + width + 6
         end
     end
-    -- Servers with multiple player classes may need to fit all four actions.
-    local compact = frame:GetWide() < 710 and hasClasses(gm, pl) and canChooseProp(pl) and canVote(pl)
-    frame.vote:SetText(compact and "Vote" or "Vote for map")
-    frame.classButton:SetText(compact and "Class" or "Change Class")
-    action(frame.vote, canVote(pl), compact and 80 or 132)
-    frame.vote:SetEnabled(IsValid(pl) and not pl:GetNWBool("WantsVote", false))
-    action(frame.classButton, hasClasses(gm, pl), compact and 80 or 118)
+    action(frame.classButton, hasClasses(gm, pl), 118)
     action(frame.selector, canChooseProp(pl), 118)
     action(frame.taunts, canTaunt(pl), 88)
     frame.nextUpdate = RealTime() + 0.25
@@ -411,6 +427,10 @@ local function open(gm, joining, previous)
     frame.host:SetBright(true)
     frame.mapIcon, frame.map = info("map")
     frame.map:SetText(game.GetMap())
+    frame.map:SetTooltip(game.GetMap())
+    surface.SetFont("DermaDefault")
+    frame.mapWidth = surface.GetTextSize(game.GetMap())+2
+    frame.voteWidth = surface.GetTextSize(voteLabel)+36
     frame.playerIcon, frame.players = info("group")
     frame.timeIcon, frame.clock = info("clock")
     local key = input.LookupBinding("gm_showhelp")

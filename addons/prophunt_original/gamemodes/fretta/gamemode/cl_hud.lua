@@ -12,6 +12,13 @@ local IsObserver = false
 local ObserveMode = 0
 local ObserveTarget = NULL
 local InVote = false
+local VotePending = false
+
+local function votePending()
+	-- The map pool or voting setting can change during the score screen.
+	return GetGlobalBool( "PH_MapVotePending", false )
+		and GetGlobalBool( "PH_MapVoteAvailable", false ) and fretta_voting_enabled:GetBool()
+end
 
 function GM:AddHUDItem( item, pos, parent )
 	g_FrettaHUD:AddItem( item, parent, pos )
@@ -36,6 +43,7 @@ function GM:HUDNeedsUpdate()
 		if ( ObserveTarget != LocalPlayer():GetObserverTarget() ) then return true end
 	end
 	if ( InVote != GAMEMODE:InGamemodeVote() ) then return true end
+	if ( VotePending != votePending() ) then return true end
 	
 	return false
 end
@@ -52,6 +60,7 @@ function GM:OnHUDUpdated()
 	ObserveMode = LocalPlayer():GetObserverMode()
 	ObserveTarget = LocalPlayer():GetObserverTarget()
 	InVote = GAMEMODE:InGamemodeVote()
+	VotePending = votePending()
 end
 
 function GM:OnHUDPaint()
@@ -67,6 +76,14 @@ function GM:RefreshHUD()
 	g_FrettaHUD = vgui.Create( "DHudLayout" )
 	
 	if ( InVote ) then return end
+	if ( VotePending ) then
+		-- Fretta opens the scoreboard above this slot. Replace any leftover
+		-- round result, waiting text or timer until the ballot takes over.
+		local notice = vgui.Create( "DHudElement" )
+		notice:SetText( "Map vote imminent" )
+		GAMEMODE:AddHUDItem( notice, 2 )
+		return
+	end
 	
 	if ( RoundWinner and RoundWinner != NULL ) then
 		GAMEMODE:UpdateHUD_RoundResult( RoundWinner, Alive )

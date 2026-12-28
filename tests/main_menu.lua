@@ -56,12 +56,14 @@ function ui:SetWide(x) self.w=x end
 function ui:SetTall(y) self.h=y end
 function ui:GetWide() return self.w end
 function ui:GetTall() return self.h end
+function ui:GetX() return self.x end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 function ui:SetParent(parent) self.parent=parent end
 function ui:GetActiveTab() return self.active end
 function ui:SetFadeTime(seconds) self.fadeTime=seconds end
 function ui:SetTooltip(text) self.tooltip=text end
+function ui:SetMouseInputEnabled(on) self.mouse=on end
 function ui:GetItems() return self.items end
 function ui:AddSheet(name,panel,icon)
     panel.parent=self
@@ -83,7 +85,7 @@ end
 local function noop() end
 for method in ("SetTitle SetTextInset SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
     "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding " ..
-    "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
+    "SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
     "SetPlaceholderText SetUpdateOnType SetMultiSelect SetSortable SetHideHeaders SetHeaderHeight " ..
     "SetDataHeight AddColumn SetChecked"):gmatch("%S+") do ui[method]=noop end
 
@@ -201,7 +203,13 @@ local function refresh(gm,dt)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
     assert(f.tabs.fadeTime==0, "a tab crossfade can draw the 3D model over Controls")
-    checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
+    checkRow(f,f.mapIcon,f.map,f.vote,f.playerIcon,f.players,f.timeIcon,f.clock)
+    assert(f.mapIcon:IsVisible()~=f.vote:IsVisible())
+    if f.vote:IsVisible() then
+        assert(f.vote.icon=="icon16/map.png" and f.vote.x==f.map.x+f.map.w+10)
+        assert(f.vote.y+f.vote.h/2==f.map.y+f.map.h/2 and f.vote.y>=f.host.y+f.host.h)
+        assert(f.vote.y+f.vote.h<=f.tabs.y and f.vote.w>=#f.vote:GetText()*6+28)
+    end
     checkRow(f,f.host)
     local width=11
     for _,sheet in ipairs(f.tabs:GetItems()) do
@@ -209,7 +217,7 @@ local function refresh(gm,dt)
         width=width+#sheet.Tab:GetText()*6+31
     end
     assert(width<=f.tabs.w,"tabs exceed the available width")
-    checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.taunts,f.teams,f.cancel)
+    checkRow(f,f.shortcut,f.classButton,f.selector,f.taunts,f.teams,f.cancel)
     return f
 end
 local function visible(button) return valid(button) and button:IsVisible() end
@@ -275,6 +283,27 @@ assert(not valid(join.PHMainMenu) and not valid(join.PHTeamPicker))
 expect("seensplash,ballot,teams")
 flags.InGamemodeVote=false
 
+-- A long roster name may truncate at 640px, but it must never push the
+-- button into the player count. Keep the full name available on hover.
+do
+    local gm,env=newClient()
+    local name="ph_"..string.rep("a",60)
+    env.game.GetMap=function() return name end
+    gm:ShowHelp()
+    local f=refresh(gm)
+    assert(f.map:GetText()==name and f.map.w<#name*6 and f.map.mouse and f.map.tooltip==name)
+    w,h=1920,1080
+    assert(refresh(gm,0).map.w>=#name*6 and not f.map.mouse)
+    flags.InGamemodeVote=true
+    f.vote:DoClick()
+    f:Think()
+    gm:ShowHelp()
+    assert(not valid(f))
+    expect("ballot")
+    flags.InGamemodeVote=false
+    w,h=640,480
+end
+
 -- -1 seconds remaining on a timed map is different from an unlimited map.
 local gm,env=newClient()
 gm:ShowHelp()
@@ -332,6 +361,7 @@ assert(refresh(gm).clock:GetText()=="03:58 left")
 
 -- The vote can become unavailable after layout and before the click.
 assert(visible(f.vote) and f.vote:IsEnabled())
+assert(f.vote:GetText()=="Vote to start map vote" and not f.map.mouse)
 flags.PH_MapVoteAvailable=false
 f.vote:DoClick()
 expect("")
@@ -341,10 +371,12 @@ votingEnabled=false
 assert(not visible(refresh(gm).vote),"master switch")
 votingEnabled=true
 refresh(gm)
+local voteX,voteWidth=f.vote.x,f.vote.w
 voted=true
 f.vote:DoClick()
 expect("")
 assert(not refresh(gm).vote:IsEnabled())
+assert(f.vote:GetText()=="Vote requested" and f.vote.x==voteX and f.vote.w==voteWidth)
 voting,voted=false,false
 assert(not visible(refresh(gm).vote))
 voting=true
@@ -360,11 +392,11 @@ classes,flags.InRound={"First","Second"},true
 refresh(gm)
 assert(visible(f.classButton) and visible(f.selector) and visible(f.vote) and visible(f.teams) and visible(f.cancel))
 assert(visible(f.taunts))
--- All four actions must fit on the first resized frame, before the periodic refresh.
+-- Both button rows must fit on the first resized frame, before the periodic refresh.
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0)==f and math.abs(2*f.x+f.w-w)<=1 and math.abs(2*f.y+f.h-h)<=1)
-    assert(f.vote:GetText()==(w==640 and "Vote" or "Vote for map"))
+    assert(f.vote:GetText()=="Vote to start map vote" and f.classButton:GetText()=="Change Class")
 end
 f.classButton:DoClick()
 expect("classes")

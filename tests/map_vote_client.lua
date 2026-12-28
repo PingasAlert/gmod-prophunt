@@ -48,6 +48,10 @@ local function noop() end
 local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
 local function create(class,parent)
     local child=setmetatable({class=class,parent=parent},{__index=ui})
+    if class=="DFrame" then
+        child.btnMinim=create("DButton",child)
+        child.btnMinim:SetEnabled(false)
+    end
     if parent and parent.class=="DImage" then parent.symbol=child end
     return child
 end
@@ -122,6 +126,7 @@ local welcome=create("DFrame")
 gm.PHMainMenu=welcome
 local f=snapshot(145,0,0,{3,1,0})
 assert(f:IsVisible() and f.popup and f.skin=="Default" and gm.boardHidden)
+assert(f.dismiss:GetText()=="Minimize" and f.btnMinim:IsEnabled() and f.delete==false)
 assert(not welcome:IsVisible() and welcome.skipPicker,"vote opened the team picker under the ballot")
 assert(#f.rows==#names and f.choice==0)
 for i,path in ipairs({"maps/thumb/ph_loft.png","maps/cs_library.png","maps/thumb/noicon.png"}) do
@@ -191,6 +196,9 @@ assert(gm:ShowMapVote())
 assert(f:IsVisible() and f.choice==3 and f.rows[3].mark:GetText()=="Your vote")
 assert(f.rows[2].mark:GetText()=="")
 expect()
+click(2)
+expect("PH_MapVoteCast,32/145,8/2")
+assert(snapshot(145,2,0,{3,2,0})==f and f.rows[2].mark:GetText()=="Your vote")
 
 -- The local deadline closes the voting window before the final packet arrives.
 now=30
@@ -221,5 +229,95 @@ assert(#f.rows==12 and f:IsVisible() and f.rows[12].mark:GetText()=="Your vote")
 for i,row in ipairs(f.rows) do assert(row.z==i,"unstable row order") end
 resize(640,480)
 resize(3840,2160)
+expect()
+
+-- Host artwork works for any roster entry, including a mixed-case replay.
+-- A bad thumbnail should not suppress a usable map browser preview.
+names={"PH_ROOFTOP","cs_hall","de_new-map","ph_gallery"}
+previews["materials/prop_hunt/maps/ph_rooftop.jpg"]=true
+previews["prop_hunt/maps/ph_rooftop.jpg"]=true
+previews["maps/thumb/PH_ROOFTOP.png"]=true
+previews["prop_hunt/maps/cs_hall.png"]=true
+previews["materials/maps/thumb/de_new-map.jpg"]=true
+previews["maps/thumb/de_new-map.jpg"]=true
+previews["prop_hunt/maps/ph_gallery.png"]="broken"
+previews["maps/ph_gallery.png"]=true
+f=snapshot(241,0,0,counts,56)
+assert(f.rows[1].name:GetText():find("Replay") and f.rows[1].icon.image=="prop_hunt/maps/ph_rooftop.jpg")
+assert(f.rows[2].icon.image=="prop_hunt/maps/cs_hall.png")
+assert(f.rows[3].icon.image=="maps/thumb/de_new-map.jpg")
+assert(f.rows[4].icon.image=="maps/ph_gallery.png")
+local lastReads=reads
+for _,bad in ipairs({"../bad", "", "ph_egg.jpg", string.rep("a",64)}) do
+    incoming={{32,242},{"float",56},{8,0},{8,0},{8,2},{"string",bad},{16,0}}
+    receivers.PH_MapVoteState()
+    assert(gm.PHMapVote==f and reads==lastReads)
+end
+
+-- Mounted maps without local artwork can use the actual parent Workshop
+-- item's preview. A similar title, disabled addon or loose BSP is insufficient.
+local scans,requests,downloads,materials=0,{},{},0
+env.engine={GetAddons=function()
+    scans=scans+1
+    return {
+        {mounted=true,wsid="1234",title="Office Pack"},
+        {mounted=true,wsid="0",title="Extra",file="cache\\workshop\\2345.gma"},
+        {mounted=true,wsid="3000",title="ph_unknown"},
+        {mounted=false,wsid="4000",title="Inactive"},
+        {mounted=true,wsid="0",title="Local",file="addons/5000.gma"}
+    }
+end}
+local mounted={
+    ["Office Pack"]={"ph_office.bsp","ph_loft.bsp"},
+    Extra={"ph_smallhouse.bsp"},ph_unknown={"ph_unrelated.bsp"},
+    Inactive={"ph_unknown.bsp"},Local={"ph_unknown.bsp"}
+}
+env.file.Find=function(pattern,area)
+    assert(pattern=="maps/*.bsp")
+    return mounted[area]
+end
+local exists=env.file.Exists
+env.file.Exists=function(name,area)
+    if area=="WORKSHOP" then return name~="maps/ph_loose.bsp" end
+    return exists(name,area)
+end
+env.steamworks={
+    FileInfo=function(id,callback) requests[#requests+1]={id,callback} end,
+    Download=function(id,uncompress,callback) downloads[id]={uncompress,callback} end
+}
+env.AddonMaterial=function(path)
+    materials=materials+1
+    return {path=path,IsError=function() return path=="bad.cache" end}
+end
+names={"ph_loose","ph_loft"}
+snapshot(246,0,0,counts,56)
+assert(scans==0 and #requests==0)
+names={"ph_office","ph_smallhouse","ph_unknown","ph_loft"}
+f=snapshot(242,0,0,counts,56)
+assert(scans==1 and #requests==2 and requests[1][1]=="1234" and requests[2][1]=="2345")
+assert(f.rows[1].name:GetText():find("Replay") and valid(f.rows[1].icon.symbol))
+requests[1][2]({previewid="9001234567890123456"})
+requests[2][2]({previewid="6"})
+local preview=downloads["9001234567890123456"]
+assert(preview[1]==false)
+preview[2]("office.cache")
+downloads["6"][2]("bad.cache")
+assert(f.rows[1].icon.image=="office.cache" and not valid(f.rows[1].icon.symbol))
+assert(valid(f.rows[2].icon.symbol) and valid(f.rows[3].icon.symbol))
+snapshot(242,1,0,counts,56)
+assert(scans==1 and #requests==2)
+
+-- Ignore pending metadata and preview callbacks when another ballot replaces this one.
+snapshot(243,0,0,counts,56)
+requests[3][2]({previewid="7"})
+f=snapshot(244,0,0,counts,56)
+downloads["7"][2]("late.cache")
+requests[4][2]({previewid="8"})
+assert(materials==2 and not downloads["8"] and valid(f.rows[1].icon.symbol))
+requests[5][2](nil)
+requests[6][2]({previewid="0"})
+assert(not downloads["0"] and valid(f.rows[2].icon.symbol))
+env.steamworks.FileInfo=function() error("offline") end
+assert(valid(snapshot(245,0,0,counts,56).rows[1].icon.symbol))
 expect()
 print("PASS map vote sync, counts, choice, resizing, dismissal, F1 reopen, deadline and winner")

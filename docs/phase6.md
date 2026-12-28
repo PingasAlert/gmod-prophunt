@@ -130,6 +130,18 @@ An isolated client on `ph_office` loaded 55 built-in designs and the personal sl
 
 Run `lua tests/spray_menu.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.lua` and `lua tests/sprays.lua` to repeat the automated checks.
 
+### Map voting checks
+
+On an isolated `ph_office` server, the 1920×1080 ballot showed artwork for all 12 choices drawn from a 20-map rotation. The 640×480 test used only `ph_office` and `ph_smallhouse` with Workshop disabled. Both showed their included 320×320 in-game screenshots. The tests shortened the request grace period and the ballot timer on the isolated server.
+
+A separate client joined a loopback dedicated server without the add-on installed. It downloaded both JPGs and their SHA-256 hashes matched the originals. In a second preview check with the JPGs hidden, manually mounted map packages without add-on metadata used the generic icon. Supplying the two installed packages' titles and IDs in the test allowed the game to retrieve and display both Workshop previews through Steam.
+
+1. Join a team, open **F1** and click **Vote to start map vote** beside the current map. Reopen the menu and verify the disabled **Vote requested** button. The match should continue until the round ends.
+2. With quorum met, finish the round. Check for **Map vote imminent** below the automatic scoreboard, then verify the notice disappears when voting opens.
+3. Vote for **Replay**, click **Minimize**, then press **F1**. Verify the first choice is still marked. Switch to `ph_smallhouse` and check both counts, the winner and the loaded gamemode. The test switched from 1–0 to 0–1 and loaded `ph_smallhouse` in Prop Hunt.
+
+Run `lua tests/main_menu.lua`, `lua tests/map_rotation.lua`, `lua tests/map_vote_client.lua` and `lua tests/map_ballot.lua` for the layout, one-map skip, voting settings, artwork fallbacks, state changes and scoring checks.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.

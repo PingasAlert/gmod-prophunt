@@ -18,7 +18,74 @@ local function label(parent, bright, align)
     return text
 end
 
-local rowHeight = 54
+local rowHeight = 70
+local previewSize = rowHeight - 6
+
+-- Prefer a host's thumbnail, then the map browser's artwork. Source maps
+-- can put browser images under maps/ or materials/maps/.
+local function localPreview(map)
+    for _, stem in ipairs({"prop_hunt/maps/" .. map:lower(), "maps/thumb/" .. map, "maps/" .. map}) do
+        for _, ext in ipairs({".png", ".jpg"}) do
+            local path = stem .. ext
+            if file.Exists("materials/" .. path, "GAME") or file.Exists(path, "GAME") then
+                local mat = Material(path, "smooth")
+                if mat and not mat:IsError() then return mat end
+            end
+        end
+    end
+end
+
+-- A Workshop map can ship just a BSP. Use the mounted addon's search
+-- path to identify its maps, never a title or filename similarity match.
+local function workshopMaps()
+    local sources = {}
+    for _, addon in ipairs(engine.GetAddons()) do
+        if addon.mounted and addon.title and addon.title ~= "" then
+            local id = tostring(addon.wsid or "0")
+            if id == "0" and addon.file then
+                -- Server downloads can be mounted as floating GMAs.
+                id = addon.file:gsub("\\", "/"):match("^cache/workshop/(%d+)%.gma$") or "0"
+            end
+            if id:match("^[1-9]%d*$") then
+                for _, name in ipairs(file.Find("maps/*.bsp", addon.title) or {}) do
+                    sources[name:lower()] = id
+                end
+            end
+        end
+    end
+    return sources
+end
+
+local function workshopPreview(frame, map, image, symbol)
+    if not (steamworks and steamworks.FileInfo and steamworks.Download and AddonMaterial
+        and engine and engine.GetAddons and file.Find) then return end
+    local bsp = map .. ".bsp"
+    if not file.Exists("maps/" .. bsp, "WORKSHOP") then return end
+    if not frame.workshopMaps then
+        local ok, sources = pcall(workshopMaps)
+        frame.workshopMaps = ok and sources or {}
+    end
+    local id = frame.workshopMaps[bsp:lower()]
+    if not id then return end
+    local function current()
+        return GAMEMODE.PHMapVote == frame and IsValid(frame) and IsValid(image) and IsValid(symbol)
+    end
+    -- Keep the map symbol until Steam supplies a usable preview. Never
+    -- block voting on a metadata request or fetch the map itself.
+    pcall(steamworks.FileInfo, id, function(info)
+        if not current() or not info or info.banned or info.disabled then return end
+        local preview = tostring(info.previewid or "")
+        if not preview:match("^[1-9]%d*$") then return end
+        pcall(steamworks.Download, preview, false, function(path)
+            if not current() or not path or path == "" then return end
+            local ok, mat = pcall(AddonMaterial, path)
+            if ok and mat and not mat:IsError() then
+                image:SetMaterial(mat)
+                symbol:Remove()
+            end
+        end)
+    end)
+end
 
 -- Use the same local previews as the New Game browser. Resolve only when
 -- building the list so updating the vote totals never reloads an image.
@@ -28,15 +95,11 @@ local function mapIcon(row, map)
     image:SetKeepAspect(true)
     image:Dock(LEFT)
     image:DockMargin(6, 3, 0, 3)
-    image:SetWide(rowHeight-6)
-    for _, path in ipairs({"maps/thumb/" .. map .. ".png", "maps/" .. map .. ".png"}) do
-        if file.Exists(path, "GAME") then
-            local mat = Material(path, "smooth")
-            if mat and not mat:IsError() then
-                image:SetMaterial(mat)
-                return image
-            end
-        end
+    image:SetWide(previewSize)
+    local preview = localPreview(map)
+    if preview then
+        image:SetMaterial(preview)
+        return image
     end
     -- The stock placeholder is just stripes. Keep the map symbol at native size.
     local placeholder = Material("maps/thumb/noicon.png", "smooth")
@@ -45,7 +108,9 @@ local function mapIcon(row, map)
     symbol:SetMouseInputEnabled(false)
     symbol:SetImage("icon16/map.png")
     symbol:SetSize(16, 16)
-    symbol:SetPos(16, 16)
+    local offset = (previewSize-16)/2
+    symbol:SetPos(offset, offset)
+    workshopPreview(GAMEMODE.PHMapVote, map, image, symbol)
     return image
 end
 
@@ -149,6 +214,7 @@ local function create(gm, id, maps)
     frame:SetIcon("icon16/map.png")
     frame:SetScreenLock(true)
     frame:SetDeleteOnClose(false)
+    frame.btnMinim:SetEnabled(true)
     frame.heading = label(frame, true)
     frame.clock = label(frame, true, 6)
     frame.list = vgui.Create("DScrollPanel", frame)
@@ -156,7 +222,8 @@ local function create(gm, id, maps)
     frame.status = label(frame, true)
     frame.status:SetFont("DermaDefault")
     frame.dismiss = vgui.Create("DButton", frame)
-    frame.dismiss:SetText("Close")
+    frame.dismiss:SetText("Minimize")
+    frame.dismiss:SetTooltip("Hide the ballot and keep your vote.")
     frame.dismiss.DoClick = function() frame:Close() end
     local baseThink = frame.Think
     function frame:Think()
@@ -187,6 +254,7 @@ net.Receive("PH_MapVoteState", function()
     local maps, counts = {}, {}
     for i = 1, size do
         maps[i], counts[i] = net.ReadString(), net.ReadUInt(16)
+        if #maps[i] > 63 or not maps[i]:match("^[%w_%-]+$") then return end
     end
 
     -- A ballot has a fixed order. Keep the same rows, scroll and focus on tally changes.

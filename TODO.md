@@ -243,11 +243,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ### Map voting
 
-- [ ] Consider renaming the F1 request button from “Vote for map” to “Vote to start map vote” to distinguish it from casting a ballot.
-- [ ] Replace the check mark with a map icon and try placing the button beside the current map name.
-- [ ] Show “Map vote imminent” in place of the round-start waiting message only when a map vote is about to open.
-- [ ] Show a preview for every map on the voting roster, including newly installed maps and the replay option. Use a generic icon only when artwork is unavailable. Retest `ph_office` and `ph_smallhouse` as examples.
-- [ ] Change the ballot’s Close button to Minimize. Verify players can reopen the ballot and change their vote before time runs out.
+- [x] Label the F1 request “Vote to start map vote” and show “Vote requested” once it is accepted.
+- [x] Put the request button and map icon beside the current map name.
+- [x] Show “Map vote imminent” only during the wait for a scheduled ballot.
+- [x] Look up previews for every map on the roster, including new maps and Replay. Fall back to the map icon when artwork is unavailable. Verify `ph_office` and `ph_smallhouse` in-game.
+- [x] Change Close to Minimize. Reopen with F1 and change a recorded vote before time runs out.
 
 ### Taunt Menu
 

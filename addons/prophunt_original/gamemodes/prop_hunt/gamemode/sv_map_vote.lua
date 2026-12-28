@@ -21,9 +21,26 @@ local function scanMaps()
     return pool
 end
 
+-- Only send artwork for installed maps in the rotation. Clients without
+-- a download can still use their local map icons or Workshop previews.
+local registered = {}
+local function registerPreview(name)
+    local stem = "materials/prop_hunt/maps/" .. name:lower()
+    for _, ext in ipairs({".png", ".jpg"}) do
+        local path = stem .. ext
+        if registered[path] then return end
+        if file.Exists(path, "GAME") then
+            resource.AddSingleFile(path)
+            registered[path] = true
+            return
+        end
+    end
+end
+
 local function refreshPool()
     local gm = GAMEMODE
     gm.PHMapPool = scanMaps()
+    for _, name in ipairs(gm.PHMapPool) do registerPreview(name) end
     SetGlobalBool("PH_MapVoteAvailable", #gm.PHMapPool > 1)
 end
 hook.Add("InitPostEntity", "PH_MapRotation", refreshPool)
@@ -110,11 +127,15 @@ function GM:EndOfGame(allowVote)
     SetGlobalBool("IsEndOfGame", true)
     refreshPool()
     local voting = allowVote and enabled:GetBool() and #self.PHMapPool > 1
+    -- A request can lose quorum before the round boundary. Only announce
+    -- the pending ballot once the match has actually ended.
+    SetGlobalBool("PH_MapVotePending", voting and #player.GetHumans() > 0 or false)
     gamemode.Call("OnEndOfGame", voting)
     PrintMessage(HUD_PRINTTALK, voting and "Map voting starts shortly."
         or "Next map: " .. fallback(self.PHMapPool))
 
     timer.Create("PH_MapVoteStart", self.VotingDelay, 1, function()
+        SetGlobalBool("PH_MapVotePending", false)
         -- Release the scoreboard that Fretta opens at the end of play.
         local humans = player.GetHumans()
         for _, pl in ipairs(humans) do pl:ConCommand("-showscores") end
