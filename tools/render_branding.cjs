@@ -63,11 +63,8 @@ function shade(c, w, h, vertical = false) {
 
 async function render() {
   fs.mkdirSync(output, { recursive: true })
-  const banner = createCanvas(1280, 480).getContext('2d')
-  banner.drawImage(await shot(1), 0, 18, 1366, 512, 0, 0, 1280, 480)
-  shade(banner, 1280, 480)
-  title(banner, 62, 94, 105)
-  save(banner, 'readme.png')
+  // The office chase is a finished in-game render with the title already applied.
+  fs.copyFileSync('docs/branding/readme.png', path.join(output, 'readme.png'))
 
   const github = createCanvas(1280, 640).getContext('2d')
   const chase = await shot(3)

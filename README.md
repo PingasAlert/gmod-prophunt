@@ -1,6 +1,6 @@
 # Prop Hunt for Garry's Mod
 
-[![Prop Hunt Hide'n'Seek. A Hunter checks the props in an office.](docs/branding/readme.png)](docs/branding/README.md)
+[![Prop Hunt Hide'n'Seek. A Combine Elite chases a wooden crate in boots through the ph_office hallway.](docs/branding/readme.png)](docs/branding/README.md)
 
 ## Original Hide'n'Seek
 

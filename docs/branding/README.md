@@ -1,10 +1,12 @@
 # Prop Hunt artwork
 
-The artwork uses three Garry's Mod screenshots from the original Hide'n'Seek release, dated March 31, 2013. All three are preserved in the [original add-on](../../addons/prophunt_original/README.md) under the [upstream license](../../addons/prophunt_original/COPYNG). The title uses the game's Roboto fonts with a blue Derma-style selection behind Hide'n'Seek.
+The README banner shows a Combine Elite chasing a wooden crate through `ph_office`. We staged the scene in Garry's Mod using the game's models, custom cartoon limbs and a Derma-style title in Roboto.
+
+The social preview, Workshop thumbnail and Hunter icon use screenshots from the [original Hide'n'Seek release](../../addons/prophunt_original/README.md) dated March 31, 2013. See the [upstream license](../../addons/prophunt_original/COPYNG).
 
 | Destination | Asset | Source |
 | --- | --- | --- |
-| Repository README | [1280 × 480 banner](readme.png) | [Office search](../../addons/prophunt_original/gamemodes/prop_hunt/backgrounds/2013-03-31_00001.jpg) |
+| Repository README | [1280 × 480 banner](readme.png) | Staged chase in the `ph_office` hallway |
 | GitHub social preview | [1280 × 640 preview](github.png) | [Picture frame chase](../../addons/prophunt_original/gamemodes/prop_hunt/backgrounds/2013-03-31_00003.jpg) |
 | Steam Workshop | [512 × 512 thumbnail](workshop.jpg) | [Doll on the barrel](../../addons/prophunt_original/gamemodes/prop_hunt/backgrounds/2013-03-31_00005.jpg) |
 | Main menu | [346 × 128 logo](../../addons/prophunt_original/gamemodes/prop_hunt/logo.png) | Title on a transparent background |
@@ -14,7 +16,7 @@ The README displays the banner directly. Set the [GitHub social preview](https:/
 
 ## Rebuild the exports
 
-The checked-in images are ready to use. To change the crops or typography, edit [the renderer](../../tools/render_branding.cjs). From the repository root, run the following commands with Node.js 20 and the path to your local `garrysmod` folder.
+The [renderer](../../tools/render_branding.cjs) copies the finished README banner unchanged and rebuilds the other four images. Run these commands from the repository root with Node.js 20 and the path to your local `garrysmod` folder.
 
 ```powershell
 npm install --prefix build/branding --no-save --ignore-scripts @napi-rs/canvas@0.1.80
