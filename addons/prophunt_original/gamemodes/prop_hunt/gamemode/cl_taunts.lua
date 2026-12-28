@@ -41,12 +41,27 @@ local function setPinned(frame, pinned)
     if not pinned then frame:MakePopup() end
 end
 
+local function animationState(frame)
+    local index = frame.animation.selected
+    if not index then return false, "No animations available for this model." end
+    local allowed, reason = GAMEMODE:CanPerformTauntAct(LocalPlayer(), index)
+    if not allowed then return false, reason end
+    if CurTime() < (frame.actPendingUntil or 0) then return false, "Starting animation..." end
+    return true, "Ready to perform"
+end
+
 local function update(frame)
+    frame.pin:SetEnabled(keys.Enabled("taunts"))
+    if frame.showAnimation then
+        local ready, status = animationState(frame)
+        frame.play:SetEnabled(ready and not frame.pinned)
+        frame.status:SetText(status)
+        return
+    end
     local remaining = math.ceil(frame.readyAt - CurTime())
     local ready = remaining <= 0 and CurTime() >= frame.pendingUntil
     local selected = IsValid(frame.selected) and frame.selected:IsVisible()
-    frame.play:SetEnabled(selected and ready)
-    frame.pin:SetEnabled(keys.Enabled("taunts"))
+    frame.play:SetEnabled(selected and ready and not frame.pinned)
     local status
     if frame.empty then
         status = "No taunts available for your team."
@@ -69,7 +84,7 @@ local function pitchValue(value)
 end
 
 local function play(frame, row)
-    if not IsValid(frame) or frame.loading then return end
+    if not IsValid(frame) or frame.loading or frame.pinned or frame.showAnimation then return end
     if not current(frame) then frame:Close() return end
     if not IsValid(row) or not row:IsVisible() or CurTime() < frame.readyAt or CurTime() < frame.pendingUntil then return end
     frame.selected = row
@@ -79,6 +94,25 @@ local function play(frame, row)
     net.WriteUInt(row.tauntIndex, 10)
     net.WriteUInt(pitchValue(frame.pitch:GetValue()), 8)
     net.SendToServer()
+    update(frame)
+end
+
+local function previewModel(frame)
+    -- A Prop's invisible player model isn't the rig shown in the world.
+    if frame.side == TEAM_PROPS then return "models/player/kleiner.mdl" end
+    return LocalPlayer():GetModel()
+end
+
+local function perform(frame)
+    if not IsValid(frame) or frame.loading or frame.pinned or not frame.showAnimation then return end
+    if not current(frame) then frame:Close() return end
+    if frame.animation.modelPath ~= previewModel(frame) or not animationState(frame) then return end
+    local act = GAMEMODE.PHTauntActs[frame.animation.selected]
+    -- Let GMod drive the player animation. The server checks the activity
+    -- again in PlayerShouldTaunt, including for console use.
+    frame.actPendingUntil = CurTime() + 0.5
+    RunConsoleCommand("act", act.verb)
+    frame.animation:Replay()
     update(frame)
 end
 
@@ -182,17 +216,18 @@ local function addStar(frame, row)
 end
 
 local function addFilters(frame)
-    frame.search = vgui.Create("DTextEntry", frame)
+    local page = frame.audio
+    frame.search = vgui.Create("DTextEntry", page)
     frame.search:SetPlaceholderText("Search taunts by name or folder")
     frame.search:SetUpdateOnType(true)
     frame.search.OnValueChange = function() filter(frame, true) end
-    frame.clear = button(frame, "Clear", "cross", function()
+    frame.clear = button(page, "Clear", "cross", function()
         frame.search:SetText("")
         filter(frame, true)
     end)
-    frame.favorites = vgui.Create("DCheckBoxLabel", frame)
-    frame.favorites:SetBright(true)
-    frame.noResults = vgui.Create("DLabel", frame)
+    frame.favorites = vgui.Create("DCheckBoxLabel", page)
+    frame.favorites:SetDark(true)
+    frame.noResults = vgui.Create("DLabel", page)
     frame.noResults:SetDark(true)
     frame.noResults:SetContentAlignment(5)
 end
@@ -253,18 +288,23 @@ local function place(p, x, y, w, h)
     p:SetSize(w, h)
 end
 
+local function layoutAudio(frame, w, h)
+    if w < 400 or h < 120 then return end
+    place(frame.search, 8, 8, w-242, 24)
+    place(frame.clear, w-228, 8, 80, 24)
+    place(frame.favorites, w-136, 12, 128, 16)
+    place(frame.list, 8, 38, w-16, h-80)
+    place(frame.noResults, 16, 60, w-32, h-104)
+    place(frame.pitch, 12, h-36, w-130, 28)
+    place(frame.reset, w-110, h-35, 102, 25)
+end
+
 local function layout(frame)
     frame.sw, frame.sh = ScrW(), ScrH()
-    local w, h = math.min(580, frame.sw - 16), math.min(502, frame.sh - 144)
+    local w, h = math.min(620, frame.sw - 16), math.min(544, frame.sh - 144)
     frame:SetSize(w, h)
     frame:Center()
-    place(frame.search, 8, 32, w-242, 24)
-    place(frame.clear, w-228, 32, 80, 24)
-    place(frame.favorites, w-136, 36, 128, 16)
-    place(frame.list, 8, 62, w-16, h-178)
-    place(frame.noResults, 16, 82, w-32, h-198)
-    place(frame.pitch, 12, h-110, w-130, 28)
-    place(frame.reset, w-110, h-109, 102, 25)
+    place(frame.tabs, 8, 30, w-16, h-114)
     place(frame.shortcut, 12, h-76, w-184, 24)
     place(frame.pin, w-154, h-76, 146, 26)
     place(frame.status, 12, h-37, w-260, 28)
@@ -303,7 +343,12 @@ local function open(token, wait, clips)
         if GAMEMODE.PHTauntMenu == self then GAMEMODE.PHTauntMenu = nil end
     end
 
-    local list = vgui.Create("DListView", frame)
+    local tabs = vgui.Create("DPropertySheet", frame)
+    tabs:SetFadeTime(0)
+    frame.tabs = tabs
+    frame.audio = vgui.Create("DPanel", tabs)
+    frame.audioTab = tabs:AddSheet("Audio", frame.audio, "icon16/sound.png").Tab
+    local list = vgui.Create("DListView", frame.audio)
     frame.list = list
     list:SetMultiSelect(false)
     list:SetDataHeight(20)
@@ -339,13 +384,15 @@ local function open(token, wait, clips)
     end
     function list:DoDoubleClick(_, row) play(frame, row) end
 
-    frame.pitch = vgui.Create("DNumSlider", frame)
+    frame.pitch = vgui.Create("DNumSlider", frame.audio)
     frame.pitch:SetText("Pitch")
+    frame.pitch:SetDark(true)
     frame.pitch:SetMin(50)
     frame.pitch:SetMax(255)
     frame.pitch:SetDecimals(0)
     frame.pitch:SetDefaultValue(100)
-    frame.reset = button(frame, "Reset pitch", "arrow_refresh", function() frame.pitch:SetValue(100) end)
+    frame.reset = button(frame.audio, "Reset pitch", "arrow_refresh", function() frame.pitch:SetValue(100) end)
+    function frame.audio:PerformLayout(w, h) layoutAudio(frame, w, h) end
 
     frame.shortcut = vgui.Create("DCheckBoxLabel", frame)
     frame.shortcut:SetConVar("ulx_tauntmenu_c_bind")
@@ -354,8 +401,21 @@ local function open(token, wait, clips)
     end)
     frame.status = vgui.Create("DLabel", frame)
     frame.status:SetBright(true)
-    frame.play = button(frame, "Play selected", "control_play_blue", function() play(frame, frame.selected) end)
+    frame.play = button(frame, "Play selected", "control_play_blue", function()
+        if frame.showAnimation then perform(frame) else play(frame, frame.selected) end
+    end)
     frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
+    frame.animation = GAMEMODE:CreateTauntAnimation(tabs, function() update(frame) end)
+    frame.animationTab = tabs:AddSheet("Animation", frame.animation, "icon16/user.png").Tab
+    function tabs:OnActiveTabChanged(_, new)
+        frame.showAnimation = new == frame.animationTab
+        if frame.showAnimation then
+            if vgui.GetKeyboardFocus() == frame.search then frame.search:KillFocus() end
+            frame.animation:RefreshModel(previewModel(frame))
+        end
+        frame.play:SetText(frame.showAnimation and "Perform animation" or "Play selected")
+        update(frame)
+    end
     layout(frame)
     -- Consume the full offer above, even if its preferences are still in
     -- flight. A replaced offer, role change or reset cancels the callback.
@@ -421,6 +481,9 @@ hook.Add("Think", "PH_TauntKey", function()
             end
         end
         if CurTime() >= (frame.nextUpdate or 0) then
+            if frame.showAnimation and frame.animation.modelPath ~= previewModel(frame) then
+                frame.animation:RefreshModel(previewModel(frame))
+            end
             update(frame)
             frame.nextUpdate = CurTime() + 0.1
         end

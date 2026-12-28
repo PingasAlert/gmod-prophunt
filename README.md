@@ -399,13 +399,19 @@ Run `lua tests/sprays.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.l
 
 ## Taunts
 
-The menu starts with **32 sounds**. Search for **Classic** to find 13 clips included with Hide'n'Seek and three original voice-line choices. Search for **GMod** for 16 more voice lines and effects, including a crow call and a rollermine chirp. Garry's Mod supplies the stock audio from its own game files.
-
 Living Hunters and Props can press the Taunt Menu key (**C** by default), type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
+
+The menu opens on **Audio** with **32 sounds** in the starter pack. Search for **Classic** to find 13 clips included with Hide'n'Seek and three original voice-line choices. Search for **GMod** for 16 more voice lines and effects, including a crow call and a rollermine chirp. Garry's Mod supplies the stock audio from its own game files.
 
 Select a sound and click **Play selected**, or double-click its row. Click **Length** to sort by duration. The pitch slider remembers your last value from 50 to 255. Click **Reset pitch** to return to 100. The server plays the sound from your player and enforces the cooldown, which defaults to two seconds. Reopening the menu keeps the remaining wait.
 
 **Keep on screen** returns control to the game with the list visible. Press the key shown in the title to use the list again. The shortcut checkbox preserves the original `ulx_tauntmenu_c_bind` preference. Chat and F1 still work with the shortcut disabled.
+
+### Animation taunts
+
+Open **Animation** and select a gesture to preview it on a separate model. Hunters see their current player model. Props see Kleiner, and their disguise stays still. The list shows up to 16 native gestures, depending on which animations the model supports.
+
+Only living Hunters can click **Perform animation** after release. The same rules apply to console commands such as `act dance`. Wait for the current gesture to finish before starting another. Gestures leave the audio cooldown and automatic taunt timer alone.
 
 ### Taunt favorites and search
 
@@ -478,6 +484,7 @@ The gamemode includes the manual controls and automatic playback from the custom
 With ULX installed, admins can use `ulx tauntmenu [player]` to open the menu for themselves or another eligible player. If another add-on already registered that command, it keeps control of it. Players can still open Prop Hunt's menu with `ph_tauntmenu` in the game console.
 
 Run `lua tests/taunt_catalog.lua`, `lua tests/taunts.lua`, `lua tests/taunt_client.lua`, `lua tests/taunt_access.lua` and `lua tests/taunt_access_client.lua` with Lua 5.4 to check sound discovery, playback rules and both menus.
+Run `lua tests/taunt_acts.lua` and `lua tests/taunt_animation.lua` to check gesture permissions, model support and previews.
 
 #### Importing other audio formats
 
@@ -579,7 +586,7 @@ Each switch accepts `0` for off and `1` for on. All twelve start enabled unless 
 | `ph_shop_enabled` | `shop` | Hides the Points Shop and stops purchases, equipment changes and GPoint awards. Players keep their balances, items and equipped rewards. |
 | `ph_rtd_enabled` | `dice` | Stops new rolls and clears active effects. Existing cooldowns continue. |
 | `ph_sprays_enabled` | `sprays` | Clears placed Moving Sprays and blocks new ones. |
-| `ph_taunts_enabled` | `taunts` | Stops new manual and automatic taunts. A clip already playing can finish. |
+| `ph_taunts_enabled` | `taunts` | Stops new audio taunts, automatic taunts and player gestures. A clip already playing can finish. |
 | `ph_chat_tags_enabled` | `tags` | Hides staff and cosmetic chat tags and disables the tag category in the shop. |
 | `ph_player_models_enabled` | `models` | Hides the model picker. New spawns use random Hunter models and Kleiner for undisguised Props. |
 | `ph_cosmetics_enabled` | `cosmetics` | Hides trails, Hunter accessories and death effects. Scoreboard badges and chat tags are independent. |

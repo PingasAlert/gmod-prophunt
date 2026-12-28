@@ -5,6 +5,7 @@ function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled e
 function me:Team() return self.side end
 function me:Alive() return not self.dead end
 function me:IsObserver() return self.observer end
+function me:GetModel() return self.model or "models/player/combine_soldier.mdl" end
 
 local receivers, sent, hooks, hints = {}, {}, {}, {}
 local packet, input
@@ -128,6 +129,7 @@ function ui:SetValue(value)
 end
 function ui:GetValue() return self.class=="DTextEntry" and self:GetText() or self.value end
 function ui:RequestFocus() focus=self end
+function ui:KillFocus() if focus==self then focus=nil end end
 function ui:SetUpdateOnType(on) self.updateOnType=on end
 function ui:SetChecked(on) self.checked=on end
 function ui:GetChecked() return self.checked==true end
@@ -136,12 +138,72 @@ function ui:IsVisible() return not self.hidden end
 function ui:SetEnabled(enabled) self.disabled=not enabled end
 function ui:IsEnabled() return not self.disabled end
 function ui:SetConVar(name) self.convar=name end
-function ui:SetSize(x,y) self.w,self.h=x,y end
+function ui:SetSize(x,y)
+    self.w,self.h=x,y
+    if self.class=="DPropertySheet" and self.active then self:LayoutPage() end
+end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 function ui:SetMouseInputEnabled(on) self.mouse=on end
 function ui:SetKeyboardInputEnabled(on) self.keyboard=on end
 function ui:MakePopup() self.mouse,self.keyboard=true,true end
+
+-- Derma invokes the change callback before assigning the new active tab.
+function ui:SetFadeTime(t) self.fadeTime=t end
+function ui:GetActiveTab() return self.active end
+function ui:GetPanel() return self.panel end
+function ui:LayoutPage()
+    local page=self.active:GetPanel()
+    page:SetVisible(true)
+    if not self.w then return end
+    page:SetPos(3,25)
+    page:SetSize(self.w-6,self.h-28)
+    if page.PerformLayout then page:PerformLayout(page.w,page.h) end
+end
+function ui:SetActiveTab(tab)
+    if self.active==tab then return end
+    if self.active then
+        self:OnActiveTabChanged(self.active,tab)
+        self.active:GetPanel():SetVisible(false)
+    end
+    self.active=tab
+    self:LayoutPage()
+end
+function ui:AddSheet(title,page)
+    local tab=create("DTab",self)
+    tab.panel=page
+    tab:SetText(title)
+    page.parent=self
+    page:SetVisible(false)
+    if not self.active then self:SetActiveTab(tab) end
+    return {Tab=tab,Panel=page}
+end
+
+-- The rig and native eligibility rules have separate suites. Exercise
+-- this window's shared button, selection callbacks and command boundary.
+local acts={}
+gm.PHTauntActs={{verb="dance",name="Dance"},{verb="wave",name="Wave"}}
+function gm:CanPerformTauntAct(pl,index)
+    if not self.PHTauntActs[index] then return false,"Select an animation." end
+    if pl:Team()~=1 then return false,"Only Hunters can perform animations." end
+    if pl.blind then return false,"Wait for Hunter release." end
+    return true
+end
+function gm:CreateTauntAnimation(parent,onSelect)
+    local page=create("DPanel",parent)
+    function page:Replay() self.replays=(self.replays or 0)+1 end
+    function page:Select(index)
+        self.selected=index
+        onSelect()
+    end
+    function page:RefreshModel(path)
+        if self.modelPath==path then return end
+        self.modelPath=path
+        self:Select(1)
+    end
+    return page
+end
+
 -- DListView keeps the server order in Lines while header clicks reorder Sorted.
 function ui:AddColumn(name)
     local column=create("DListView_Column",self)
@@ -200,6 +262,10 @@ end
 gm.PHKeys=keys
 local env=setmetatable({
     GM=gm,GAMEMODE=gm,CLIENT=true,TEAM_HUNTERS=1,TEAM_PROPS=2,net=net,
+    RunConsoleCommand=function(cmd,verb)
+        assert(cmd=="act" and (verb=="dance" or verb=="wave"))
+        acts[#acts+1]=verb
+    end,
     chat={AddText=function(message) hints[#hints+1]=message end},
     cookie=cookie,util=util,Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
     IsValid=valid,LocalPlayer=function() return me end,
@@ -233,15 +299,24 @@ local function open(token,seconds,empty)
     tick()
     return gm.PHTauntMenu
 end
-local function checkLayout(f)
-    assert(f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
-    local controls={f.search,f.clear,f.favorites,f.list,f.pitch,f.reset,f.shortcut,f.pin,f.status,f.play,f.cancel}
+local function checkBounds(parent,controls)
     for i,p in ipairs(controls) do
-        assert(p.x>=0 and p.y>=0 and p.w>0 and p.h>0 and p.x+p.w<=f.w and p.y+p.h<=f.h)
+        assert(p.parent==parent and p.x>=0 and p.y>=0 and p.w>0 and p.h>0
+            and p.x+p.w<=parent.w and p.y+p.h<=parent.h,"control outside its page")
         for j=1,i-1 do
             local b=controls[j]
             assert(p.x+p.w<=b.x or b.x+b.w<=p.x or p.y+p.h<=b.y or b.y+b.h<=p.y,"overlapping controls")
         end
+    end
+end
+local function checkLayout(f)
+    assert(f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
+    checkBounds(f,{f.tabs,f.shortcut,f.pin,f.status,f.play,f.cancel})
+    local page=f.tabs:GetActiveTab():GetPanel()
+    checkBounds(f.tabs,{page})
+    if page==f.audio then
+        checkBounds(f.audio,{f.search,f.clear,f.favorites,f.list,f.pitch,f.reset})
+        checkBounds(f.audio,{f.noResults})
     end
 end
 local function wait(token,seconds)
@@ -652,5 +727,84 @@ assert(not valid(f) and not gm.PHTauntMenu and not open(72,0))
 press()
 assert(#sent==0)
 gm.disabled=false
-assert(valid(open(73,0)))
-print("PASS Taunt Menu layout, input, playback, cooldown, pinning, search, favorites, saved preferences and stale offers")
+
+-- A tab switch must release the search box without clearing the query,
+-- the selected audio row or its cooldown. Props can preview but cannot act.
+me.side=2
+f=open(73,0)
+assert(f.tabs.fadeTime==0 and f.tabs:GetActiveTab()==f.audioTab and not f.animation:IsVisible())
+assert(f.audioTab:GetText()=="Audio" and f.animationTab:GetText()=="Animation")
+typeQuery("short")
+second=f.list.Lines[2]
+f.list:SelectItem(second)
+assert(f.play:IsEnabled() and focus==f.search)
+f.tabs:SetActiveTab(f.animationTab)
+assert(f.animation:IsVisible() and not f.audio:IsVisible() and not focus)
+assert(f.animation.modelPath=="models/player/kleiner.mdl" and f.animation.selected==1)
+assert(f.play:GetText()=="Perform animation" and not f.play:IsEnabled())
+f.list:DoDoubleClick(second.id,second)
+f.play:DoClick()
+assert(#sent==0 and #acts==0,"inactive sound row or Prop preview triggered a taunt")
+wait(73,4)
+local deadline=f.readyAt
+assert(f.status:GetText():find("Hunters"),"audio cooldown replaced the animation hint")
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=table.unpack(size)
+    tick()
+    checkLayout(f)
+end
+f.tabs:SetActiveTab(f.audioTab)
+checkLayout(f)
+assert(f.audio:IsVisible() and not f.animation:IsVisible() and f.play:GetText()=="Play selected")
+assert(f.search:GetText()=="short" and f.selected==second and f.readyAt==deadline and not f.play:IsEnabled())
+tick(4.1)
+f.pin:DoClick()
+f.play:DoClick()
+assert(#sent==0,"pinned audio played without input")
+press()
+assert(not f.pinned and f.play:IsEnabled())
+f.play:DoClick()
+expect("PH_TauntPlay,16/73,10/2,8/100")
+
+-- A Hunter can perform an act even with no authorized sounds. Native
+-- commands must be rechecked on click and cannot use the audio channel.
+me.side,me.blind=1,true
+f=open(74,10,true)
+deadline=f.readyAt
+f.tabs:SetActiveTab(f.animationTab)
+assert(f.animation.modelPath==me:GetModel() and not f.play:IsEnabled())
+f.play:DoClick()
+assert(f.status:GetText():find("release") and #acts==0)
+me.blind=false
+tick(0.2)
+assert(f.play:IsEnabled())
+f.pin:DoClick()
+f.play:DoClick()
+assert(#acts==0 and not f.keyboard,"pinned preview performed an act")
+press()
+me.model="models/player/police.mdl"
+f.play:DoClick()
+assert(#acts==0,"ran an act on an outdated model")
+tick(0.2)
+assert(f.animation.modelPath==me.model and f.play:IsEnabled())
+f.play:DoClick()
+f.play:DoClick()
+assert(#acts==1 and acts[1]=="dance" and f.animation.replays==1 and not f.play:IsEnabled())
+assert(f.readyAt==deadline and #sent==0 and preferenceWrites==before and writes==7)
+tick(0.6)
+assert(f.play:IsEnabled())
+me.blind=true
+f.play:DoClick()
+assert(#acts==1,"eligibility must be rechecked between updates")
+me.blind=false
+f.animation:Select(nil)
+assert(not f.play:IsEnabled(),"empty preview enabled playback")
+f.animation:Select(2)
+assert(#acts==1 and f.play:IsEnabled(),"selecting a gesture performed it")
+f.play:DoClick()
+assert(#acts==2 and acts[2]=="wave","wrong act after preview selection")
+tick(0.6)
+round=round+1
+f.play:DoClick()
+assert(not valid(f) and #acts==2 and #sent==0,"stale animation after round end")
+print("PASS Taunt Menu Audio and Animation tabs, layout, input, playback, cooldown, pinning, search, favorites, saved preferences and stale offers")

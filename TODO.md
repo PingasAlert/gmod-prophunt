@@ -251,8 +251,8 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ### Taunt Menu
 
-- [ ] Keep the current sound picker under Audio and add an Animation tab for `act dance` and other supported gestures.
-- [ ] Preview each gesture on a player model before triggering it, similar to the Prop Selector preview.
+- [x] Keep the sound picker under Audio and add an Animation tab for `act dance` and other supported gestures. Only released Hunters can perform them.
+- [x] Let both teams preview each gesture on a separate player model without moving the player or their disguise.
 
 ### Points Shop
 

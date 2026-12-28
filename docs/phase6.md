@@ -142,6 +142,16 @@ A separate client joined a loopback dedicated server without the add-on installe
 
 Run `lua tests/main_menu.lua`, `lua tests/map_rotation.lua`, `lua tests/map_vote_client.lua` and `lua tests/map_ballot.lua` for the layout, one-map skip, voting settings, artwork fallbacks, state changes and scoring checks.
 
+### Taunt Menu checks
+
+The in-game checks used a Prop at 640×480 on a listen server and a Hunter at 1280×720 on an isolated dedicated server. The Hunter client joined without a local copy of the add-on. Both models offered 16 gestures. Dance and Wave previews moved, and the server accepted one 9.03-second Dance after Hunter release. These were single-client checks with sound output disabled.
+
+1. Press **C**, select a sound in **Audio**, then switch to **Animation**. Select Wave. Only the preview model should move. Return to **Audio** and check that the preview disappears and the same sound stays selected.
+2. As a Prop, check that the preview uses Kleiner and that neither **Perform animation** nor `act dance` moves the player or disguise. Repeat as a blinded Hunter and check for **Wait for Hunter release**.
+3. Keep the menu open through Hunter release. Perform Dance once and check that a second gesture is unavailable while it plays. Verify the audio cooldown is unchanged. Close the menu and confirm that the preview entity is removed.
+
+Run `lua tests/taunt_acts.lua`, `lua tests/taunt_animation.lua` and `lua tests/taunt_client.lua` for the permission, model, tab and playback checks.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
