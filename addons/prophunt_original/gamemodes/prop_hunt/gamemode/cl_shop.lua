@@ -3,9 +3,16 @@ local OPEN, BUY, EQUIP, REMOVE = 0, 1, 2, 3
 local hints = {
     badge = "Your badge appears next to your name on the scoreboard.",
     trail = "Hunter trails show after release. Prop trails are private.",
-    death = "An effect plays at the spot where you are eliminated.",
+    death = "Choose one effect to play where you are eliminated.",
     hat = "Select a hat to preview it. Only released Hunters wear hats.",
     tag = "Tags go before your name in chat. Staff tags are admin-only."
+}
+local deathHints = {
+    [11] = "Scatter confetti around your last position.",
+    [12] = "Send a burst of sparks into the air.",
+    [13] = "Leave a cloud of rising bubbles.",
+    [22] = "Fall sideways and break into blocks.",
+    [23] = "Nearby players hear a short fart when you die."
 }
 local earnings = "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win."
 
@@ -129,12 +136,13 @@ local function preview(row, item)
     if item.material or item.slot == "tag" then
         row.swatch = vgui.Create("DPanel", row)
         row.swatch:SetBackgroundColor(Color(48, 52, 58))
+        row.swatchWidth = item.slot == "tag" and 144 or 120
     end
     if item.slot == "tag" then
         local sample = label(row.swatch, "[" .. item.name .. "]", true)
         sample:SetContentAlignment(5)
         sample:SetTextColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
-        place(sample, 0, 0, 120, 24)
+        place(sample, 0, 0, row.swatchWidth, 24)
     elseif item.material then
         local sample = vgui.Create("DImage", row.swatch)
         sample:SetImage(item.material)
@@ -182,12 +190,31 @@ local function itemRow(panel, item, height)
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
     row.action = button(row, "", function() useItem(panel, item) end)
+    if item.slot == "death" and not item.missing then
+        local effect = item.base or item.id
+        local hint = deathHints[effect]
+        row:SetTooltip(hint)
+        row.action:SetTooltip(hint)
+        if effect == 23 then
+            row.preview = button(row, "Preview", function()
+                if current() ~= panel or not IsValid(row) or panel.category.slot ~= "death"
+                    or not shop.CategoryEnabled("death") or item.missing
+                    or GAMEMODE.PHMainMenu.tabs:GetActiveTab() ~= panel.tab then return end
+                GAMEMODE:PreviewShopSound()
+            end)
+            row.preview:SetIcon("icon16/sound.png")
+            row.preview:SetTooltip("Only you will hear this preview.")
+        end
+    end
     function row:PerformLayout(w, h)
         local left = 16 + self.iconSize
         local right = w - 236
         if self.swatch then
-            right = right - 128
-            place(self.swatch, right+8, math.floor((h-24)/2), 120, 24)
+            right = right - self.swatchWidth - 8
+            place(self.swatch, right+8, math.floor((h-24)/2), self.swatchWidth, 24)
+        elseif self.preview then
+            right = right - 112
+            place(self.preview, right+8, math.floor((h-23)/2), 104, 23)
         end
         place(self.icon, 8, math.floor((h-self.iconSize)/2), self.iconSize, self.iconSize)
         place(self.name, left, 0, right-left, h)

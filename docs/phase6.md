@@ -163,6 +163,17 @@ Use a disposable server and test balance for purchase checks. The dedicated test
 
 Run `lua tests/shop_client.lua`, `lua tests/main_menu.lua`, `lua tests/shop_wearables.lua` and `lua tests/shop_death.lua` for tab layout, interrupted requests, visibility and cleanup. Run `lua tests/shop.lua` and `lua tests/shop_rewards.lua` for persistence and rewards.
 
+### Optional playtest rewards
+
+One client joined a disposable dedicated server with seven bots on `ph_office`. The first run used 1280×720. The second run used 640×480 after restarting the server.
+
+1. Start with 240 test GPoints. Preview Last Fart twice in quick succession. The client played one private preview and spent nothing. Buy Last Fart, Block Fall and MR HIGGLESWORTH in that order. The balance went from 240 to 215, 140 and 90. The tag appeared in the shop and in a local chat sample.
+2. Observe a Hunter and a disguised oil drum eliminated nearby with Block Fall equipped. Both fell sideways in red, then broke into cubes without a second ragdoll. The drum used the visible disguise captured before cleanup.
+3. Observe a Hunter eliminated with Last Fart equipped. The ordinary ragdoll remained. The client logged one positional sound event about 166 units away, including on a fresh connection without a preview. In-game output was muted, so this verifies triggering and position only.
+4. Reconnect after restarting the test server. All three items, the tag, active effect and balance persisted. Equipping, removing and switching back to an owned effect left 90 GPoints and kept the tag. All six tag rows fit at 640×480.
+
+Run `lua tests/shop_fall_server_packet.lua`, `lua tests/shop_death.lua` and `lua tests/shop_fall.lua` to check the model snapshot, private preview, audio generation, effect limits and cleanup.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.

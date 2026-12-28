@@ -198,8 +198,9 @@ local equipped,owned={badge=2},{true,true}
 hooks.PlayerInitialSpawn(c)
 state(request(c),1,200,equipped,owned)
 assert(data[c.id]==old and c.badge==2 and c.trail==0 and c.hat==0 and c.PHShopDeath==0 and c.tag==0)
-assert(#shop.items==21 and #shop.categories==5)
-for i,item in ipairs(shop.items) do assert(i==item.id and item.price>0) end
+local builtins=#shop.ordered
+assert(builtins==24 and #shop.items==builtins and #shop.categories==5)
+for i,item in ipairs(shop.ordered) do assert(i==item.id and item.price>0) end
 local balance,revision=200,1
 local function change(action,id)
     local item=shop.items[id]
@@ -254,6 +255,22 @@ change(3,17)
 assert(c.tag==0 and c.badge==2 and c.trail==7 and c.hat==14 and c.PHShopDeath==11)
 hooks.PlayerAuthed(c)
 assert(c.tag==0 and balance==20)
+
+-- Both new effects use the existing death slot. Switching effects after a
+-- reconnect must preserve the other purchases and the cosmetic tag.
+local buyer=player("76561198000000006")
+assert(shop.items[22].name=="Block Fall" and shop.items[23].name=="Last Fart")
+assert(shop.items[24].name=="MR HIGGLESWORTH")
+assert(gm:CreditGPoints(buyer,150))
+state(request(buyer,1,22,1),2,75,{death=22},{[22]=true})
+state(request(buyer,1,23,2),3,50,{death=23},{[22]=true,[23]=true})
+local newItems={[22]=true,[23]=true,[24]=true}
+state(request(buyer,1,24,3),4,0,{death=23,tag=24},newItems)
+buyer=player(buyer.id)
+hooks.PlayerAuthed(buyer)
+assert(buyer.PHShopDeath==23 and buyer.tag==24)
+state(request(buyer,2,22,4),5,0,{death=22,tag=24},newItems)
+assert(buyer.PHShopDeath==22 and buyer.tag==24)
 
 -- Turning the store off stops all actions and rewards, without removing
 -- equipped items. Cosmetic and tag switches also work with a closed shop.
@@ -328,7 +345,7 @@ receivers.PH_ShopCatalog(0,bot)
 assert(not e.catalog and not bot.catalog)
 receivers.PH_ShopCatalog(0,e)
 assert(e.catalog==pack and e.syncs==1 and shop.badges[118].icon==badge.icon)
-assert(shop.ordered[22].id==118 and shop.ordered[23].id==189)
+assert(shop.ordered[builtins+1].id==118 and shop.ordered[builtins+2].id==189)
 assert(gm:CreditGPoints(e,100))
 state(request(e),1,100,{}, {})
 assert(e.syncs==1)
@@ -350,7 +367,7 @@ state(request(e),5,45,{badge=1,tag=189},all)
 state(request(e,2,118,5),6,45,{badge=118,tag=189},all)
 assert(e.syncs==2 and e.badge==118 and e.tag==189)
 restart({badge,{id=189,base=17,name="Admin",price=5}})
-assert(not shop.custom and #shop.ordered==21)
+assert(not shop.custom and #shop.ordered==builtins)
 assert(gm:CreditGPoints(e,10))
 state(request(e),7,55,{}, "1")
 restart({badge,tag})
@@ -364,7 +381,7 @@ assert(not shop.InstallCustom("["..string.rep(" ",shop.maxBytes).."]"))
 -- A decoded null can leave a hole on either side of Lua's array boundary.
 for _,sparse in ipairs({{tag,nil,badge,{id=101,base=1,name="Extra",price=5}}, {tag,[99]=badge}}) do
     content=sparse
-    assert(not shop.InstallCustom(pack) and not shop.custom and #shop.ordered==21)
+    assert(not shop.InstallCustom(pack) and not shop.custom and #shop.ordered==builtins)
 end
 for _,bad in ipairs({
     {id=1}, {id=99}, {id=200}, {id=100.5}, {id="100"}, {base=7}, {base=100},
@@ -377,12 +394,14 @@ for _,bad in ipairs({
     {id=180,base=18,rgb={-1,0,200}}, {id=180,base=20,rgb={255,0,260}},
     {id=180,base=17,rgb={[1]=80,[3]=90}}, {id=180,base=17,rgb={20,80,125,other=true}},
     {id=180,base=19,name="Super Admin"}, {id=181,base=17,name="ADMIN"},
-    {id=182,base=19,name="Owner"}, {id=183,base=17,name="sTaFf"}
+    {id=182,base=19,name="Owner"}, {id=183,base=17,name="sTaFf"},
+    {id=140,base=23,rgb={128,128,128}}, {id=141,base=23,sound="example.wav"},
+    {id=184,base=24,name="ThirteenChars"}
 }) do
     local invalid=copy(badge)
     for k,v in pairs(bad) do invalid[k]=v end
     content={tag,invalid}
-    assert(not shop.InstallCustom(pack) and not shop.custom and #shop.ordered==21)
+    assert(not shop.InstallCustom(pack) and not shop.custom and #shop.ordered==builtins)
 end
 content={badge,copy(badge)}
 content[2].name="Another"
@@ -390,9 +409,15 @@ assert(not shop.InstallCustom(pack))
 content={tag,badge,
     {id=125,base=9,price=40,name="Mint Plasma",width=12,rgb={80,255,165}},
     {id=150,base=13,price=35,name="Sea Foam",rgb={115,200,255}},
-    {id=161,base=15,price=40,name="Tiny Melon",height=7,scale=0.4}}
+    {id=161,base=15,price=40,name="Tiny Melon",height=7,scale=0.4},
+    {id=142,base=22,price=60,name="Blue Blocks",rgb={30,150,220}},
+    {id=143,base=23,price=20,name="Last Laugh"},
+    {id=191,base=24,price=55,name="Undercover"}}
 assert(shop.InstallCustom(pack) and not shop.InstallCustom(pack))
-assert(#shop.ordered==26 and shop.badges[118].name=="Scout" and not shop.badges[7])
+assert(#shop.ordered==builtins+#content and shop.badges[118].name=="Scout" and not shop.badges[7])
+assert(shop.items[142].base==22 and shop.items[142].rgb[2]==150)
+assert(shop.items[143].base==23 and not shop.items[143].rgb)
+assert(shop.items[191].base==24 and table.concat(shop.items[191].rgb,",")==table.concat(shop.items[24].rgb,","))
 assert(shop.items[125].material=="trails/plasma" and shop.items[125].width==12)
 assert(shop.items[9].width==18 and shop.items[9].rgb[2]==190)
 assert(shop.items[150].slot=="death" and shop.items[150].base==13)

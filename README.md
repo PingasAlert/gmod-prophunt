@@ -329,7 +329,7 @@ Look for 21 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.
 
 ## Points Shop
 
-The [catalog and economy review](docs/shop.md) lists all 21 built-in items and how many rounds each costs. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
+The [catalog and economy review](docs/shop.md) lists all 24 built-in items and how many rounds each costs. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
 
 Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Pick a category tab, select **Buy & equip** and confirm the price. You can equip one item per category. Switching or removing an owned item is free. All rewards are cosmetic.
 
@@ -353,9 +353,11 @@ Hunters and Props earn **10 GPoints** for completing a scored round and **5 more
 | Category | Items and prices in GPoints | When you see them |
 | --- | --- | --- |
 | Trails | Smoke 30, Laser 50, Plasma 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
-| Death effects | Confetti 25, Sparks 50, Bubbles 75 | Nearby players see a brief burst where a player was eliminated. |
+| Death effects | Confetti 25, Sparks 50, Bubbles 75, Block Fall 75, Last Fart 25 | Nearby players see or hear your chosen effect where you were eliminated. |
 | Cosmetics | Traffic Cone 40, Watermelon 60, Box Hat 80 | Living Hunters wear these after release. They stay off Props and out of first-person views. |
-| [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, Trickster 60, Mastermind 100 | A colored tag appears before your name in public and team chat. |
+| [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, Trickster 60, Mastermind 100, MR HIGGLESWORTH 50 | A colored tag appears before your name in public and team chat. |
+
+**Block Fall** turns your Hunter or current disguise red, tips it sideways through 90° and scatters blocks. **Last Fart** plays a short sound at the same spot. Click **Preview** in the shop to hear it privately before buying. These share one death effect slot, so equipping either replaces your current effect.
 
 Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally using stock assets. They have no collision and do not change hit detection.
 

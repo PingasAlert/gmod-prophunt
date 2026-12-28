@@ -3,6 +3,8 @@ local gm, ui, handlers, commands, timers = {}, {}, {}, {}, {}
 local voting, pending, replies, sent = false, nil, nil, {}
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local savedCategory, writes = nil, 0
+local listens = 0
+function gm:PreviewShopSound() listens=listens+1 end
 local features, hooks = {shop=true, cosmetics=true, tags=true}, {}
 function gm:FeatureEnabled(name) return features[name] end
 local function toggle(name, enabled)
@@ -197,6 +199,15 @@ local function checkRow(row, item, width)
         local sample = row.swatch.children[1]
         assert(sample.class=="DLabel" and sample.text=="["..item.name.."]" and sample.align==5)
         assert(#sample.text*7<=sample.w and table.concat(sample.textColor,",")==table.concat(item.rgb,","))
+    elseif item.slot=="death" then
+        assert(row.tooltip and row.tooltip==row.action.tooltip)
+        if (item.base or item.id)==23 then
+            assert(row.preview and row.preview.text=="Preview" and row.preview~=row.action)
+        else
+            assert(not row.preview)
+        end
+        if item.id==22 then assert(row.tooltip:find("blocks")) end
+        if item.id==23 then assert(row.tooltip:find("hear")) end
     elseif item.material then
         bounds(row.swatch)
         local sample = row.swatch.children[1]
@@ -330,7 +341,7 @@ local stale = p.rows[1].action
 stale:DoClick()
 assert(p.selected.id==1)
 local count = #sent
-assert(#p.categories==5 and #gm.PHShop.items==21)
+assert(#p.categories==5 and #gm.PHShop.items==24)
 assert(writes==0,"opening and buying items must not store a category")
 local function selectWear(panel, index)
     panel.list:ClearSelection()
@@ -350,7 +361,15 @@ for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
         p.confirm:DoClick()
         assert(not p.selected and #sent==count)
         checkLayout(p)
-        if slot=="hat" then
+        if slot=="death" then
+            local preview,outer=p.rows[5].preview,gm.PHMainMenu.tabs
+            preview:DoClick()
+            assert(listens==1 and not p.selected and #sent==count and p.state.balance==balance)
+            outer:SetActiveTab(create("DTab"))
+            preview:DoClick()
+            outer:SetActiveTab(p.tab)
+            assert(listens==1 and #sent==count)
+        elseif slot=="hat" then
             local preview=p.page.preview
             assert(preview.active() and p.wear==p.rows[1] and status(p.wear)=="Not owned")
             p.page.action:DoClick()
@@ -480,6 +499,7 @@ env.CLIENT=true
 env.file={Exists=function(path) return path~="models/does_not_exist.mdl" end}
 env.util={JSONToTable=function() return {
     {id=165,base=14,price=30,name="Sun Hat",model="models/does_not_exist.mdl"},
+    {id=148,base=23,price=95,name="Exit Sound"},
     {id=190,base=17,price=35,name="Tracker",rgb={120,225,255}},
     {id=101,base=1,price=20,name="Bug",icon="icon16/bug.png"}
 } end}
@@ -502,15 +522,30 @@ p.page.action:DoClick()
 assert(sent[#sent]=="3,165,14")
 reply("",15,80,{},{[165]=true})
 p.categories[5]:DoClick()
-assert(p.rows[6].item.id==190 and p.rows[6].swatch.children[1].text=="[Tracker]")
+assert(p.rows[6].item.id==24 and p.rows[6].swatch.children[1].text=="[MR HIGGLESWORTH]")
 p.rows[6].action:DoClick()
+assert(p.selected.id==24 and p.status.text:find("MR HIGGLESWORTH"))
+p.cancel:DoClick()
+local tracker=p.rows[7]
+assert(tracker.item.id==190 and tracker.swatch.children[1].text=="[Tracker]")
+tracker.action:DoClick()
 assert(p.selected.id==190 and p.status.text:find("35 GPoints"))
 p.confirm:DoClick()
 assert(sent[#sent]=="1,190,15")
 reply("",16,45,{tag=190},{[165]=true,[190]=true})
-assert(p.rows[6].price.text=="Equipped")
+assert(tracker.price.text=="Equipped")
 p.categories[1]:DoClick()
 assert(p.rows[7].item.id==101 and p.rows[7].icon.image=="icon16/bug.png")
 assert(gm.PHShop.badges[101]==p.rows[7].item and not gm.PHShop.badges[7])
+p.categories[3]:DoClick()
+local sound=p.rows[6]
+count=#sent
+assert(sound.item.id==148 and not sound.action.enabled)
+checkRow(sound,sound.item,548)
+sound.preview:DoClick()
+assert(listens==2 and #sent==count and not p.selected, "preview must be free even below the item price")
+toggle("cosmetics",false)
+sound.preview:DoClick()
+assert(listens==2 and #sent==count)
 assert(#replies==0)
 print("PASS Points Shop F1, saved category, previews, private slots, purchase confirmation, rewards and retries")

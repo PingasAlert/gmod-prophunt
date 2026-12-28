@@ -572,7 +572,9 @@ end
 function GM:DoPlayerDeath( ply, attacker, dmginfo )
 
 	ply:CallClassFunction( "OnDeath", attacker, dmginfo )
-	ply:CreateRagdoll()
+	if not self.ShouldUseBlockFall or not self:ShouldUseBlockFall(ply) then
+		ply:CreateRagdoll()
+	end
 	ply:AddDeaths( 1 )
 	
 	if ( attacker:IsValid() && attacker:IsPlayer() ) then

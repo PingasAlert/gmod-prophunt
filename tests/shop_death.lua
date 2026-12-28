@@ -13,7 +13,11 @@ local function contains(list,pl)
 end
 
 local gm = {PHRoundGeneration=1,active=true}
-function gm:FeatureEnabled(name) assert(name=="cosmetics") return not self.disabled end
+function gm:FeatureEnabled(name)
+    if name=="shop" then return not self.closed end
+    assert(name=="cosmetics")
+    return not self.disabled
+end
 function gm:InRound() return self.active end
 function gm:AnnounceHazardDeath(_,cause) assert(cause=="trigger_hurt") end
 local hooks,queue,sent,packet = {},{},{},nil
@@ -162,7 +166,11 @@ unavailable,now=false,1
 for i=1,25 do play(12,20) end
 assert(#emitters==19)
 env.util.JSONToTable=function()
-    return {{base=11,id=143,price=40,name="Blue confetti",rgb={90,195,255}}}
+    return {
+        {base=11,id=143,price=40,name="Blue confetti",rgb={90,195,255}},
+        {base=22,id=144,price=60,name="Mint blocks",rgb={80,220,145}},
+        {base=23,id=145,price=35,name="Toot"}
+    }
 end
 assert(gm.PHShop.InstallCustom("[test]"))
 now=2
@@ -192,4 +200,67 @@ for id,times in pairs(lifetimes) do
         end
     end
 end
-print("PASS death effects, silent Prop and final kills, team switches, PVS, movement and bounded particle rendering")
+-- The special effects share the same visibility, distance and burst limits.
+local generated, private, world, falls = 0,0,0,0
+env.RealTime=env.CurTime
+env.surface={PlaySound=function(id)
+    assert(id=="ph_shop_last_fart_v1")
+    private=private+1
+end}
+env.sound={
+    Generate=function(id,rate,duration,sample)
+        generated=generated+1
+        assert(id=="ph_shop_last_fart_v1" and rate==11025 and duration==0.6)
+        local power=0
+        for i=0,rate*duration-1 do
+            local v=sample(i)
+            assert(math.abs(v)<1)
+            power=power+v*v
+        end
+        assert(power>10)
+    end,
+    Play=function(id,pos,level,pitch,volume)
+        assert(id=="ph_shop_last_fart_v1" and pos.x==45 and level==68 and pitch==100 and volume==0.75)
+        world=world+1
+    end
+}
+now=5
+gm.closed=true
+gm:PreviewShopSound()
+gm.closed,gm.disabled=false,true
+gm:PreviewShopSound()
+play(23,45)
+gm.disabled=false
+play(23,2049)
+assert(generated==0 and private==0 and world==0)
+gm:PreviewShopSound()
+gm:PreviewShopSound()
+assert(generated==1 and private==1 and world==0)
+play(23,45)
+play(23,45)
+now=6
+play(145,45)
+assert(generated==1 and world==2 and private==1)
+
+local function pop() return table.remove(packet,1) end
+env.net.ReadBool,env.net.ReadString,env.net.ReadAngle=pop,pop,pop
+env.net.ReadUInt=function(bits) assert(bits==8 or bits==5) return pop() end
+function gm:StartShopFall(origin,snapshot,rgb)
+    falls=falls+1
+    assert(origin.x==65 and #packet==0)
+    if falls==1 then
+        assert(not snapshot and not rgb)
+    else
+        assert(not snapshot.hunter and snapshot.model=="models/test.mdl")
+        assert(snapshot.pos.z==22 and snapshot.angles.y==90 and snapshot.skin==3)
+        assert(#snapshot.groups==2 and snapshot.groups[2]==7 and rgb[2]==220)
+    end
+end
+local site=vector(65,0,0)
+play(22,2049)
+packet={22,site,site,false}
+receive()
+packet={144,site,site,true,false,"models/test.mdl",vector(0,0,22),{y=90},3,2,0,7}
+receive()
+assert(falls==2 and generated==1 and world==2)
+print("PASS death effects, silent kills, snapshot decoding, private preview, spatial audio and bounded particles")

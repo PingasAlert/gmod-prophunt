@@ -205,7 +205,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [ ] Confirm which optional clips can be distributed before adding any to a public release.
   - [x] Keep the 15 stock Garry's Mod logos and personal spray. Refresh the picker when a personal spray finishes loading. Keep [server artwork](README.md#server-artwork) optional.
   - [x] Test [14 rolls](docs/dice.md) with team effects, shared health gains and nonlethal losses. Allow servers to add paired rolls.
-  - [x] [Review all 21 cosmetics and round rewards](docs/shop.md) and support custom items in all five categories. Keep current prices for the multiplayer test.
+  - [x] [Review the 21 original cosmetics and round rewards](docs/shop.md) and support custom items in all five categories. The three [playtest additions](#optional-playtest-ideas) bring the catalog to 24 without changing existing prices.
   - [x] Verify the defaults and a mixed pack on an [isolated server](docs/phase6.md#starter-content-checks).
 - [ ] Complete documentation and credits.
 - [ ] Prepare Workshop packaging.
@@ -262,8 +262,8 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] Preview hats on the Hunter model before purchase or equip.
 - [x] Extend death effects and [check their visibility from another player's screen](docs/phase6.md#points-shop-checks).
 
-### Optional ideas to keep for review
+### Optional playtest ideas
 
-- [ ] Consider a Minecraft-style death effect with a red tint, a 90-degree fall and a burst of blocky particles.
-- [ ] Consider a purchasable fart sound that plays on death.
-- [ ] Check the spelling of the proposed `[MR HIGGLESWORTH]` chat tag against *Elliot Goes to School* before adding it.
+- [x] Add Block Fall with a red tint, a 90-degree fall and a burst of blocky particles.
+- [x] Add Last Fart as a purchasable death effect with a private sound preview.
+- [x] Verify the spelling against the [*Elliot Goes to School* credits](https://www.youtube.com/watch?v=qlPnzq3wWn4) and add the `[MR HIGGLESWORTH]` chat tag.

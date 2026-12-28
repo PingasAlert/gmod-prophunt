@@ -23,7 +23,9 @@ shop.categories = {
     {slot="death", name="Death effects", items={
         {id=11, name="Confetti", icon="icon16/rainbow.png", price=25},
         {id=12, name="Sparks", icon="icon16/lightning_go.png", price=50},
-        {id=13, name="Bubbles", icon="icon16/water.png", price=75}
+        {id=13, name="Bubbles", icon="icon16/water.png", price=75},
+        {id=22, name="Block Fall", icon="icon16/bricks.png", price=75},
+        {id=23, name="Last Fart", icon="icon16/sound_low.png", price=25}
     }},
     {slot="hat", name="Cosmetics", items={
         {id=14, name="Traffic Cone", icon="icon16/error.png", price=40,
@@ -38,7 +40,8 @@ shop.categories = {
         {id=18, name="Sleuth",     icon="icon16/tag_green.png",  price=25,  rgb={120,235,165}},
         {id=19, name="Mimic",      icon="icon16/tag_purple.png", price=40,  rgb={205,165,255}},
         {id=20, name="Trickster",  icon="icon16/tag_pink.png",   price=60,  rgb={255,155,205}},
-        {id=21, name="Mastermind", icon="icon16/tag_yellow.png", price=100, rgb={255,220,110}}
+        {id=21, name="Mastermind", icon="icon16/tag_yellow.png", price=100, rgb={255,220,110}},
+        {id=24, name="MR HIGGLESWORTH", icon="icon16/tag_orange.png", price=50, rgb={255,175,105}}
     }}
 }
 
@@ -66,6 +69,11 @@ for _, category in ipairs(shop.categories) do
         names[item.name:lower()] = true
     end
 end
+
+-- Ownership flags follow permanent ID order, even when a new effect
+-- appears before older hats and tags in the menu.
+local function byID(a, b) return a.id < b.id end
+table.sort(shop.ordered, byID)
 
 -- Stable ranges keep the type of an owned item known while its pack is
 -- uninstalled. Do not infer the type from the current menu row order.
@@ -108,7 +116,8 @@ local function variant(row)
     local tag = row.name:lower():gsub("[ %-]", "")
     if slot == "tag" and (#row.name > 12 or tag:find("admin") or tag:find("staff")
         or tag:find("owner") or tag:find("moderator") or tag == "mod") then return end
-    if row.rgb ~= nil and not rgb(row.rgb) then return end
+    -- Last Fart is audio only, so there is nothing to recolor.
+    if row.rgb ~= nil and (base.id == 23 or not rgb(row.rgb)) then return end
     if row.width ~= nil and not number(row.width, 2, 24) then return end
     if row.scale ~= nil and not number(row.scale, 0.05, 1) then return end
     if row.height ~= nil and not number(row.height, 0, 24) then return end
@@ -149,7 +158,7 @@ function shop.InstallCustom(raw)
         labels[label], ids[item.id] = true, true
         accepted[i] = item
     end
-    table.sort(accepted, function(a, b) return a.id < b.id end)
+    table.sort(accepted, byID)
     for _, item in ipairs(accepted) do
         for _, category in ipairs(shop.categories) do
             if category.slot == item.slot then

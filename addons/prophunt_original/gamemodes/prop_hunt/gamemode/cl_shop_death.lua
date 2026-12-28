@@ -1,4 +1,4 @@
--- Stock materials, local particles only. No sounds, lights or physics entities.
+-- Client effects at the elimination site. No physics entities.
 local palette = {
     Color(255, 80, 88), Color(255, 219, 50), Color(92, 242, 132),
     Color(65, 195, 255), Color(215, 102, 255)
@@ -38,21 +38,75 @@ local effects = {
     end}
 }
 
+-- A short, uneven flutter. Generate the mono clip once on first use without
+-- a download or changes to the random stream used by other effects.
+local fartName = "ph_shop_last_fart_v1"
+local generated, nextPreview, nextSound = false, 0, 0
+local function fartSound()
+    if not generated then
+        local rate, duration = 11025, 0.6
+        local seed, phase, hiss, flutter = 1567, 0, 0, 0
+        sound.Generate(fartName, rate, duration, function(i)
+            local t = i / rate
+            local x = t / duration
+            seed = seed * 16807 % 2147483647
+            local noise = seed / 1073741824 - 1
+            hiss = hiss * 0.72 + noise * 0.28
+            flutter = 0.983*flutter + 0.017*noise
+            local hz = 94 - 53*x + 13*math.sin(t*39) + 220*flutter
+            phase = (phase + hz/rate) % 1
+            local pulse = math.sin(phase * 2*math.pi)
+            local rasp = math.sin(phase * 4*math.pi + pulse*3.2)
+            local envelope = math.min(1, t*80, (1-x)*4) * (0.8 + 0.2*math.sin(t*61))
+            return envelope * (pulse*0.32 + rasp*0.31 + hiss*(0.23+0.13*pulse))
+        end)
+        generated = true
+    end
+    return fartName
+end
+
+function GM:PreviewShopSound()
+    if not self:FeatureEnabled("shop") or not self:FeatureEnabled("cosmetics") then return end
+    if RealTime() < nextPreview then return end
+    nextPreview = RealTime() + 0.7
+    surface.PlaySound(fartSound())
+end
+
+local function readFall()
+    if not net.ReadBool() then return end
+    local fall = {
+        hunter=net.ReadBool(), model=net.ReadString(), pos=net.ReadVector(),
+        angles=net.ReadAngle(), skin=net.ReadUInt(8), groups={}
+    }
+    for i=1,net.ReadUInt(5) do fall.groups[i] = net.ReadUInt(8) end
+    return fall
+end
+
 local window, bursts = 0, 0
 net.Receive("PH_ShopDeath", function()
     if not GAMEMODE:FeatureEnabled("cosmetics") then return end
     local id = net.ReadUInt(8)
     local item = GAMEMODE.PHShop.items[id]
     if not item or item.slot ~= "death" then return end
-    local effect = effects[item.base or id]
-    if not effect then return end
+    local base = item.base or id
     local origin, drift = net.ReadVector(), net.ReadVector()
     if EyePos():DistToSqr(origin) > 2048 * 2048 then return end
     local now = CurTime()
     if now >= window then window, bursts = now+1, 0 end
     if bursts >= 16 then return end
     bursts = bursts+1
-    local emitter = ParticleEmitter(origin, (item.base or id) == 11)
+    if base == 22 then return GAMEMODE:StartShopFall(origin, readFall(), item.rgb) end
+    if base == 23 then
+        -- Simultaneous eliminations should not stack a dozen identical sounds.
+        if now >= nextSound then
+            nextSound = now + 0.25
+            sound.Play(fartSound(), origin, 68, 100, 0.75)
+        end
+        return
+    end
+    local effect = effects[base]
+    if not effect then return end
+    local emitter = ParticleEmitter(origin, base == 11)
     if not emitter then return end
     -- Limit inherited movement to 10 units/s so a falling or sprinting
     -- player leaves the effect close to the elimination.
