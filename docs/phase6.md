@@ -82,11 +82,15 @@ The script joins Props, resizes the host's disguise, opens TAB, requests taunts 
 
 **Phase 6.7 is on hold until a second human player is available.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
 
+**Private server join test.** A separate, hidden Steam P2P server rejected a wrong password and authenticated one local Steam client with the current invite. That client started with no mounted Workshop or folder add-ons. It requested 68 Lua files, reached the map, and downloaded 13 WAVs and 47 OGGs matching the server byte for byte. The original Workshop item was absent from the connection log. The map logged a missing wallpaper material and geometry warnings. Remote connectivity, two-player behavior and audible playback still need a check with a friend.
+
 In round 2, the server recorded one active player on each side. The human spawned as a Prop and the bot as a Hunter. After hiding time, the Hunter was unlocked with four weapons. The second player's view and controls still need a human check.
 
 ### Run with two people
 
-Use two separate game clients on the same LAN server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
+Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
+
+For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server#peertopeer), share the current connection command and password privately. Start one client without a local copy or subscription to Prop Hunt. Allow server downloads and confirm the map loads, the correct F1 menu opens and both players hear a classic clip and a server-selected clip. The server sends shared and client Lua directly. Keep the gamemode's [Workshop ID](https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers) unset until this project has its own listing.
 
 1. **Join and spectate.** Player A joins Props. Player B chooses Spectate with **F2**. Have A disguise and move while B uses **Jump** to cycle chase, first person and free roam. Check that B can see past the disguise in first person and that **TAB** hides the spectator panel.
 2. **Join late.** Once the team picker allows it, B joins Hunters during A's solo round. B should wait until the next round. Confirm the solo round awards no points and each player spawns once on opposite sides.

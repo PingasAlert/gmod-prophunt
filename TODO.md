@@ -208,5 +208,6 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Verify the defaults and a mixed pack on an [isolated server](docs/phase6.md#starter-content-checks).
 - [ ] Complete documentation and credits.
 - [ ] Prepare Workshop packaging.
-  - [ ] Remove the upstream Workshop ID from the distribution manifest before creating this project's own listing. Use the new ID for updates.
+  - [x] Remove the inherited Workshop ID so a server running this build no longer requests the original gamemode on join.
+  - [ ] After the first Workshop upload, put this project's own item ID in the gamemode manifest and update the same listing.
 - [ ] Release version 1.0.
