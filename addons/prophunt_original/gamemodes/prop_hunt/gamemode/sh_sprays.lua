@@ -16,8 +16,68 @@ local logos = {
 }
 for _,logo in ipairs(logos) do
     local key = "spray_" .. logo[1]
-    s.Catalog[#s.Catalog+1] = {name=logo[2], key=key, path="vgui/logos/" .. key}
+    s.Catalog[#s.Catalog+1] = {name=logo[2], key=key, path="vgui/logos/" .. key, stencilTint=true}
 end
+-- Append Sandbox Paint decals without renumbering the multiplayer logos.
+local decals = {
+    {"eye", "Eye"}, {"smile", "Smile"}, {"noughtsncrosses", "Noughts and Crosses", "Tic-tac-toe"}
+}
+for _,decal in ipairs(decals) do
+    s.Catalog[#s.Catalog+1] = {
+        name=decal[2], shortName=decal[3], key="spray_paint_" .. decal[1], path="decals/" .. decal[1]
+    }
+end
+
+-- These materials ship with the game. Keep the saved key independent of
+-- the display name and the order independent of each client's installed files.
+local function native(id, name, path, shortName)
+    s.Catalog[#s.Catalog+1] = {key="spray_" .. id, name=name, path=path, shortName=shortName}
+end
+
+-- Garry's Mod graphics
+native("lag_sign", "Lag sign", "phoenix_storms/lag_sign")
+native("error_model", "ERROR model", "vgui/spawnmenu/broken", "ERROR")
+native("gmod_logo", "GMod logo", "gui/gmod_logo")
+native("tool_gun", "Tool Gun", "spawnicons/models/weapons/w_toolgun.png")
+native("heart_trail", "Heart trail", "trails/love")
+native("wheel_arrows", "Wheel arrows", "effects/wheel_ring", "Arrows")
+native("flattywood", "Flattywood", "gm_construct/flatsign")
+native("gravity_gun", "Gravity Gun", "spawnicons/models/weapons/w_physics.png")
+native("skull", "Skull", "hud/killicons/default")
+native("progress_cog", "Progress cog", "gui/progress_cog.png", "Cog")
+native("loading_ring", "Loading ring", "vgui/loading-rotate", "Ring")
+native("mystery_avatar", "Mystery avatar", "vgui/avatar_default", "Avatar")
+
+-- Impact marks and splatters
+native("scorch", "Scorch", "decals/scorch1")
+native("bird_droppings", "Bird droppings", "decals/decal_birdpoop003", "Droppings")
+native("extinguisher", "Extinguisher", "decals/extinguish1", "Foam")
+native("alien_splatter", "Alien splatter", "decals/alienflesh/shot1", "Alien")
+native("blood_spatter", "Blood spatter", "decals/blood2", "Blood")
+
+-- Prop spawn icons
+native("gnome", "Gnome", "spawnicons/models/props_junk/gnome.png")
+native("watermelon", "Watermelon", "spawnicons/models/props_junk/watermelon01.png")
+native("traffic_cone", "Traffic cone", "spawnicons/models/props_junk/trafficcone001a.png")
+native("soda_can", "Soda can", "spawnicons/models/props_junk/popcan01a.png")
+native("wooden_crate", "Wooden crate", "spawnicons/models/props_junk/wood_crate001a.png", "Crate")
+native("barrel", "Barrel", "spawnicons/models/props_c17/oildrum001.png")
+native("kitchen_stove", "Kitchen stove", "spawnicons/models/props_wasteland/kitchen_stove002a.png", "Stove")
+native("chair", "Chair", "spawnicons/models/props_c17/chair02a.png")
+
+-- Graffiti
+native("lambda_stencil", "Lambda stencil", "decals/lambdaspray_2a", "Stencil")
+native("sprayed_lambda", "Sprayed lambda", "decals/lambdaspray_1a", "Lambda")
+native("skull_graffiti", "Skull graffiti", "decals/decalgraffiti054a", "Skull tag")
+native("teal_bubble_tag", "Teal bubble tag", "decals/decalgraffiti050a", "Teal tag")
+native("red_bubble_tag", "Red bubble tag", "decals/decalgraffiti023a", "Red tag")
+native("sky_blue_tag", "Sky blue tag", "decals/decalgraffiti044a", "Blue tag")
+native("white_block_tag", "White block tag", "decals/decalgraffiti047a", "White tag")
+native("layered_tag", "Layered tag", "decals/decalgraffiti005a")
+native("masked_figure", "Masked figure", "decals/decalgraffiti038a", "Mask")
+native("coil", "Coil", "decals/decalgraffiti022a")
+native("orange_tag", "Orange tag", "decals/decalgraffiti025a")
+native("chalk_tag", "Chalk tag", "decals/decalgraffiti032a")
 s.StockCount = #s.Catalog
 
 -- The same basis defines the footprint tested by the server and the artwork

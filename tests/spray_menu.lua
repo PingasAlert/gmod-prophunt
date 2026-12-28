@@ -24,17 +24,37 @@ local function convar(key, value, save, public)
 end
 local function noop() end
 local function create(class, parent)
-    local item = setmetatable({class=class, children={}}, {__index=ui})
+    local item = setmetatable({class=class, children={}, parent=parent}, {__index=ui})
     if parent then table.insert(parent.children, item) end
     return item
 end
-for method in ("SetFont SetIcon SetDark SetBright SetSkin SetTitle SetTooltip SetScreenLock " ..
+for method in ("SetFont SetIcon SetDark SetBright SetSkin SetTitle SetScreenLock " ..
     "SetContentAlignment MakePopup Center Think InvalidateLayout"):gmatch("%S+") do ui[method]=noop end
 function ui:SetText(t) self.text=t end
+function ui:SetTooltip(t) self.tooltip=t end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:SetSize(w,h) self.w,self.h=w,h end
+function ui:GetWide() return self.w end
+function ui:GetTall() return self.h end
 function ui:SetEnabled(b) self.enabled=b end
 function ui:SetVisible(b) self.hidden=not b end
+-- DHScrollBar notifies the parent with a negative pixel offset.
+function ui:SetHideButtons(b) self.noArrows=b end
+function ui:GetScroll() return self.scroll or 0 end
+function ui:SetUp(width,canvas)
+    self.limit=math.max(0,canvas-width)
+    self.scroll=math.min(self:GetScroll(),self.limit)
+    self:SetVisible(self.limit>0)
+end
+function ui:SetScroll(px)
+    self.scroll=math.max(0,math.min(self.limit,px))
+    if not self.hidden then self.parent:OnHScroll(-self.scroll) end
+end
+function ui:OnMouseWheeled(delta)
+    local old=self:GetScroll()
+    self:SetScroll(old-50*delta)
+    return old~=self:GetScroll()
+end
 function ui:Close() self:OnClose() self.removed=true self:OnRemove() end
 function ui:SetColor(c) if self.ValueChanged then self:ValueChanged(c) end end
 function ui:SetPalette(b) self.palette=b end
@@ -63,7 +83,7 @@ function s.Draw(i,x,y,size,time,tint,owner,motion)
     assert(size>0 and x>=size/2 and y>=size/2)
     draws=draws+1
 end
-function s.CanPlace() return not s.blocked, s.blocked end
+function s.CanPlace() return not s.blocked, s.blocked, s.kind end
 function s.Place(i,tint,motion) table.insert(calls, "place "..i.." "..rgba(tint).." "..s.Motions[motion]) end
 function s.Remove() table.insert(calls,"remove") end
 function s.Request() table.insert(calls,"sync") end
@@ -74,20 +94,38 @@ local env=setmetatable({
     IsValid=function(v) return v and not v.removed end, CurTime=time,RealTime=time,
     GetGlobalBool=function(key) assert(key=="InGamemodeVote") return voting end,
     math=setmetatable({Clamp=function(n,l,h) return math.max(l, math.min(n,h)) end},{__index=math}),
-    Material=noop, surface={SetDrawColor=noop,SetMaterial=noop,DrawTexturedRectUV=noop,DrawRect=noop,DrawOutlinedRect=noop}, draw={SimpleText=noop},
+    Material=noop, surface={SetDrawColor=noop,SetMaterial=noop,DrawTexturedRectUV=noop,DrawRect=noop,DrawOutlinedRect=noop,
+        SetFont=noop,GetTextSize=function(t) return #t*6,14 end}, draw={SimpleText=noop},
     notification={AddLegacy=function() notices=notices+1 end}
 },{__index=_G})
 assert(loadfile("addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_spray_menu.lua","t",env))()
 local function check(panel)
     for _,p in ipairs(panel.children) do
         if not p.hidden then
-            assert(p.x>=0 and p.y>=0 and p.w>0 and p.h>0)
-            assert(p.x+p.w<=panel.w and p.y+p.h<=panel.h, p.class)
+            assert(p.y>=0 and p.w>0 and p.h>0 and p.y+p.h<=panel.h, p.class)
+            if panel==gm.PHSprayMenu.strip then
+                assert(p.x+p.w>0 and p.x<panel.w and p.entry==s.Catalog[p.index],"stale or offscreen tile")
+            else
+                assert(p.x>=0 and p.x+p.w<=panel.w,p.class)
+            end
             if p.Paint then p:Paint(p.w,p.h) end
             if p.PaintOver then p:PaintOver(p.w,p.h) end
             check(p)
         end
     end
+end
+local function tile(f,index)
+    for _,b in ipairs(f.tiles) do
+        if b.index==index and not b.hidden then return b end
+    end
+    error("design not visible: "..index)
+end
+local function checkTray(f)
+    assert(f.bar.class=="DHScrollBar" and f.bar.noArrows and not f.prev and not f.next)
+    assert(not f.heading.text:find("/") and #f.tiles==7)
+    assert(f.strip.y+f.strip.h<f.bar.y and f.bar.y+f.bar.h<f.name.y)
+    assert(f.motionBox.x+f.motionBox.w<f.cooldown.x and f.motionBox.w>=100)
+    assert(f.cooldown.y==f.place.y and f.cooldown.w>=108 and f.cooldown.x+f.cooldown.w<f.place.x)
 end
 catalog(6)
 gm.disabled=true
@@ -95,7 +133,7 @@ assert(not gm:OpenSprays() and not gm.PHSprayMenu and #calls==0)
 gm.disabled=false
 local f=gm:OpenSprays()
 assert(gm:OpenSprays()==f and #calls==1 and calls[1]=="sync")
-assert(f.index==1 and f.next.hidden and f.place.enabled and not f.remove.enabled and writes==0)
+assert(f.index==1 and f.bar.hidden and f.place.enabled and not f.remove.enabled and writes==0)
 assert(f.mixer.class=="DColorMixer" and f.mixer.numbers and f.mixer.alpha)
 assert(f.motionBox.class=="DComboBox" and f.motionBox.sorted==false and f.motionBox.text=="Pulse")
 assert(f.motion==s.DefaultMotion and vars.ph_spray_motion.value=="Pulse" and #f.motionBox.choices==#s.Motions)
@@ -112,7 +150,7 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     assert(f.preview.x+f.preview.w<f.mixer.x and f.tiles[1].y+f.tiles[1].h<f.name.y)
     assert(f.motionBox.y==f.remove.y and f.motionLabel.y==f.remove.y and f.remove.y>f.body.y+f.body.h)
     assert(f.remove.x+f.remove.w<f.motionLabel.x and f.motionLabel.x+f.motionLabel.w<f.motionBox.x)
-    assert(f.motionBox.x+f.motionBox.w<f.place.x and f.motionBox.w>=100)
+    checkTray(f)
 end
 for i,name in ipairs(s.Motions) do
     f.motionBox:ChooseOptionID(i)
@@ -127,10 +165,10 @@ assert(writes==9 and f.index==3 and rgba(f.tint)=="48 96 140 227")
 assert(vars.ph_spray_color.value=="48 96 140 227")
 assert(account.sprayColor=="48 96 140 227" and account.sprayDesign=="art3")
 assert(account.sprayMotion=="Orbit" and updates==writes)
-s.blocked="Hunters released in 10s"
+s.blocked="Wait until the Hunters are released."
 f:Think()
 f.place:DoClick()
-assert(not f.place.enabled and f.status.text==s.blocked and #calls==1)
+assert(not f.place.enabled and f.status.text==s.blocked and f.cooldown.text=="" and #calls==1)
 s.blocked=nil
 f.place:DoClick()
 f.place:DoClick()
@@ -148,7 +186,7 @@ f:SprayStatus(1,"")
 assert(not gm.PHSprayMenu and notices==1)
 
 local old=f
-s.blocked="Next spray in 18s."
+s.blocked,s.kind="Spray again in 18s.","cooldown"
 f=gm:OpenSprays()
 old:OnRemove()
 old.tiles[1]:DoClick()
@@ -157,25 +195,45 @@ old.motionBox:ChooseOptionID(1)
 assert(f.motion==7 and f.motionBox.text=="Orbit" and vars.ph_spray_motion.value=="Orbit")
 assert(gm.PHSprayMenu==f and f.index==3 and rgba(f.tint)=="48 96 140 227" and writes==9)
 assert(f.remove.enabled and not f.place.enabled)
+assert(f.cooldown.text==s.blocked and f.status.text=="" and f.place.text=="Replace spray")
+f:SprayStatus(3,s.blocked)
+s.blocked="Spray again in 17s."
+f:Think()
+assert(f.cooldown.text==s.blocked and f.status.text=="","frozen server countdown")
 f.remove:DoClick()
 assert(calls[#calls]=="remove" and not f.remove.enabled)
+f:SprayStatus(3,"You have no spray to remove.")
+assert(f.status.text=="You have no spray to remove." and f.cooldown.text==s.blocked)
+f.remove:DoClick()
 s.HasActive=false
 f:SprayStatus(2,"Spray removed.")
 assert(not f.pending and not f.remove.enabled and f.status.text=="Spray removed.")
+assert(f.cooldown.text==s.blocked and f.place.text=="Place spray")
 
 catalog(70)
 f:RefreshCatalog()
-f.next:DoClick()
+assert(not f.bar.hidden and f.bar:GetScroll()==0)
+assert(f.strip:OnMouseWheeled(-1) and f.bar:GetScroll()==50)
+assert(f.tiles[1].x==-50 and f.tiles[7].x+f.tiles[7].w>f.strip.w)
+check(f)
+assert(f.strip:OnMouseWheeled(1) and f.bar:GetScroll()==0)
+local held=f.tiles[1]
+held.Depressed=true
+held:OnDepressed()
+f.bar:SetScroll(f.step*s.StockCount)
+held:DoClick()
+held.Depressed=nil
+assert(f.index==3 and writes==9,"recycled a held tile")
 f:RefreshCatalog()
-assert(f.page==2 and not f.tiles[2].enabled)
+assert(f.bar:GetScroll()==f.step*s.StockCount and not f.tiles[2].enabled)
 f.tiles[2]:DoClick()
 assert(f.index==3 and writes==9)
 f.tiles[1]:DoClick()
 assert(f.index==7 and f.heading.text:find("Server designs"))
-s.blocked=nil
+s.blocked,s.kind=nil,nil
 local count=#calls
 f.mixer:SetColor(color(444,-10,155.9,0))
-assert(rgba(f.tint)=="255 0 155 0" and not f.place.enabled and f.status.text:find("opacity"))
+assert(rgba(f.tint)=="255 0 155 0" and not f.place.enabled and f.status.text:find("opacity") and f.cooldown.text=="")
 f.place:DoClick()
 assert(count==#calls)
 f.mixer:SetColor(color(111,42,190,65))
@@ -186,42 +244,50 @@ assert(calls[#calls]=="place 7 111 42 190 65 Still")
 f:SprayStatus(3,"No room.")
 f.reset:DoClick()
 assert(rgba(f.tint)=="255 255 255 255" and vars.ph_spray_color.value=="255 255 255 255")
-for _=1,12 do f.next:DoClick() end
-assert(f.page==12 and f.tiles[5].hidden and not f.next.enabled)
-f.tiles[4]:DoClick()
+f.bar:SetScroll(100000)
+assert(f.bar:GetScroll()==f.bar.limit and f.tiles[7].hidden)
+tile(f,#s.Catalog):DoClick()
 assert(vars.ph_spray_design.value=="art70")
 check(f)
 catalog(6)
 f:RefreshCatalog()
-assert(f.index==1 and vars.ph_spray_design.value=="art70")
+assert(f.index==1 and f.bar.hidden and f.bar:GetScroll()==0 and vars.ph_spray_design.value=="art70")
 catalog(70)
 f:RefreshCatalog()
-assert(f.index==70 and f.page==12)
+assert(f.index==70 and tile(f,70).enabled)
 -- A saved server entry can be listed but absent on this client. Keep it
 -- selected without sending a different image or overwriting preferences.
 account.sprayDesign="art8"
 f.untilTime=0
 local requests,edits=#calls,writes
 f:RefreshCatalog()
-assert(f.index==8 and f.page==2 and not f.place.enabled and f.status.text:find("installed"))
+assert(f.index==8 and not tile(f,8).enabled and not f.place.enabled and f.status.text:find("installed"))
 f.place:DoClick()
 assert(not f.pending and #calls==requests and writes==edits and account.sprayDesign=="art8")
 account.sprayDesign="art70"
--- A short last stock page must never contain a server design.
-s.StockCount=16
-catalog(80)
+-- A strip can cross the boundary between stock and server artwork. Changing
+-- the number of included designs must not introduce gaps or stale indices.
+local columns=#f.tiles-1
+s.StockCount=columns*3+1
+catalog(s.StockCount+64)
 f:RefreshCatalog()
-assert(f.index==70 and f.page==12)
-f.next:DoClick()
-f.next:DoClick()
-assert(f.page==14 and f.tiles[4].index==80 and f.tiles[5].hidden)
-for _=1,11 do f.prev:DoClick() end
-assert(f.page==3 and f.heading.text:find("Garry's Mod") and f.tiles[6].hidden)
+assert(f.index==70 and tile(f,70).enabled)
+f.bar:SetScroll(f.bar.limit)
+assert(tile(f,#s.Catalog)==f.tiles[columns])
+f.bar:SetScroll((s.StockCount-columns)*f.step)
+assert(f.heading.text:find("Garry's Mod") and tile(f,s.StockCount)==f.tiles[columns])
 local before=writes
-f.tiles[6]:DoClick()
+f.tiles[columns+1]:DoClick()
 assert(writes==before)
-f.next:DoClick()
-assert(f.page==4 and f.tiles[1].index==17 and f.heading.text:find("Server designs"))
+f.strip:OnMouseWheeled(-1)
+assert(f.heading.text:find("Game and server") and tile(f,s.StockCount+1).entry.custom)
+f.bar:SetScroll(f.step*s.StockCount)
+assert(f.tiles[1].index==s.StockCount+1 and f.heading.text:find("Server designs"))
+sw,sh=1920,1080
+f:Think()
+assert(f.tiles[1].index==s.StockCount+1 and f.tiles[1].x==0)
+checkTray(f)
+check(f)
 f:Close()
 -- No server snapshot yet, so use the archived settings.
 account={}
@@ -241,21 +307,21 @@ f:RefreshCatalog()
 assert(f.index==1 and not f.place.enabled and f.status.text:find("Multiplayer"))
 check(f)
 -- A native file can arrive or be disabled without a catalog packet. Keep
--- the current preview in sync, even while browsing another page.
+-- the current preview in sync, even when the personal tile is offscreen.
 s.noSpray=false
 f:Think()
 assert(f.index==1 and f.place.enabled and f.tiles[1].enabled)
 check(f)
-f.next:DoClick()
+f.bar:SetScroll(f.step*6)
 local sent=#calls
 s.noSpray=true
 f.place:DoClick()
 assert(#calls==sent and not f.pending and not f.place.enabled and f.status.text:find("Multiplayer"))
-assert(f.page==2 and f.index==1)
+assert(f.tiles[1].index==7 and f.index==1)
 s.noSpray=false
 f:Think()
-assert(f.page==2 and f.index==1 and f.place.enabled and writes==before)
-f.prev:DoClick()
+assert(f.tiles[1].index==7 and f.index==1 and f.place.enabled and writes==before)
+f.bar:SetScroll(0)
 f.tiles[2]:DoClick()
 local afterChoice=writes
 s.noSpray=true
@@ -274,12 +340,12 @@ assert(not gm.PHSprayMenu and not gm:OpenSprays())
 voting=false
 vars.ph_spray_design.value=""
 account={sprayDesign="art70",sprayColor="0 108 250 66",sprayMotion="Slide"}
-catalog(16)
+catalog(s.StockCount)
 f=gm:OpenSprays()
 assert(f.index==1 and f.motion==6 and rgba(f.tint)=="0 108 250 66")
-catalog(80)
+catalog(s.StockCount+64)
 f:RefreshCatalog()
-assert(f.index==70 and f.page==12 and f.motionBox.text=="Slide")
+assert(f.index==70 and tile(f,70).enabled and f.motionBox.text=="Slide")
 assert(writes==before and updates==before and account.sprayDesign=="art70")
 assert(vars.ph_spray_design.value=="" and vars.ph_spray_motion.value=="unknown")
 assert(vars.ph_spray_color.value=="invalid color")
@@ -328,10 +394,13 @@ for _,size in ipairs({{592,284},{680,290},{940,550}}) do
     panel:PerformLayout(panel.w,panel.h)
     panel:Think()
     check(panel)
+    checkTray(panel)
+    assert(tile(panel,70).enabled)
     assert(panel.mixer.h>=(panel.mixer.palette and 175 or 92) and panel.mixer.w>=225)
     assert(panel.remove.y>panel.body.y+panel.body.h and panel.motionBox.x+panel.motionBox.w<panel.place.x)
 end
-panel.tiles[3]:DoClick()
+panel.bar:SetScroll(64*panel.step)
+tile(panel,67):DoClick()
 panel.mixer:SetColor(color(55,66,77,88))
 panel.motionBox:ChooseOptionID(3)
 panel.place:DoClick()
@@ -355,4 +424,30 @@ gm.disabled=false
 f=gm:OpenSprays()
 panel:OnRemove()
 assert(gm.PHSprayMenu==f and f.class=="DFrame" and f.index==67)
+-- Only the narrow tile may abbreviate the name. The selected design,
+-- full caption and tooltip survive resizing in either direction.
+local item=s.Catalog[s.StockCount]
+item.name,item.shortName="Noughts and Crosses","Tic-tac-toe"
+f.bar:SetScroll((s.StockCount-columns)*f.step)
+local tileButton=tile(f,s.StockCount)
+tileButton:DoClick()
+before=writes
+for _,width in ipairs({640,1920,640}) do
+    sw=width
+    f:Think()
+    assert(tile(f,s.StockCount)==tileButton and tileButton.text==(width==640 and item.shortName or item.name))
+    assert(tileButton.tooltip==item.name and f.name.text==item.name and writes==before)
+end
+-- Choosing the next tile can clear feedback, but the server still owns
+-- the placement of the previously submitted design until its reply.
+f.place:DoClick()
+local deadline,requestsBefore,noticesBefore=f.untilTime,#calls,notices
+assert(f.pending and deadline>now)
+f.tiles[1]:DoClick()
+now=now+0.3
+f:Think()
+assert(f.index~=s.StockCount and f.pending and f.untilTime==deadline and not f.place.enabled)
+assert(#calls==requestsBefore,"a selection change triggered a spurious request timeout")
+f:SprayStatus(1,"")
+assert(f.removed and not gm.PHSprayMenu and notices==noticesBefore+1)
 print("PASS standalone and F1 spray galleries, motion previews and preferences, RGBA, resize, placement, removal, cooldown and recovery")

@@ -29,9 +29,12 @@ local fs={
     Delete=function(path) assert(path==temp and files[path]==valid) files[path],deletes=nil,deletes+1 end
 }
 
+local widths={["gm_construct/flatsign"]=512,["decals/decalgraffiti054a"]=256}
 local function mat(path)
     return {
         path=path,
+        Width=function() return widths[path] or 128 end,
+        Height=function() return 128 end,
         IsError=function() return path=="error" end,
         GetShader=function() return path=="lit" and "VertexLitGeneric" or "UnlitGeneric" end,
         GetInt=function(_,key) assert(key=="$flags") return path=="ignorez" and 32770 or 2 end,
@@ -49,6 +52,7 @@ local function wrap(name,shader,params)
     local path=params["$basetexture"]
     assert(name:match("^ph_spray_") and shader=="UnlitGeneric")
     assert(params["$ignorez"]=="0" and params["$vertexcolor"]=="1" and params["$vertexalpha"]=="1")
+    assert(params["$translucent"]=="1")
     if path:find("../data/",1,true) then assert(path..".vtf"=="../data/"..temp and files[temp]) end
     wrappers=wrappers+1
     return mat(path)
@@ -56,7 +60,7 @@ end
 local draw,side,tint=nil,nil,{r=19,g=114,b=255,a=13}
 local postrender, baking, blend, alpha
 local x,y,angle
-local extent=100
+local extent,aspect=100,1
 local function near(a,b) return math.abs(a-b)<0.00001 end
 
 -- Measure the vertices sent to the engine, including their winding and UVs.
@@ -69,7 +73,7 @@ local function quad(points)
         assert(math.max(math.abs(p.x-52),math.abs(p.y+26))<=extent/2+0.00001)
     end
     local dx,dy=b.x-a.x,b.y-a.y
-    assert(near(d.x-a.x,-dy) and near(d.y-a.y,dx))
+    assert(near(d.x-a.x,-dy/aspect) and near(d.y-a.y,dx/aspect))
     assert(near(c.x-d.x,dx) and near(c.y-d.y,dy))
     side=math.sqrt(dx*dx+dy*dy)
     assert(side>0)
@@ -110,7 +114,7 @@ local env=setmetatable({
         SetMaterial=function(m) draw=assert(m) end,
         SetDrawColor=function(r,g,b,a)
             if baking then assert(r+g+b+a==1020) return end
-            assert(r==19 and g==114 and b==255 and a==13)
+            assert(r==tint.r and g==tint.g and b==tint.b and a==tint.a)
         end,
         DrawTexturedRect=function(x,y,w,h)
             assert(baking and blend and alpha and x==0 and y==0 and w==128 and h==128)
@@ -137,6 +141,57 @@ assert(render(2,0).path=="ph_stencil_spray_bullseye")
 postrender()
 assert(wrappers==2 and not baking)
 assert(not render(3,0) and not render(255,0))
+
+-- A stencil would erase the pupils and smile. Both the first draw and the
+-- following frame must modulate the original texture, even at partial alpha.
+local originalTint=tint
+for i,name in ipairs({"eye","smile","noughtsncrosses"}) do
+    local index,path=16+i,"decals/"..name
+    local entry=s.Catalog[index]
+    assert(entry.key=="spray_paint_"..name and entry.path==path and not entry.custom)
+    files["materials/"..path..".vtf"]=true
+    tint={r=255,g=0,b=255,a=128}
+    assert(render(index,0).path==path)
+    postrender()
+    assert(not entry.stencil and render(index,0.1).path==path)
+    tint={r=255,g=255,b=255,a=255}
+    assert(render(index,0.2).path==path)
+    tint.a=0
+    assert(not render(index,0.3))
+end
+tint=originalTint
+assert(wrappers==5,"one material per Paint decal")
+
+-- Stock PNGs and VTFs retain their original colors and aspect ratio.
+-- Check both initial and cached draws, including all seven motions for wide art.
+local pngs,vtfs=0,0
+for index=s.StockCount-36,s.StockCount do
+    local item=s.Catalog[index]
+    local path=item.path
+    if path:sub(-4)==".png" then
+        pngs=pngs+1
+    else
+        files["materials/"..path..".vtf"]=true
+        vtfs=vtfs+1
+    end
+    aspect=(widths[path] or 128)/128
+    local original=assert(render(index,0),path)
+    assert(original.path==path and side==100 and not item.custom)
+    postrender()
+    assert(not item.stencil and render(index,0.35)==original)
+    if aspect~=1 then
+        for motion in ipairs(s.Motions) do
+            for tick=0,360 do
+                side=nil
+                s.Draw(index,52,-26,100,tick/60,tint,nil,motion)
+                assert(side and side>=69.99)
+            end
+        end
+    end
+end
+aspect=1
+assert(pngs==11 and vtfs==26 and wrappers==5+vtfs)
+
 for _,path in ipairs({"error","lit","ignorez","empty","broken","valid"}) do
     local i=#s.Catalog+1
     s.Catalog[i]={custom=true,path=path}
@@ -255,4 +310,4 @@ for _,fps in ipairs({60,144}) do
 end
 shutdown()
 assert(not files[temp] and deletes==2)
-print("PASS spray privacy, Source cache, VTF cleanup, depth, frames, tint, quad bounds, subpixel motion and bounce easing")
+print("PASS spray privacy, Source cache, VTF cleanup, depth, frames, logo stencils, native PNG/VTF tint, aspect, quad bounds, subpixel motion and bounce easing")

@@ -2,7 +2,7 @@ local sprays = GM.PHSprays
 local design = CreateClientConVar("ph_spray_design", "", true, false)
 local tint = CreateClientConVar("ph_spray_color", "255 255 255 255", true, false)
 local motion = CreateClientConVar("ph_spray_motion", sprays.Motions[sprays.DefaultMotion], true, false)
-local perPage = 6
+local columns, gap = 6, 5
 local grid = Material("gui/alpha_grid.png", "nocull")
 
 local function channel(n)
@@ -36,6 +36,22 @@ local function place(p, x, y, w, h)
     p:SetSize(w, h)
 end
 
+local function sizeGallery(f, step, reveal)
+    -- Keep the same part of the strip visible on resize and catalog sync.
+    -- A newly restored choice might be at the far end of a server pack.
+    local offset = f.step and f.bar:GetScroll()/f.step or 0
+    if not f.step or reveal then
+        offset = f.index <= columns and 0 or f.index - math.floor(columns/2)
+    end
+    f.step = step
+    f.bar:SetUp(columns*step-gap, #sprays.Catalog*step-gap)
+    if #sprays.Catalog > columns then
+        f.bar:SetScroll(offset*step)
+    else
+        f.body:OnHScroll(0)
+    end
+end
+
 local function layout(f, w, h)
     local bw, bh
     if f.frame then
@@ -54,17 +70,15 @@ local function layout(f, w, h)
         place(f.rules, 12, 45, w-24, 17)
         place(f.body, 8, 68, bw, bh)
     end
-    place(f.heading, 8, 5, 172, 22)
-    place(f.status, 184, 5, bw-262, 22)
-    place(f.prev, bw-68, 5, 28, 22)
-    place(f.next, bw-36, 5, 28, 22)
-    local th = math.min(116, math.floor((bh-75)*0.37))
-    local step = (bw-11)/perPage
-    for i, b in ipairs(f.tiles) do
-        local x = math.floor((i-1)*step)
-        place(b, 8+x, 32, math.floor(i*step)-x-5, th)
-    end
-    local y, split = th+38, math.floor(bw/2)+4
+    place(f.heading, 8, 2, 166, 20)
+    place(f.status, 178, 2, bw-186, 20)
+    local th = math.min(112, math.floor((bh-86)*0.36))
+    local step = math.floor((bw-16+gap)/columns)
+    local width = columns*step-gap
+    place(f.strip, 8, 24, width, th)
+    place(f.bar, 8, th+26, width, 14)
+    sizeGallery(f, step)
+    local y, split = th+43, math.floor(bw/2)+4
     local height = bh-y-35
     place(f.name, 8, y, split-16, 22)
     place(f.preview, 8, y+27, split-16, height)
@@ -73,10 +87,13 @@ local function layout(f, w, h)
     place(f.mixer, split, y+27, bw-split-8, height)
     -- Preserve the hue, alpha and four numeric controls at 640x480.
     f.mixer:SetPalette(height >= 184)
-    place(f.remove, 8, h-36, 128, 28)
-    place(f.motionLabel, 148, h-36, 48, 28)
-    place(f.motionBox, 198, h-36, 160, 28)
-    place(f.place, w-(f.cancel and 228 or 138), h-36, 130, 28)
+    local actionX = w-(f.cancel and 228 or 138)
+    local motionX = actionX < 480 and 172 or 198
+    place(f.remove, 8, h-36, motionX-62, 28)
+    place(f.motionLabel, motionX-48, h-36, 46, 28)
+    place(f.motionBox, motionX, h-36, math.min(160,actionX-motionX-122), 28)
+    place(f.cooldown, actionX-116, h-36, 110, 28)
+    place(f.place, actionX, h-36, 130, 28)
     if f.cancel then place(f.cancel, w-92, h-36, 84, 28) end
 end
 
@@ -93,7 +110,7 @@ local function missing(index)
 end
 
 local function update(f)
-    local can, reason = sprays.CanPlace()
+    local can, reason, kind = sprays.CanPlace()
     local ready = not f.pending
     f.place:SetEnabled(ready and f.available and f.tint.a > 0 and can)
     if f.active ~= sprays.HasActive then
@@ -101,10 +118,15 @@ local function update(f)
         f.place:SetText(f.active and "Replace spray" or "Place spray")
     end
     f.remove:SetEnabled(ready and sprays.HasActive)
+    local timer = kind == "cooldown" and reason or ""
+    if f.timerText ~= timer then
+        f.timerText = timer
+        f.cooldown:SetText(timer)
+    end
     local status = f.pending or (f.tint.a == 0 and "Raise opacity above zero to place your spray.")
         or (RealTime() < f.untilTime and f.message)
         or (not f.available and missing(f.index))
-        or reason or "Ready to place."
+        or (kind == "cooldown" and "") or reason or "Ready to place."
     if f.feedback ~= status then
         f.feedback = status
         f.status:SetText(status)
@@ -120,46 +142,30 @@ local function selectDesign(f, index)
     update(f)
 end
 
--- Start the server collection on its own page, even for a partial stock row.
-local function pageFor(index)
-    if index <= sprays.StockCount then return math.ceil(index/perPage) end
-    return math.ceil(sprays.StockCount/perPage) + math.ceil((index-sprays.StockCount)/perPage)
-end
-
--- Reuse six buttons so large server packs never render offscreen designs.
-local function page(f, number)
-    local pages = pageFor(#sprays.Catalog)
-    if number < 1 or number > pages then return end
-    f.page = number
-    local stockPages = pageFor(sprays.StockCount)
-    local stock = number <= stockPages
-    local offset = stock and (number-1)*perPage or sprays.StockCount + (number-stockPages-1)*perPage
-    local title = stock and "Garry's Mod sprays" or "Server designs"
-    f.heading:SetText(pages > 1 and title .. "  (" .. number .. " / " .. pages .. ")" or title)
-    f.prev:SetVisible(pages > 1)
-    f.next:SetVisible(pages > 1)
-    f.prev:SetEnabled(number > 1)
-    f.next:SetEnabled(number < pages)
-    for i, b in ipairs(f.tiles) do
-        b.index = offset+i
-        local entry = (not stock or b.index <= sprays.StockCount) and sprays.Catalog[b.index] or nil
-        b:SetVisible(entry ~= nil)
-        b.available = entry and sprays.Available(b.index) or false
-        if entry then
-            b:SetEnabled(b.available)
-            b:SetText(entry.name)
-            b:SetTooltip(b.available and entry.name or missing(b.index))
-        end
+local function bindTile(b, index, entry)
+    b.index, b.entry = index, entry
+    b:SetVisible(entry ~= nil)
+    b.available = entry and sprays.Available(index) or false
+    if not entry then return end
+    b:SetEnabled(b.available)
+    local title = entry.name
+    if entry.shortName then
+        surface.SetFont("DermaDefault")
+        if surface.GetTextSize(title) > b:GetWide()-8 then title = entry.shortName end
     end
+    b:SetText(title)
+    b:SetTooltip(b.available and (entry.name .. (entry.custom and " (server design)" or "")) or missing(index))
 end
 
 -- The native spray can finish downloading or be disabled while this
 -- window is open. Its availability is independent of the server catalog.
 local function refreshPersonal(f)
-    if f.page ~= 1 and f.index ~= sprays.Personal then return end
+    local first = f.tiles[1]
+    local visible = first.index == sprays.Personal and first.entry
+    if not visible and f.index ~= sprays.Personal then return end
     local available = sprays.Available(sprays.Personal)
     if f.index == sprays.Personal then f.available = available end
-    if f.page == 1 and f.tiles[sprays.Personal].available ~= available then page(f, 1) end
+    if visible and first.available ~= available then bindTile(first, first.index, first.entry) end
 end
 
 local function outline(w, h)
@@ -206,22 +212,49 @@ local function gallery(f)
     end)
     f.reset:SetTooltip("Show the design's original colors at full opacity.")
     f.heading = label(f.body, "", true)
-    f.prev = button(f.body, "", "arrow_left", function() page(f, f.page-1) end)
-    f.next = button(f.body, "", "arrow_right", function() page(f, f.page+1) end)
-    f.prev:SetTooltip("Previous page")
-    f.next:SetTooltip("Next page")
+    f.strip = vgui.Create("Panel", f.body)
+    f.bar = vgui.Create("DHScrollBar", f.body)
+    f.bar:SetHideButtons(true)
+    function f.strip:OnMouseWheeled(delta)
+        return f.bar:OnMouseWheeled(delta)
+    end
+    -- Reuse one row plus an edge tile. Derma clips the two partial tiles
+    -- while dragging, and offscreen server materials need no previews.
+    function f.body:OnHScroll(offset)
+        local scroll = math.floor(-offset+0.5)
+        local start = math.floor(scroll/f.step)
+        local lead = start*f.step-scroll
+        local boundary = sprays.StockCount*f.step-scroll
+        local heading = boundary <= gap and "Server designs"
+            or boundary >= f.strip:GetWide() and "Garry's Mod sprays"
+            or "Game and server sprays"
+        if heading ~= f.source then
+            f.source = heading
+            f.heading:SetText(heading)
+        end
+        for i, b in ipairs(f.tiles) do
+            local x, index = lead+(i-1)*f.step, start+i
+            local entry = x+f.step > gap and x < f.strip:GetWide() and sprays.Catalog[index] or nil
+            local resized = entry and b:GetWide() ~= f.step-gap
+            if entry then place(b, x, 0, f.step-gap, f.strip:GetTall()) end
+            if resized or b.entry ~= entry or b.index ~= index then bindTile(b, index, entry) end
+        end
+    end
     f.tiles = {}
-    for i = 1, perPage do
-        local b = button(f.body, "", nil, function(self)
-            if not current(f) or not sprays.Catalog[self.index] or not self.available then return end
-            local key = sprays.Catalog[self.index].key
+    for i = 1, columns+1 do
+        local b = button(f.strip, "", nil, function(self)
+            if not current(f) or not self.available or self.entry ~= sprays.Catalog[self.index] then return end
+            if self.Depressed and self.pressedEntry ~= self.entry then return end
+            local key = self.entry.key
             GAMEMODE:SetMenuPreference("sprayDesign", key)
             design:SetString(key)
-            f.untilTime = 0
+            if not f.pending then f.untilTime = 0 end
             selectDesign(f, self.index)
         end)
         f.tiles[i] = b
         b:SetContentAlignment(2)
+        b:SetVisible(false)
+        function b:OnDepressed() self.pressedEntry = self.entry end
         function b:PaintOver(w, h)
             if self.available then
                 sprays.Draw(self.index, w/2, (h-16)/2, math.min(w,h-16)-10, CurTime(), f.tint, nil, f.motion)
@@ -259,6 +292,7 @@ local function submit(f, remove)
     if remove then
         if not sprays.HasActive then return end
     elseif not f.available or f.tint.a == 0 or not sprays.CanPlace() then return update(f) end
+    f.removing = remove
     f.pending = remove and "Removing spray..." or "Placing spray..."
     f.untilTime = RealTime()+5
     update(f)
@@ -283,6 +317,8 @@ local function build(f)
     gallery(f)
     f.status = label(f.body, "")
     f.status:SetContentAlignment(6)
+    f.cooldown = label(f, "", false, not f.frame)
+    f.cooldown:SetContentAlignment(6)
     f.remove = button(f, "Remove mine", "delete", function() submit(f, true) end)
     motionPicker(f)
     f.place = button(f, "Place spray", "paintbrush", function() submit(f, false) end)
@@ -292,20 +328,24 @@ local function build(f)
         for i, entry in ipairs(sprays.Catalog) do
             if entry.key == saved then index = i break end
         end
-        -- A late sync should not turn the page out from under the player.
-        local stay = self.index == index and self.page <= pageFor(#sprays.Catalog)
-        page(self, stay and self.page or pageFor(index))
+        local reveal = self.index ~= index
         selectDesign(self, index)
+        if self.step then sizeGallery(self, self.step, reveal) end
     end
     function f:SprayStatus(action, message)
         if not current(self) or action == 0 then return end
-        local pending = self.pending
-        self.pending = nil
+        local pending, removing = self.pending, self.removing
+        self.pending, self.removing = nil, nil
         if action == 1 and pending then
             -- A delayed reply should never dismiss a different F1 page.
             if not self.frame or self.frame.tabs:GetActiveTab() == self.tab then self:Close() end
             notification.AddLegacy("Spray placed.", NOTIFY_GENERIC, 2)
             return
+        end
+        -- The live clock supersedes a server rejection's frozen countdown.
+        if action == 3 and not removing and select(3, sprays.CanPlace()) == "cooldown" then
+            self.untilTime = 0
+            return update(self)
         end
         self.message = message ~= "" and message or (action == 2 and "Spray removed." or "Try again.")
         self.untilTime = RealTime()+3

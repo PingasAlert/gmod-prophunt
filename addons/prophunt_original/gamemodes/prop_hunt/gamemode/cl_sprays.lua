@@ -16,8 +16,10 @@ function s.CanPlace()
     if pl.PHOrbit then return false, "Exit orbit mode to aim your spray." end
     local now = CurTime()
     local release = GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME
-    if now < release then return false, "Hunters released in " .. math.ceil(release-now) .. "s." end
-    if now < s.NextTime then return false, "Spray again in " .. math.ceil(s.NextTime-now) .. "s." end
+    -- The HUD owns the release countdown. Only the spray cooldown belongs
+    -- beside the placement button in the picker.
+    if now < release then return false, "Wait until the Hunters are released." end
+    if now < s.NextTime then return false, "Spray again in " .. math.ceil(s.NextTime-now) .. "s.", "cooldown" end
     if now < retryAt then return false, "Checking placement..." end
     return true
 end

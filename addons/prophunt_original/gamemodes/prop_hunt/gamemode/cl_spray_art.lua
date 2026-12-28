@@ -88,7 +88,8 @@ local function material(index, owner)
     if index == s.Personal then return playerLogo(owner or LocalPlayer()) end
     if item.material == nil then
         item.material = false
-        if item.custom then
+        -- Native PNGs (including spawnicons) use the same depth checks as server art.
+        if item.custom or item.path:sub(-4) == ".png" then
             local mat = Material(item.path, "smooth")
             local texture = mat:GetTexture("$basetexture")
             if not mat:IsError() and mat:GetShader():lower() == "unlitgeneric"
@@ -99,6 +100,10 @@ local function material(index, owner)
             local mat, frames = logo(item.key, item.path)
             if mat then item.material, item.frames = mat, frames end
         end
+        if item.material and not item.custom then
+            local w, h = item.material:Width(), item.material:Height()
+            if w > 0 and h > 0 then item.aspect = w / h end
+        end
     end
     return item.material, item.frames
 end
@@ -107,9 +112,8 @@ function s.Available(index, owner)
     return not not material(index, owner)
 end
 
--- The stock stencils are mostly black. Multiplying black by a color loses
--- the hue. For colored versions keep the native alpha over white, once per
--- requested logo. Leave personal art and server materials in full color.
+-- Multiplayer logos are mostly black. Keep their alpha over white for tinting.
+-- Other artwork uses its original RGB so tinting preserves dark details.
 local pending = {}
 hook.Add("PostRender", "PH_SprayStencils", function()
     for item in pairs(pending) do
@@ -136,23 +140,24 @@ end)
 -- A whole pixel on the 3D2D canvas can span several screen pixels up close.
 -- DrawPoly preserves fractional positions. Reuse the corners for every draw.
 local quad = {{u=0,v=0}, {u=1,v=0}, {u=1,v=1}, {u=0,v=1}}
-local function drawQuad(x, y, side, rotation)
-    local half = side * 0.5
-    local dx, dy = half, half
-    if rotation then
-        local cosine, sine = half * math.cos(rotation), half * math.sin(rotation)
-        dx, dy = cosine + sine, cosine - sine
-    end
-    quad[1].x, quad[1].y = x - dx, y - dy
-    quad[2].x, quad[2].y = x + dy, y - dx
-    quad[3].x, quad[3].y = x + dx, y + dy
-    quad[4].x, quad[4].y = x - dy, y + dx
+local function drawQuad(x, y, side, rotation, aspect)
+    -- Fit signs and graffiti inside the same square before rotating them.
+    local w, h = side * 0.5, side * 0.5
+    if aspect > 1 then h = h / aspect elseif aspect < 1 then w = w * aspect end
+    local cosine, sine = 1, 0
+    if rotation then cosine, sine = math.cos(rotation), math.sin(rotation) end
+    local wx, wy = w * cosine, -w * sine
+    local hx, hy = h * sine, h * cosine
+    quad[1].x, quad[1].y = x - wx - hx, y - wy - hy
+    quad[2].x, quad[2].y = x + wx - hx, y + wy - hy
+    quad[3].x, quad[3].y = x + wx + hx, y + wy + hy
+    quad[4].x, quad[4].y = x - wx + hx, y - wy + hy
     surface.DrawPoly(quad)
 end
 
 -- The placement trace checks one square. Leave space inside it for travel
 -- and, for a full spin, for the diagonal at 45 degrees.
-local function drawMotion(motion, x, y, size, t)
+local function drawMotion(motion, x, y, size, t, aspect)
     local name = s.Motions[motion or s.DefaultMotion]
     local side, rotation = size
     if name == "Spin" then
@@ -176,7 +181,7 @@ local function drawMotion(motion, x, y, size, t)
     elseif name == "Pulse" then
         side = size * (0.95 + 0.05 * math.cos(t * 3))
     end
-    drawQuad(x, y, side, rotation)
+    drawQuad(x, y, side, rotation, aspect)
 end
 
 function s.Draw(index, cx, cy, size, time, tint, owner, motion)
@@ -185,11 +190,11 @@ function s.Draw(index, cx, cy, size, time, tint, owner, motion)
     if not mat then return end
     -- Still stops movement of the artwork, not frames in an animated texture.
     if frames and frames > 1 then mat:SetInt("$frame", math.floor(time*10) % frames) end
-    if index > s.Personal and index <= s.StockCount and tint.r+tint.g+tint.b < 765 then
-        local item = s.Catalog[index]
+    local item = s.Catalog[index]
+    if item.stencilTint and tint.r+tint.g+tint.b < 765 then
         if item.stencil then mat = item.stencil else pending[item] = true end
     end
     surface.SetMaterial(mat)
     surface.SetDrawColor(tint.r, tint.g, tint.b, tint.a)
-    drawMotion(motion, cx, cy, size, time)
+    drawMotion(motion, cx, cy, size, time, item.aspect or 1)
 end

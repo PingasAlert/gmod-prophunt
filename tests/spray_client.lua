@@ -38,11 +38,12 @@ local sv={
 }
 load("sh_sprays",sv)
 server.PHSprays.SendCatalog(recipient)
-assert(server.PHSprays.StockCount==16 and server.PHSprays.Personal==1)
-assert(#server.PHSprays.Catalog==80 and #names==64 and names[1]=="a_b.png")
+local builtins=server.PHSprays.StockCount
+assert(server.PHSprays.Personal==1)
+assert(#server.PHSprays.Catalog==builtins+64 and #names==64 and names[1]=="a_b.png")
 assert(names[2]=="blue-wave.vmt" and names[3]=="c.vmt" and names[64]=="d61.png")
 for i,name in ipairs(names) do
-    assert(resources[dir..name] and server.PHSprays.Catalog[16+i].key=="custom/"..name)
+    assert(resources[dir..name] and server.PHSprays.Catalog[builtins+i].key=="custom/"..name)
     resources[dir..name]=nil
 end
 assert(resources[dir.."blue-wave.vtf"])
@@ -141,18 +142,54 @@ local env={
 }
 load("sh_sprays",env)
 local s=gm.PHSprays
-assert(#s.Catalog==16 and s.StockCount==16 and s.Personal==1 and s.Catalog[2].name=="Bullseye")
+assert(#s.Catalog==builtins and s.StockCount==builtins and s.Personal==1 and s.Catalog[2].name=="Bullseye")
 assert(s.Cooldown==20 and s.Range==192 and s.Size==38)
 assert(s.DefaultMotion==2 and table.concat(s.Motions,",")=="Still,Pulse,Spin,Sway,Bounce,Slide,Orbit")
 -- Verified against Garry's Mod's content_cstrike VPK. Preserve exact
 -- filenames (including "kamikazi") and the slot IDs sent over the wire.
 local stock={"bullseye","crosshairs","crybaby","elited","flashbanged","grenaded","headshot",
     "insights","kamikazi","kilroy","knifed","nobombs","nosmoking","nowar","touchdown"}
-assert(#stock==s.StockCount-1 and s.Catalog[1].key=="personal")
+local paint={"eye","smile","noughtsncrosses"}
+assert(s.Catalog[1].key=="personal")
 for i,name in ipairs(stock) do
     local logo=s.Catalog[i+1]
     assert(logo.key=="spray_"..name and logo.path=="vgui/logos/"..logo.key and not logo.custom)
 end
+for i,name in ipairs(paint) do
+    local decal=s.Catalog[#stock+1+i]
+    assert(decal.key=="spray_paint_"..name and decal.path=="decals/"..name and not decal.custom)
+    if name=="noughtsncrosses" then
+        assert(decal.name=="Noughts and Crosses" and decal.shortName=="Tic-tac-toe")
+    end
+end
+-- Pin the new slots after the logos and Paint decals. A saved design must
+-- identify a single entry even when a server adds all 64 custom designs.
+local native={
+    "lag_sign","error_model","gmod_logo","tool_gun","heart_trail","wheel_arrows",
+    "flattywood","gravity_gun","skull","progress_cog","loading_ring","mystery_avatar",
+    "scorch","bird_droppings","extinguisher","alien_splatter","blood_spatter",
+    "gnome","watermelon","traffic_cone","soda_can","wooden_crate","barrel","kitchen_stove","chair",
+    "lambda_stencil","sprayed_lambda","skull_graffiti","teal_bubble_tag","red_bubble_tag","sky_blue_tag",
+    "white_block_tag","layered_tag","masked_figure","coil","orange_tag","chalk_tag"
+}
+local first=#stock+#paint+2
+assert(#native==37 and first+#native-1==builtins)
+for i,id in ipairs(native) do
+    local entry=s.Catalog[first+i-1]
+    assert(entry.key=="spray_"..id and not entry.custom and not entry.stencilTint)
+end
+server.PHShop={categories={}}
+load("sh_preferences",sv)
+local keys,paths={},{}
+for i,entry in ipairs(server.PHSprays.Catalog) do
+    assert(server.PHPreferences.Valid("sprayDesign",entry.key) and not keys[entry.key])
+    keys[entry.key]=true
+    if i~=s.Personal then
+        assert(entry.path and not paths[entry.path])
+        paths[entry.path]=true
+    end
+end
+assert(not paths["decals/break1"] and not paths["decals/concrete/shot1"] and not paths["decals/beersplash"])
 -- Material decoding has its own suite. Simulate a player whose native spray
 -- is still downloading and a server asset that never arrived on this client.
 function s.Available(index,player)
@@ -183,16 +220,17 @@ event("Open",{})
 assert(opens==3)
 local frame=gm.PHSprayMenu
 local custom={"absent.png","blue-wave.vmt","a_b.png"}
+local absent,wave,last=builtins+1,builtins+2,builtins+#custom
 local function refresh() event("Catalog",{7},#custom,table.unpack(custom)) end
 refresh()
-assert(#s.Catalog==19 and s.Catalog[18].name=="Blue wave")
-local cached=s.Catalog[18]
+assert(#s.Catalog==last and s.Catalog[wave].name=="Blue wave")
+local cached=s.Catalog[wave]
 refresh()
-assert(cached==s.Catalog[18],"resync lost the cached item")
+assert(cached==s.Catalog[wave],"resync lost the cached item")
 event("Catalog",{7},65)
 for _,bad in ipairs(malformed) do
     event("Catalog",{7},2,"first.png",bad)
-    assert(#s.Catalog==19 and s.Catalog[17].key=="custom/absent.png")
+    assert(#s.Catalog==last and s.Catalog[absent].key=="custom/absent.png")
 end
 assert(refreshes==2 and draws==0 and not art)
 
@@ -200,7 +238,8 @@ local tint=color(79,201,5,147)
 local transparent=color(12,34,56,0)
 s.Place(1,tint)
 s.Remove()
-assert(not sent and not s.CanPlace())
+local allowed,reason,kind=s.CanPlace()
+assert(not sent and not allowed and reason:find("released") and not reason:find("%d") and not kind)
 now=130
 for _,field in ipairs({"dead","observer","PHOrbit","removed"}) do
     pl[field]=true
@@ -215,32 +254,37 @@ flags.IsEndOfGame=false
 pl.team=1002
 assert(not s.CanPlace())
 pl.team=1
-s.Place(17,tint)
-s.Place(20,tint)
+s.Place(absent,tint)
+s.Place(last+1,tint)
 s.Place(2,0)
 s.Place(2,transparent)
 s.Place(2,{r=0,g=0,b=0,a=255})
 for _,bad in ipairs({0,-1,8,2.5,"2",false}) do s.Place(2,tint,bad) end
 assert(not sent)
-s.Place(18,tint,1)
-expect("Place",18,tint,1)
+s.Place(wave,tint,1)
+expect("Place",wave,tint,1)
 event("Status",{2},true,150,1,"Placed")
 assert(s.HasActive and s.NextTime==150 and frame.action==1 and frame.message=="Placed")
+allowed,reason,kind=s.CanPlace()
+assert(not allowed and kind=="cooldown" and reason=="Spray again in 20s.")
 s.Place(3,tint)
 assert(not sent)
 s.Remove()
 expect("Remove")
 event("Status",{2},false,150,2,"Removed")
-assert(not s.HasActive and not s.CanPlace() and frame.action==2)
+now=149.8
+allowed,reason,kind=s.CanPlace()
+assert(not s.HasActive and not allowed and frame.action==2 and kind=="cooldown" and reason=="Spray again in 1s.")
 now,pl.team=150,2
+assert(s.CanPlace())
 s.Place(s.Personal,tint,7)
 expect("Place",s.Personal,tint,7)
 event("Status",{2},false,0,3,"No room")
 assert(frame.action==3 and frame.message=="No room" and not s.CanPlace())
 now=now+0.31
 assert(s.CanPlace())
-s.Place(16,tint)
-expect("Place",16,tint)
+s.Place(builtins,tint)
+expect("Place",builtins,tint)
 
 local origin,wall,floor=V(0,0,0),V(0,-1,0),V(0,0,1)
 local diagonal=V(.6,-.8,0)
@@ -259,7 +303,7 @@ function s.Draw(i,x,y,size,time,shade,player,motion)
     if i==s.Personal then assert(player==owner) else assert(player==nil) end
     if not s.Available(i,player) then return end
     assert(camera.pos:DistToSqr(camera.ang.normal*0.18)<1e-8)
-    if i==16 then
+    if i==builtins then
         assert(camera.ang.normal:DistToSqr(diagonal)<1e-8)
         assert(camera.ang.right:DistToSqr(V(.8,.6,0))<1e-8)
     else
@@ -292,9 +336,9 @@ assert(shown[2]==1 and shown[4]==3)
 event("Delete",{16},1)
 render(1)
 assert(art==4)
-add(2,16,diagonal)
+add(2,builtins,diagonal)
 render(1)
-assert(art==16 and shown[16]==2)
+assert(art==builtins and shown[builtins]==2)
 
 -- A personal spray may arrive before the engine finishes downloading it.
 -- Only personal packets carry an entity. Never substitute LocalPlayer's art.
@@ -312,7 +356,7 @@ render(0)
 add(2,s.Personal,wall,transparent,owner)
 render(0)
 -- Replacements remove even a previously visible design if unusable.
-for _,index in ipairs({17,20,255}) do
+for _,index in ipairs({absent,last+1,255}) do
     add(2,2,wall)
     add(2,index,wall)
     render(0)
@@ -324,15 +368,15 @@ for _,bad in ipairs({0,8}) do
     add(3,s.Personal,wall,tint,owner,bad)
     render(0)
 end
-add(2,18,wall,nil,nil,4)
+add(2,wave,wall,nil,nil,4)
 render(1)
-assert(art==18 and shown[art]==4)
+assert(art==wave and shown[art]==4)
 now=now+0.4
 render(1)
-assert(shown[18]==4)
-add(2,19,wall,nil,nil,5)
+assert(shown[wave]==4)
+add(2,last,wall,nil,nil,5)
 render(1)
-assert(art==19 and shown[art]==5)
+assert(art==last and shown[art]==5)
 event("Catalog",{7},0)
 render(0)
 event("Status",{2},true,170,0,"")

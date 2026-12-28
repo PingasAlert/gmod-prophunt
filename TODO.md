@@ -234,10 +234,12 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ### Moving Sprays
 
-- [ ] Replace the gallery arrows and page count with horizontal scrolling. If Derma cannot support that layout, use a vertically scrolling list on the side.
-- [ ] If paging stays, put the “1 / 3” counter beside the arrows so it clearly refers to the gallery pages.
-- [ ] Keep the “Hunters released in…” countdown on the HUD and remove the duplicate from the spray window.
-- [ ] Try placing “Spray again in…” beside the Place spray and Replace spray controls.
+- [x] Use a horizontal Derma scrollbar and mouse wheel in the F1 and standalone spray galleries.
+- [x] Remove the arrows and page counter from both galleries.
+- [x] Keep the Hunter release countdown on the HUD and the placement lock in the picker.
+- [x] Show “Spray again in…” beside **Place spray** or **Replace spray**.
+- [x] Add the approved Sandbox Paint decals Eye, Smile and Noughts and Crosses alongside the existing logos, personal spray and server artwork.
+- [x] Add the 37 approved GMod designs from the second preview. Preserve transparency and proportions for game graphics, impact marks, prop icons and graffiti across all seven motions.
 
 ### Map voting
 

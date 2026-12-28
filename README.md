@@ -371,11 +371,15 @@ Run `lua tests/chat_tags.lua` to check tag order, role changes, native chat mark
 
 ## Moving sprays
 
-The 15 stock logos come from Garry's Mod. The personal spray slot updates when your own file becomes available, even if the picker is already open.
+Choose your personal spray or one of 55 designs from Garry's Mod. The gallery includes 15 multiplayer logos, three Sandbox Paint decals, 12 game graphics, five impact marks and splatters, eight prop icons and 12 graffiti designs. All use artwork already installed with the game.
+
+Wide designs like **Flattywood** keep their proportions as they move. Prop icons use the original small spawn menu images, so they can look soft up close. The personal spray slot updates when your own file becomes available, even if the picker is already open.
 
 Aim at a flat wall or floor within 192 units. Open **F1 → Moving Sprays**, choose artwork, then click **Place spray**. For quick access outside F1, press **G**, type **!mspray** or **!movingspray** in chat, or run `ph_sprays` in the console.
 
-Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your [player preferences](#player-preferences) include the design, tint and opacity.
+Use the mouse wheel over the gallery or drag the horizontal scrollbar to browse the designs. [Server artwork](#server-artwork) follows the built-in designs. Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**.
+
+Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your [player preferences](#player-preferences) include the design, tint and opacity.
 
 Choose **Motion** at the bottom of the menu to preview **Still**, **Pulse** (the default), **Spin**, **Sway**, **Bounce**, **Slide** or **Orbit**. Spin turns the image in place. Orbit moves it in a circle while keeping it upright. Still keeps the artwork fixed and lets animated textures play their frames. The menu remembers your choice. To change the motion of an existing spray, choose a new one and click **Replace spray** when the cooldown ends.
 
@@ -383,7 +387,7 @@ Personal sprays rely on Garry's Mod's own spray downloads. Players who disable t
 
 Living Hunters and Props can place sprays after Hunter release. Exit orbit mode first. The server checks that the whole 38-unit square fits on a fixed surface. Floor designs face the player who placed them. The artwork animates in place and everyone can see it, even after its owner dies.
 
-You can have one spray at a time. **Replace spray** becomes available 20 seconds after placement. **Remove mine** clears your spray without resetting the timer. Sprays disappear when their owner disconnects or the round ends. Admins can type **!clearmsprays** to clear the map.
+You can have one spray at a time. The 20-second cooldown appears beside **Place spray** or **Replace spray**. **Remove mine** clears your spray without resetting the timer. Sprays disappear when their owner disconnects or the round ends. Admins can type **!clearmsprays** to clear the map.
 
 ### Server artwork
 

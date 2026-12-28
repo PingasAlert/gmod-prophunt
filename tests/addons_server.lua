@@ -85,10 +85,12 @@ local function content(gm)
     for _, entry in ipairs(gm:GetHunterModels()) do models[entry.key] = entry.path end
     local sprays = gm.PHSprays
     local sounds = table.Count(gm.PHTauntFiles)
-    check(models.combine and not models.ph68_can and sprays.StockCount == 16, "stock models and sprays")
+    local lastStock = sprays.Catalog[sprays.StockCount]
+    check(models.combine and not models.ph68_can and lastStock and not lastStock.custom, "stock models and sprays")
     if expected.fixture then
+        local extra = sprays.Catalog[sprays.StockCount + 1]
         check(models.ph68_combine == models.combine and player_manager.AllValidModels().ph68_can
-            and sprays.Catalog[17] and sprays.Catalog[17].key == "custom/ph68.vmt",
+            and extra and extra.key == "custom/ph68.vmt",
             "mounted model accepted, non-player rig filtered and spray listed")
     else
         check(not models.ph68_combine and #sprays.Catalog == sprays.StockCount, "no extra content")

@@ -119,6 +119,17 @@ To reproduce the Prop details check, use a map with `models/props_wasteland/kitc
 
 Run `lua tests/main_menu.lua`, `lua tests/player_models_client.lua`, `lua tests/spray_menu.lua`, `lua tests/selector_features.lua` and `lua tests/selector_client.lua` for the corresponding menu and catalog checks.
 
+### Moving Sprays checks
+
+An isolated client on `ph_office` loaded 55 built-in designs and the personal slot at 1920×1080. The names and paths of all 37 additions matched the approved preview and all 37 materials loaded. A Hunter placed the Gnome. After a restart at 640×480 the picker restored that selection, and a Prop placed the Teal bubble tag. The second run included 64 temporary server entries for a total of 120 slots.
+
+1. During hiding, open **F1 → Moving Sprays**. Verify only the HUD counts down to Hunter release and placement stays disabled.
+2. Scroll with the mouse wheel and drag the bar. Check the boundary between stock and server designs and the last tile. Verify Flattywood stays four times as wide as it is tall. Check that the Gnome has a transparent background and that tinting Smile preserves the dark details.
+3. Close F1 and use the spray shortcut. Confirm the selected artwork is in view and the color is preserved.
+4. After Hunter release, aim at a clear floor and place a spray. Check the cooldown beside **Replace spray** in both menus. Remove the spray before the cooldown expires and confirm the timer continues beside **Place spray**.
+
+Run `lua tests/spray_menu.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.lua` and `lua tests/sprays.lua` to repeat the automated checks.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
