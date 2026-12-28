@@ -337,9 +337,7 @@ local function generatedEntry(model, ent, volume)
     local name = TitleCase(MakeModelName(model))
     local material = GuessMaterial(model)
     local lore = MakeCategoryLore(model, name)
-    if ent then
-        lore = lore .. "\nDetected as " .. ent:GetClass() .. " with " .. material:lower() .. " characteristics."
-    else
+    if not ent then
         lore = lore .. "\nDiscovered from mounted server model files."
     end
     return {

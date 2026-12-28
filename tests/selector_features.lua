@@ -103,4 +103,40 @@ assert(paused)
 gm.disabled=false
 hooks.PHFeatureChanged("selector",true)
 assert(created==1 and not paused)
-print("PASS selector feature toggle, stale offers, replacement, reset and remaining changes")
+
+-- Map prop descriptions should contain only the flavor text. Stats and
+-- the model path have their own fields in the details panel.
+local stove="models/props_wasteland/kitchen_stove002a.mdl"
+local pot="models/props_c17/metalpot001a.mdl"
+local function mapProp(model, class)
+    local phys={GetMass=function() return 85 end}
+    local bounds=setmetatable({}, {__sub=function() return {x=32,y=32,z=64} end})
+    return {
+        CreatedByMap=function() return true end, GetModel=function() return model end,
+        GetClass=function() return class end, GetPhysicsObject=function() return phys end,
+        OBBMins=function() return bounds end, OBBMaxs=function() return bounds end
+    }
+end
+env.ents={FindByClass=function(pattern)
+    assert(pattern=="prop_physics*")
+    return {mapProp(stove,"prop_physics"), mapProp(pot,"prop_physics_multiplayer")}
+end}
+env.IsValid=function(o) return o~=nil end
+env.math=setmetatable({
+    Clamp=function(x,a,b) return math.min(b,math.max(a,x)) end,
+    Round=function(x) return x end
+},{__index=math})
+env.string=setmetatable({
+    GetFileFromFilename=function(s) return s:match("[^/]+$") end,
+    StripExtension=function(s) return (s:gsub("%.mdl$","")) end,
+    Trim=function(s) return s:match("^%s*(.-)%s*$") end
+},{__index=string})
+function gm:DisguiseSourceVolume() return 55000 end
+local catalog=gm:BuildSelectorCatalog()
+assert(#catalog==2)
+for _,item in ipairs(catalog) do
+    assert(item.lore:find("%a") and not item.lore:find("\n") and not item.lore:find("prop_physics"), item.lore)
+    assert(item.health==200 and item.weight=="85 kg" and item.source:GetModel()==item.model)
+    assert(item.material==(item.model==stove and "Map prop material" or "Metal"))
+end
+print("PASS selector feature toggle, stale offers, replacement, reset, remaining changes and map prop details")

@@ -223,14 +223,11 @@ local function place(item, x, y, w, h)
     item:SetSize(w, h)
 end
 
-function GM:AddPlayerModels(frame, controls, tab)
+function GM:AddPlayerModelsTab(frame)
     if not self:FeatureEnabled("models") then return end
-    local panel = vgui.Create("DPanel", controls)
+    local tabs = frame.tabs
+    local panel = vgui.Create("DPanel", tabs)
     frame.models = panel
-    panel.controls, panel.tab = controls, tab
-    panel:Dock(TOP)
-    panel:DockMargin(2, 4, 4, 4)
-    panel:SetTall(242)
     panel.title = label(panel, "Hunter model", true)
     panel.status = label(panel, "")
     panel.status:SetContentAlignment(6)
@@ -286,26 +283,30 @@ function GM:AddPlayerModels(frame, controls, tab)
         prop:SetBool(value)
     end
     panel.detail = label(panel, "Before copying a prop and after a reset.")
-    function panel:PerformLayout(w)
+    function panel:PerformLayout(w, h)
+        -- Keep the preview in portrait orientation, even in a short window.
+        local previewW = math.floor(math.min(w * 0.4, (h-60) * 0.9))
+        local left = previewW + 20
         place(self.title, 12, 4, 136, 22)
         place(self.status, 152, 4, w-164, 22)
-        place(self.preview, 8, 30, 158, 176)
-        place(self.caption, 8, 210, 158, 24)
-        place(self.search, 176, 30, w-250, 24)
+        place(self.preview, 8, 30, previewW, h-60)
+        place(self.caption, 8, h-28, previewW, 22)
+        place(self.search, left, 30, w-left-74, 24)
         place(self.clear, w-70, 30, 28, 24)
         place(self.reload, w-38, 30, 28, 24)
-        place(self.list, 176, 60, w-186, 108)
-        place(self.count, 176, 171, w-250, 22)
-        place(self.prev, w-70, 171, 28, 22)
-        place(self.next, w-38, 171, 28, 22)
-        place(self.prop, 176, 196, w-186, 20)
-        place(self.detail, 200, 216, w-210, 20)
+        place(self.list, left, 60, w-left-10, h-136)
+        place(self.count, left, h-72, w-left-74, 22)
+        place(self.prev, w-70, h-72, 28, 22)
+        place(self.next, w-38, h-72, 28, 22)
+        place(self.prop, left, h-46, w-left-10, 20)
+        place(self.detail, left+24, h-26, w-left-34, 20)
     end
 
-    local previous = frame.tabs.OnActiveTabChanged
-    function frame.tabs:OnActiveTabChanged(old, new)
+    panel.tab = tabs:AddSheet("Player Model", panel, "icon16/user_suit.png").Tab
+    local previous = tabs.OnActiveTabChanged
+    function tabs:OnActiveTabChanged(old, new)
         if previous then previous(self, old, new) end
-        if new == tab and not panel.catalog then request(panel) end
+        if new == panel.tab and not panel.catalog then request(panel) end
     end
 end
 
@@ -314,9 +315,7 @@ function GM:OpenPlayerModels()
         if not self:FeatureEnabled("models") or GetGlobalBool("InGamemodeVote", false) then return end
         self:ShowHelp()
         local panel = current()
-        if not panel then return end
-        self.PHMainMenu.tabs:SetActiveTab(panel.tab)
-        panel.controls:GetVBar():SetScroll(0)
+        if panel then self.PHMainMenu.tabs:SetActiveTab(panel.tab) end
     end)
 end
 

@@ -1,4 +1,4 @@
--- Lua 5.4. Drive the Controls panel without writing real client preferences.
+-- Lua 5.4. Drive the Player Model tab without writing real client preferences.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, ui, vars, handlers, commands, timers = {}, {}, {}, {}, {}, {}
 function gm:FeatureEnabled(key) assert(key=="models") return not self.disabled end
@@ -33,17 +33,15 @@ local function create(class, parent)
 end
 for name in ("SetFont SetDark SetIcon SetContentAlignment SetTextColor SetMouseInputEnabled SetKeyboardInputEnabled " ..
     "SetPlaceholderText SetUpdateOnType SetMultiSelect SetSortable SetHideHeaders SetHeaderHeight SetDataHeight " ..
-    "SetFOV SetLookAt SetCamPos SetTooltip Dock DockMargin AddColumn"):gmatch("%S+") do ui[name]=noop end
+    "SetFOV SetLookAt SetCamPos SetTooltip AddColumn"):gmatch("%S+") do ui[name]=noop end
 function ui:SetText(text) self.text=text end
 function ui:GetText() return self.text or "" end
 function ui:SetChecked(b) self.checked=b end
 function ui:SetVisible(b) self.hidden=not b end
 function ui:SetEnabled(b) self.enabled=b end
 function ui:SetScroll(n) self.scroll=n end
-function ui:GetVBar() return self end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:SetSize(w,h) self.w,self.h=w,h end
-function ui:SetTall(h) self.h=h end
 function ui:Clear() self.lines={} end
 function ui:GetLines() return self.lines end
 function ui:GetLine(i) return self.lines[i] end
@@ -63,6 +61,13 @@ function ui:GetEntity() return self end
 function ui:LookupSequence(name) assert(name=="idle_all_01") return 1 end
 function ui:ResetSequence(index) assert(index==1) end
 function ui:GetModelBounds() return {x=-16,y=-16,z=0},{x=16,y=16,z=72} end
+function ui:AddSheet(name,panel,icon)
+    assert(self.class=="DPropertySheet" and not self[name])
+    local sheet={Panel=panel,Tab=create("DTab",self),icon=icon}
+    self[name]=sheet
+    self.active=self.active or sheet.Tab
+    return sheet
+end
 function ui:SetActiveTab(tab)
     if self.active==tab then return end
     self:OnActiveTabChanged(self.active,tab)
@@ -74,13 +79,14 @@ function gm:ShowHelp()
     self.PHMainMenu=f
     f.tabs=create("DPropertySheet",f)
     function f.tabs:OnActiveTabChanged(old,new) self.last=new end
-    self:AddPlayerModels(f,create("DScrollPanel",f.tabs),create("DTab",f.tabs))
+    f.tabs:AddSheet("Controls",create("DScrollPanel",f.tabs),"icon16/keyboard.png")
+    self:AddPlayerModelsTab(f)
 end
 
 local packet, hooks = nil, {}
 local function read() return table.remove(packet,1) end
 local env=setmetatable({
-    GM=gm,GAMEMODE=gm,TOP=1,vgui={Create=create},Vector=noop,Color=noop,CreateClientConVar=convar,
+    GM=gm,GAMEMODE=gm,vgui={Create=create},Vector=noop,Color=noop,CreateClientConVar=convar,
     hook={Add=function(event,_,fn) hooks[event]=fn end},
     IsValid=function(v) return v and not v.removed end,RealTime=function() return clock end,
     GetGlobalBool=function(k) assert(k=="InGamemodeVote") return voting end,
@@ -115,18 +121,27 @@ commands.ph_models()
 handlers.PH_OpenModels()
 assert(not gm.PHMainMenu)
 gm:ShowHelp()
-assert(not gm.PHMainMenu.models and sent==0)
+assert(not gm.PHMainMenu.models and not gm.PHMainMenu.tabs["Player Model"] and sent==0)
 gm.PHMainMenu,gm.disabled=nil,false
 gm:ShowHelp()
 local p=gm.PHMainMenu.models
+local tabs=gm.PHMainMenu.tabs
+local sheet=tabs["Player Model"]
+assert(sheet.Panel==p and sheet.Tab==p.tab and sheet.icon=="icon16/user_suit.png")
+assert(tabs.active==tabs.Controls.Tab and tabs.active~=p.tab)
 assert(sent==0 and not p.prop.checked and previews==0 and writes==0)
+tabs:SetActiveTab(p.tab)
+assert(tabs.last==p.tab and sent==1 and p.pending)
+tabs:SetActiveTab(tabs.Controls.Tab)
 commands.ph_models()
+assert(tabs.active==p.tab)
+tabs:SetActiveTab(tabs.Controls.Tab)
 handlers.PH_OpenModels()
-assert(gm.PHMainMenu.tabs.last==p.tab and sent==1 and p.pending)
-for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
-    local width=math.min(size[1]-16,720)-32-16-6
-    p:PerformLayout(width,p.h)
-    assert(p.h+8<=284)
+assert(tabs.active==p.tab and tabs.last==p.tab and sent==1 and p.pending)
+local function checkLayout(width,height)
+    p:SetSize(width,height)
+    p:PerformLayout(width,height)
+    assert(p.list.h>=8*18 and p.preview.h>=200 and p.preview.w<p.preview.h and p.search.w>=260)
     for i,a in ipairs(p.children) do
         assert(a.x>=0 and a.y>=0 and a.w>0 and a.h>0 and a.x+a.w<=width and a.y+a.h<=p.h)
         for j=1,i-1 do
@@ -134,6 +149,15 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
             assert(a.x+a.w<=b.x or b.x+b.w<=a.x or a.y+a.h<=b.y or b.y+b.h<=a.y,"overlap")
         end
     end
+end
+checkLayout(592,284)
+local smallList,smallPreview=p.list.h,p.preview.w
+checkLayout(940,550)
+assert(p.list.h>smallList and p.preview.w>smallPreview)
+checkLayout(592,550)
+checkLayout(940,284)
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    checkLayout(math.min(size[1]-48,940),math.min(size[2]-196,550))
 end
 local addon={"Workshop [Scout]","models/workshop/scout.mdl"}
 chunk(false,true,{addon})

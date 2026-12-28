@@ -36,15 +36,24 @@ local function place(p, x, y, w, h)
     p:SetSize(w, h)
 end
 
-local function layout(f)
-    f.sw, f.sh = ScrW(), ScrH()
-    local w, h = math.min(792, f.sw-16), math.min(524, f.sh-144)
-    local bw, bh = w-16, h-112
-    f:SetSize(w, h)
-    f:Center()
-    place(f.aim, 12, 28, w-24, 17)
-    place(f.rules, 12, 45, w-24, 17)
-    place(f.body, 8, 68, bw, bh)
+local function layout(f, w, h)
+    local bw, bh
+    if f.frame then
+        -- The property sheet sizes its active page after the tab changes.
+        if w < 512 or h < 240 then return end
+        bw, bh = w, h-64
+        place(f.aim, 8, 3, w-16, 18)
+        place(f.body, 0, 24, bw, bh)
+    else
+        f.sw, f.sh = ScrW(), ScrH()
+        w, h = math.min(792, f.sw-16), math.min(524, f.sh-144)
+        bw, bh = w-16, h-112
+        f:SetSize(w, h)
+        f:Center()
+        place(f.aim, 12, 28, w-24, 17)
+        place(f.rules, 12, 45, w-24, 17)
+        place(f.body, 8, 68, bw, bh)
+    end
     place(f.heading, 8, 5, 172, 22)
     place(f.status, 184, 5, bw-262, 22)
     place(f.prev, bw-68, 5, 28, 22)
@@ -67,12 +76,13 @@ local function layout(f)
     place(f.remove, 8, h-36, 128, 28)
     place(f.motionLabel, 148, h-36, 48, 28)
     place(f.motionBox, 198, h-36, 160, 28)
-    place(f.place, w-228, h-36, 130, 28)
-    place(f.cancel, w-92, h-36, 84, 28)
+    place(f.place, w-(f.cancel and 228 or 138), h-36, 130, 28)
+    if f.cancel then place(f.cancel, w-92, h-36, 84, 28) end
 end
 
 local function current(f)
     return IsValid(f) and GAMEMODE.PHSprayMenu == f
+        and (not f.frame or GAMEMODE.PHMainMenu == f.frame)
 end
 
 local function missing(index)
@@ -227,7 +237,7 @@ end
 local function motionPicker(f)
     local saved = GAMEMODE:GetMenuPreference("sprayMotion", motion:GetString())
     f.motion = sprays.DefaultMotion
-    f.motionLabel = label(f, "Motion", true, true)
+    f.motionLabel = label(f, "Motion", true, not f.frame)
     f.motionBox = vgui.Create("DComboBox", f)
     f.motionBox:SetSortItems(false)
     for index, name in ipairs(sprays.Motions) do
@@ -255,18 +265,20 @@ local function submit(f, remove)
     if remove then sprays.Remove() else sprays.Place(f.index, f.tint, f.motion) end
 end
 
-local function open(self)
-    if not self:FeatureEnabled("sprays") or GetGlobalBool("InGamemodeVote", false) then return end
-    if IsValid(self.PHSprayMenu) then self.PHSprayMenu:MakePopup() return self.PHSprayMenu end
-    local f = vgui.Create("DFrame")
-    self.PHSprayMenu = f
+local function build(f)
+    GAMEMODE.PHSprayMenu = f
     f.untilTime, f.tint = 0, savedColor()
-    f:SetSkin("Default")
-    f:SetScreenLock(true)
-    f:SetTitle("Moving Sprays")
-    f:SetIcon("icon16/paintbrush.png")
-    f.aim = label(f, "Aim at a nearby wall or floor before opening this menu.", true, true)
-    f.rules = label(f, "Everyone sees your spray until the round ends. A new spray replaces your previous one.", false, true)
+    if f.frame then
+        f.aim = label(f, "Aim at a nearby wall or floor. Everyone sees your spray until you replace it or the round ends.")
+    else
+        f:SetSkin("Default")
+        f:SetScreenLock(true)
+        f:SetTitle("Moving Sprays")
+        f:SetIcon("icon16/paintbrush.png")
+        f.aim = label(f, "Aim at a nearby wall or floor before opening this menu.", true, true)
+        f.rules = label(f, "Everyone sees your spray until the round ends. A new spray replaces your previous one.", false, true)
+        f.cancel = button(f, "Close", "cross", function() f:Close() end)
+    end
     f.body = vgui.Create("DPanel", f)
     gallery(f)
     f.status = label(f.body, "")
@@ -274,7 +286,6 @@ local function open(self)
     f.remove = button(f, "Remove mine", "delete", function() submit(f, true) end)
     motionPicker(f)
     f.place = button(f, "Place spray", "paintbrush", function() submit(f, false) end)
-    f.cancel = button(f, "Close", "cross", function() f:Close() end)
     function f:RefreshCatalog()
         if not current(self) then return end
         local saved, index = GAMEMODE:GetMenuPreference("sprayDesign", design:GetString()), 1
@@ -291,7 +302,8 @@ local function open(self)
         local pending = self.pending
         self.pending = nil
         if action == 1 and pending then
-            self:Close()
+            -- A delayed reply should never dismiss a different F1 page.
+            if not self.frame or self.frame.tabs:GetActiveTab() == self.tab then self:Close() end
             notification.AddLegacy("Spray placed.", NOTIFY_GENERIC, 2)
             return
         end
@@ -305,9 +317,10 @@ local function open(self)
     f.OnRemove = f.OnClose
     local think = f.Think
     function f:Think()
-        think(self)
+        if think then think(self) end
+        if not current(self) then return end
         if GetGlobalBool("InGamemodeVote", false) then self:Close() return end
-        if self.sw ~= ScrW() or self.sh ~= ScrH() then layout(self) end
+        if not self.frame and (self.sw ~= ScrW() or self.sh ~= ScrH()) then layout(self) end
         if self.pending and RealTime() >= self.untilTime then
             self:SprayStatus(3, "No response. Try again.")
             sprays.Request()
@@ -315,11 +328,53 @@ local function open(self)
         refreshPersonal(self)
         update(self)
     end
-    layout(f)
     f:RefreshCatalog()
-    f:MakePopup()
+    if f.frame then
+        f.PerformLayout = layout
+        f:InvalidateLayout()
+    else
+        layout(f)
+        f:MakePopup()
+    end
     sprays.Request()
     return f
+end
+
+function GM:AddSpraysTab(frame)
+    if frame.joining or not self:FeatureEnabled("sprays") then return end
+    -- Keep a single owner for catalog updates and placement replies.
+    local picker = self.PHSprayMenu
+    if IsValid(picker) and not picker.frame then picker:Close() end
+    local tabs = frame.tabs
+    local panel = vgui.Create("DPanel", tabs)
+    frame.sprays, panel.frame = panel, frame
+    panel.tab = tabs:AddSheet("Moving Sprays", panel, "icon16/paintbrush.png").Tab
+    function panel:Close()
+        if not current(self) then return end
+        self:OnClose()
+        -- Disabling sprays rebuilds the F1 pages without closing the menu.
+        if GAMEMODE:FeatureEnabled("sprays") then frame:Close() end
+    end
+    local previous = tabs.OnActiveTabChanged
+    function tabs:OnActiveTabChanged(old, new)
+        if previous then previous(self, old, new) end
+        if new == panel.tab and not panel.body and GAMEMODE.PHMainMenu == frame
+            and GAMEMODE:FeatureEnabled("sprays") then build(panel) end
+    end
+end
+
+local function open(self)
+    if not self:FeatureEnabled("sprays") or GetGlobalBool("InGamemodeVote", false) then return end
+    local frame = self.PHMainMenu
+    if IsValid(frame) then
+        if not IsValid(frame.sprays) then return end
+        frame.tabs:SetActiveTab(frame.sprays.tab)
+        frame:MakePopup()
+        return frame.sprays
+    end
+    local picker = self.PHSprayMenu
+    if IsValid(picker) and not picker.frame then picker:MakePopup() return picker end
+    return build(vgui.Create("DFrame"))
 end
 
 function GM:OpenSprays()

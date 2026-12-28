@@ -109,6 +109,16 @@ All 91 checks passed on the isolated dedicated server. The exact ceiling from th
 | [Hunters](../tests/hunter_server.lua) | 21 | Held movement and attack inputs through hiding and checked weapons and damage after release. |
 | [Multiplayer](../tests/multiplayer.lua) | 39 | Removed both Props during setup. Hunters waited as observers without a lingering freeze or damage protection. The same round retried with one team swap and no extra score. |
 
+### F1 and Prop Selector checks
+
+On an isolated Garry's Mod listen server, the welcome screen showed three tabs. After team selection, all nine host tabs fit at 640×480, 1280×720 and 1920×1080. The smallest layout used shorter labels. Opening F1 alone left both catalogs idle. Player Model loaded 87 choices on first use. Moving Sprays opened in F1 and as a standalone picker. Switching back to Controls hid both pickers. The Roll the Dice tab and button showed matching dice.
+
+The default tab fade left the old page visible while the model preview rendered at full opacity. F1 now switches tabs immediately. At 1920×1080, the first rendered frame after switching from Controls to Player Model and back showed only the selected page at full opacity. To retest, load the model list first and capture each direction in the first `PostRender` after switching.
+
+To reproduce the Prop details check, use a map with `models/props_wasteland/kitchen_stove002a.mdl` as a physics prop. The test substituted this model on an existing stove in memory on a local copy of `ph_office`. No map file changed. Search for `stove002a` as a living Prop and right-click the result. The test showed 200 HP, map prop material, 85 kg, the flavor text and model path without a second physics description.
+
+Run `lua tests/main_menu.lua`, `lua tests/player_models_client.lua`, `lua tests/spray_menu.lua`, `lua tests/selector_features.lua` and `lua tests/selector_client.lua` for the corresponding menu and catalog checks.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.

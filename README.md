@@ -34,14 +34,16 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hi
 The welcome screen opens when you join. Select **Choose Team** or close the window to continue to team selection. Press **F1** during play to reopen the menu. Closing it now returns you to the game.
 
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
-- **Controls** lets you choose a [player model](#player-models), [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands.
+- **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
 - **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects, Hunter accessories and [chat tags](#chat-tags).
+- **[Player Model](#player-models)** lets you preview and choose your Hunter model and decide whether to use it as an undisguised Prop.
+- **[Moving Sprays](#moving-sprays)** lets you choose artwork, preview its color and motion, and place or remove your spray.
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
 - **[Taunt access](#taunt-access)** lets the host and superadmins manage manual and automatic sounds across maps.
 
-From **F1**, choose **Change Team** or request a [map vote](#map-voting) when the server has a choice of maps. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
+On small screens, hover over a shortened tab name to see the full name. From **F1**, choose **Change Team** or request a [map vote](#map-voting) when the server has a choice of maps. During a round, living Hunters and Props can open **Taunts**. Living Props can also open the **Prop Selector**.
 
 Run `lua tests/main_menu.lua` with Lua 5.4 to check the welcome screen, menu actions, timing and team picker handoff.
 
@@ -65,7 +67,7 @@ Run `lua tests/preferences.lua` and `lua tests/preferences_client.lua` with Lua 
 
 ### Player models
 
-After joining, open **F1 → Player model** to jump to the top of **Controls**. You can also type **!models** in chat or run `ph_models` in the console. Search by name or path and click a model to preview and select it. Changes apply on your next spawn.
+After joining, open **F1 → Player Model**. You can also type **!models** in chat or run `ph_models` in the console. Search by name or path and click a model to preview and select it. Changes apply on your next spawn.
 
 Hunters start with **Random (classic four)**, which picks Combine, Prison Guard, Elite or Police. Props start as Kleiner in a T-pose with arms extended to the sides and palms down. Check **Use my Hunter model as a Prop** to use your selection in the same pose. With Random, Props reuse your last Hunter model or draw one if needed. [Reset to default](docs/disguises.md#reset-to-default) always restores the model you started that life with.
 
@@ -371,7 +373,7 @@ Run `lua tests/chat_tags.lua` to check tag order, role changes, native chat mark
 
 The 15 stock logos come from Garry's Mod. The personal spray slot updates when your own file becomes available, even if the picker is already open.
 
-Aim at a flat wall or floor within 192 units. Press **G** or open **F1 → Moving Sprays**, choose artwork, then click **Place spray**. You can also use **!mspray**, **!movingspray** or the console command `ph_sprays`.
+Aim at a flat wall or floor within 192 units. Open **F1 → Moving Sprays**, choose artwork, then click **Place spray**. For quick access outside F1, press **G**, type **!mspray** or **!movingspray** in chat, or run `ph_sprays` in the console.
 
 Choose **My GMod spray** to use the image set in Garry's Mod under **Options → Multiplayer**, or pick one of the 15 stock logos. Use the color mixer or enter RGB values to tint the image. Alpha controls opacity from 0 (invisible preview) to 255 (full opacity). Set it above zero before placing. **Reset color** restores white and full opacity. Your [player preferences](#player-preferences) include the design, tint and opacity.
 

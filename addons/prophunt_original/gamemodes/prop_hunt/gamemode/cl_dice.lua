@@ -99,6 +99,18 @@ local function choices(panel, side, dice)
     end
 end
 
+-- Use the stock 16px square for the die's bevel. DTab fades its DImage
+-- when inactive, so draw the five pips with the same opacity.
+local dieFace = "icon16/shape_square.png"
+local function paintPips(self)
+    surface.SetDrawColor(26, 57, 106, self:GetImageColor().a)
+    surface.DrawRect(4, 4, 2, 2)
+    surface.DrawRect(10, 4, 2, 2)
+    surface.DrawRect(7, 7, 2, 2)
+    surface.DrawRect(4, 10, 2, 2)
+    surface.DrawRect(10, 10, 2, 2)
+end
+
 function GM:AddDiceTab(frame)
     local dice = self.PHDice
     local panel = vgui.Create("DPanel", frame.tabs)
@@ -115,7 +127,8 @@ function GM:AddDiceTab(frame)
     panel.status = label(panel, "", true)
     panel.roll = vgui.Create("DButton", panel)
     panel.roll:SetText("Roll the Dice")
-    panel.roll:SetIcon("icon16/controller.png")
+    panel.roll:SetIcon(dieFace)
+    if IsValid(panel.roll.m_Image) then panel.roll.m_Image.PaintOver = paintPips end
     function panel:PerformLayout(w, h)
         place(self.title, 12, 4, w-218, 24)
         place(self.shortcuts, w-206, 4, 194, 24)
@@ -138,5 +151,6 @@ function GM:AddDiceTab(frame)
         frame:Close()
         RunConsoleCommand("ph_rtd")
     end
-    panel.tab = frame.tabs:AddSheet("Roll the Dice", panel, "icon16/controller.png").Tab
+    panel.tab = frame.tabs:AddSheet("Roll the Dice", panel, dieFace).Tab
+    if IsValid(panel.tab.Image) then panel.tab.Image.PaintOver = paintPips end
 end

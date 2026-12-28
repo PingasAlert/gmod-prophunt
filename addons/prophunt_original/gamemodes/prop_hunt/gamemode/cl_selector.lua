@@ -171,6 +171,11 @@ local function modelPreview(parent, rotate)
     return preview
 end
 
+-- The map icon already marks the source. Use the same title in both views.
+local function displayName(data)
+    return (data.name:gsub("^Map Prop:%s*", ""):gsub("^Prop:%s*", ""))
+end
+
 local function showInfo(data)
     if IsValid(details) then details:Close() end
     details = window("Prop details", 300, 340)
@@ -214,7 +219,7 @@ local function showInfo(data)
         lbl:SetWrap(true)
         lbl:SetAutoStretchVertical(true)
     end
-    line(data.name, "DermaLarge")
+    line(displayName(data), "DermaLarge")
     local stats = vgui.Create("Panel", scroll)
     stats:Dock(TOP)
     stats:DockMargin(0, 0, 6, 8)
@@ -232,10 +237,6 @@ local function showInfo(data)
     end)
     path:Dock(TOP)
     path:SetTall(24)
-end
-
-local function displayName(data)
-    return (data.name:gsub("^Map Prop:%s*", ""):gsub("^Prop:%s*", ""))
 end
 
 local function fitName(name, width)

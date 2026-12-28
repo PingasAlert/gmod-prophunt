@@ -46,7 +46,10 @@ end
 function ui:SetEnabled(on) self.disabled=not on end
 function ui:IsEnabled() return not self.disabled end
 function ui:SetVisible(on) self.hidden=not on end
-function ui:SetIcon(icon) self.icon=icon end
+function ui:SetIcon(icon)
+    self.icon=icon
+    if self.class=="DButton" and icon and not self.m_Image then self.m_Image=create("DImage",self) end
+end
 function ui:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
 function ui:SetSize(x,y) self.w,self.h=x,y end
 function ui:SetWide(x) self.w=x end
@@ -57,12 +60,20 @@ function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 function ui:SetParent(parent) self.parent=parent end
 function ui:GetActiveTab() return self.active end
-function ui:AddSheet(name,panel)
+function ui:SetFadeTime(seconds) self.fadeTime=seconds end
+function ui:SetTooltip(text) self.tooltip=text end
+function ui:GetItems() return self.items end
+function ui:AddSheet(name,panel,icon)
     panel.parent=self
     self[name]=panel
     local tab=create("DTab",self)
+    tab:SetText(name)
+    if icon then tab.Image=create("DImage",tab) end
     self.active=self.active or tab
-    return {Name=name,Panel=panel,Tab=tab}
+    local sheet={Name=name,Panel=panel,Tab=tab}
+    self.items=self.items or {}
+    table.insert(self.items,sheet)
+    return sheet
 end
 function ui:SetActiveTab(tab)
     if self.active==tab then return end
@@ -71,7 +82,7 @@ function ui:SetActiveTab(tab)
 end
 local function noop() end
 for method in ("SetTitle SetTextInset SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
-    "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding SetFadeTime SetTooltip " ..
+    "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding " ..
     "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
     "SetPlaceholderText SetUpdateOnType SetMultiSelect SetSortable SetHideHeaders SetHeaderHeight " ..
     "SetDataHeight AddColumn SetChecked"):gmatch("%S+") do ui[method]=noop end
@@ -110,7 +121,11 @@ local function newClient()
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
     function gm:ShowMapVote() record("ballot") end
     function gm:RequestTauntMenu() record("taunt request") end
-    function gm:OpenSprays() record("sprays") end
+    function gm:AddSpraysTab(frame)
+        assert(not frame.joining and self:FeatureEnabled("sprays"))
+        frame.sprays=create("DPanel",frame.tabs)
+        frame.sprays.tab=frame.tabs:AddSheet("Moving Sprays",frame.sprays,"icon16/paintbrush.png").Tab
+    end
     local env=setmetatable({
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         hook={Add=function(event,name,listener)
@@ -155,7 +170,7 @@ local function newClient()
             LookupKeyBinding=noop,IsKeyDown=noop,
             LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2",
             ["+jump"]="j",["+attack"]="pgup",["+attack2"]="pgdn"})[k] end},
-        surface={PlaySound=noop},util={ToMinutesSeconds=clock},
+        surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*6,14 end},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
     assert(loadfile(root.."cl_keybinds.lua","t",env))()
@@ -185,8 +200,15 @@ local function refresh(gm,dt)
     now=now+(dt or 2)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
+    assert(f.tabs.fadeTime==0, "a tab crossfade can draw the 3D model over Controls")
     checkRow(f,f.mapIcon,f.map,f.playerIcon,f.players,f.timeIcon,f.clock)
-    checkRow(f,f.host,f.spraysButton,f.modelsButton)
+    checkRow(f,f.host)
+    local width=11
+    for _,sheet in ipairs(f.tabs:GetItems()) do
+        assert(sheet.Tab.tooltip==sheet.Name)
+        width=width+#sheet.Tab:GetText()*6+31
+    end
+    assert(width<=f.tabs.w,"tabs exceed the available width")
     checkRow(f,f.shortcut,f.vote,f.classButton,f.selector,f.taunts,f.teams,f.cancel)
     return f
 end
@@ -201,7 +223,7 @@ for _,close in ipairs({true,false}) do
     assert(refresh(gm)==f and f.joining and f.teams:GetText()=="Choose Team")
     gm:OpenPointsShop()
     gm:OpenPlayerModels()
-    assert(gm.PHMainMenu==f and not f.shop and not f.models and not f.modelsButton)
+    assert(gm.PHMainMenu==f and not f.shop and not f.models and not f.sprays and #f.tabs:GetItems()==3)
     assert(not visible(f.vote) and not visible(f.cancel) and not visible(f.taunts) and not f.dice)
     expect("")
     if close then f:Close() else f.teams:DoClick() end
@@ -216,11 +238,12 @@ for _,close in ipairs({true,false}) do
     assert(#f.shop.categories==5 and f.shop.categories[1].icon=="icon16/tick.png" and f.shop.category.slot=="badge")
     assert(f.shop.categories[5]:GetText()=="Chat tags")
     assert(#f.dice.rows==0 and not f.dice.roll:IsEnabled())
-    assert(f.models==f.tabs.Controls.children[1] and not f.models.pending)
-    f.modelsButton:DoClick()
+    assert(#f.tabs:GetItems()==7 and f.models==f.tabs["Player Model"] and not f.models.pending)
+    assert(f.sprays==f.tabs["Moving Sprays"] and not f.spraysButton and not f.modelsButton)
+    assert(f.models.parent==f.tabs and f.sprays.parent==f.tabs)
     f.tabs.Controls.scroll=120
     gm:OpenPlayerModels()
-    assert(f.tabs.active==f.models.tab and f.tabs.Controls.scroll==0 and f.models.pending)
+    assert(f.tabs.active==f.models.tab and f.tabs.Controls.scroll==120 and f.models.pending)
     expect("PH_RequestModels")
     if close then f.cancel:DoClick() else f.teams:DoClick() end
     assert(not valid(f))
@@ -228,9 +251,10 @@ for _,close in ipairs({true,false}) do
     gm:ShowHelp()
     f=refresh(gm)
     assert(f.binders.sprays:GetText()=="G")
-    f.spraysButton:DoClick()
-    expect("sprays")
-    assert(not valid(f))
+    f.tabs:SetActiveTab(f.sprays.tab)
+    assert(refresh(gm)==f and f.tabs.active==f.sprays.tab and not f.models.pending)
+    expect("")
+    f:Close()
 end
 
 -- F2 can preempt the welcome window. A vote must instead suppress both menus.
@@ -380,14 +404,17 @@ gm:ShowHelp()
 f=refresh(gm)
 local settings=assert(f.settings)
 assert(valid(f.tauntAccess) and valid(f.dice) and valid(f.shop))
-f.modelsButton:DoClick()
+assert(#f.tabs:GetItems()==9)
+f.tabs:SetActiveTab(f.models.tab)
 assert(f.tabs.active==f.models.tab and f.models.pending)
 expect("PH_RequestModels")
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=table.unpack(size)
     assert(refresh(gm,0).settings==settings and valid(settings))
-    assert(f.rulesTab:GetText()==(w==640 and "Rules" or "Server rules"))
-    assert(settings.tab:GetText()==(w==640 and "Settings" or "Server settings"))
+    assert(f.tabs:GetActiveTab()==f.models.tab)
+    assert(f.models.tab:GetText()==(w<=800 and "Model" or "Player Model"))
+    assert(f.sprays.tab:GetText()==(w<=800 and "Sprays" or "Moving Sprays"))
+    assert(settings.tab:GetText()==(w<=800 and "Settings" or "Server settings"))
 end
 local access=f.tauntAccess
 settings.requested,settings.pending,settings.requestID=true,true,17
@@ -413,6 +440,24 @@ assert(not refresh(gm).settings)
 -- The Dice tab is public and uses the same choices as the server. The roll
 -- action checks current state again when clicked, even between refreshes.
 local d=gm.PHMainMenu.dice
+-- The stock square becomes a die on both controls. Inactive tabs fade the
+-- pips with the image, while the action button stays at full opacity.
+local function checkDie(image,alpha)
+    local pips={}
+    function image:GetImageColor() return {a=alpha} end
+    env.surface.SetDrawColor=function(_,_,_,a) assert(a==alpha) end
+    env.surface.DrawRect=function(x,y,width,height)
+        assert(x>=0 and y>=0 and x+width<=16 and y+height<=16)
+        pips[x*16+y]=true
+    end
+    image:PaintOver(16,16)
+    local count=0
+    for _ in pairs(pips) do count=count+1 end
+    assert(count==5)
+    env.surface.SetDrawColor,env.surface.DrawRect=nil,nil
+end
+checkDie(d.tab.Image,155)
+checkDie(d.roll.m_Image,255)
 assert(#d.rows==10 and d.rows[5].name:GetText()=="Padded Shell")
 assert(d.rows[7].name:GetText()=="Second Wind" and d.rows[7].role:GetText()=="Both")
 assert(d.rows[9].name:GetText()=="Featherweight" and d.rows[9].role:GetText()=="Props")
@@ -474,14 +519,12 @@ local full=gm.PHMainMenu
 gm:toggle("models",false)
 full:Think()
 local sprays=gm.PHMainMenu
-assert(not valid(full) and sprays.spraysButton and not sprays.modelsButton)
-checkRow(sprays,sprays.host,sprays.spraysButton)
+assert(not valid(full) and sprays.sprays and not sprays.models and not sprays.tabs["Player Model"])
 gm:toggle("models",true)
 gm:toggle("sprays",false)
 sprays:Think()
 local models=gm.PHMainMenu
-assert(models.modelsButton and not models.spraysButton and not models.binders.sprays)
-checkRow(models,models.host,models.modelsButton)
+assert(models.models and not models.sprays and not models.tabs["Moving Sprays"] and not models.binders.sprays)
 for _,name in ipairs({"dice","shop","taunts","selector","orbit","unstuck","flashlight"}) do
     gm:toggle(name,false)
 end

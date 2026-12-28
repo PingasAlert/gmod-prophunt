@@ -226,10 +226,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ### F1 menu and Prop Selector
 
-- [ ] Give Player Model its own F1 tab and move the picker out of Controls.
-- [ ] Give Moving Sprays its own F1 tab.
-- [ ] Use a dice icon for Roll the Dice that matches the stock Derma icons. Consider a custom icon if needed.
-- [ ] Review the extra “Detected as prop_physics…” line in Prop details on Kitchen Stove002a. Consider removing it while keeping the flavor text and stats.
+- [x] Give Player Model its own F1 tab and move the picker out of Controls.
+- [x] Prevent the 3D model preview from appearing over Controls during a tab switch.
+- [x] Give Moving Sprays its own F1 tab and keep quick access outside F1.
+- [x] Use a five-pip die on the Roll the Dice tab and button with the stock Derma bevel.
+- [x] Match Prop details titles to their cards and remove the redundant physics line for map props. Verify the flavor text, stats and model path on Kitchen Stove002a.
 
 ### Moving Sprays
 

@@ -18,7 +18,7 @@ function net.ReadUInt(bits) return assert(input[bits]) end
 function net.ReadData(n) assert(n==input[16]) return "compressed" end
 local models = {
     {id=42,name="Barrel",model="models/props_c17/oildrum001.mdl",weight="12 lbs",health=40,material="Metal",lore="Oil"},
-    {id=71,name="Pop can",model="models/props_junk/PopCan01a.mdl",weight="1 lb",health=1,material="Aluminum",lore="Soda"},
+    {id=71,name="Map Prop: Pop can",model="models/props_junk/PopCan01a.mdl",weight="1 lb",health=1,material="Aluminum",lore="Soda"},
     {id=65535,name="Anvil",model="models/anvil.mdl",weight="50 lbs",health=15,material="Metal",lore="Heavy"}
 }
 local function open(uses)
@@ -229,6 +229,8 @@ can:DoRightClick()
 local details=assert(find("DFrame"))
 assert(details~=frame and details.skin=="Default" and #sent==2, "details shouldn't spend a change")
 assert(find("DModelPanel").model==models[2].model)
+assert(find("DLabel","pop can"):GetParent()~=can and not find("DLabel","map prop:"),
+    "details should use the card title without the map prefix")
 find("DButton","copy model path"):DoClick()
 assert(clipboard==models[2].model and #sent==2 and valid(details),"copying a path is local")
 can:DoClick()

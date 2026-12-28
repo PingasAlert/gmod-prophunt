@@ -20,8 +20,8 @@ end
 
 local function page(tabs, name, icon)
     local scroll = vgui.Create("DScrollPanel", tabs)
-    local sheet = tabs:AddSheet(name, scroll, "icon16/" .. icon .. ".png")
-    return scroll, sheet.Tab
+    tabs:AddSheet(name, scroll, "icon16/" .. icon .. ".png")
+    return scroll
 end
 
 local function heading(parent, title, id)
@@ -146,8 +146,7 @@ local function addShortcuts(frame, controls)
 end
 
 local function addControls(frame, tabs, gm)
-    local controls, tab = page(tabs, "Controls", "keyboard")
-    if not frame.joining and gm:FeatureEnabled("models") then gm:AddPlayerModels(frame, controls, tab) end
+    local controls = page(tabs, "Controls", "keyboard")
     local function control(title, key)
         row(controls, title, 20):SetText(key)
     end
@@ -174,6 +173,9 @@ end
 
 local function addPages(frame, gm, previous)
     local tabs = vgui.Create("DPropertySheet", frame)
+    -- DModelPanel draws the 3D preview at its own alpha during a tab fade.
+    -- Switch pages atomically so the preview cannot cover another page.
+    tabs:SetFadeTime(0)
     frame.tabs = tabs
     local guide = page(tabs, "How to play", "book_open")
     heading(guide, "Hunters", TEAM_HUNTERS)
@@ -184,8 +186,7 @@ local function addPages(frame, gm, previous)
     frame.light = paragraph(guide, "")
 
     addControls(frame, tabs, gm)
-    local rules, rulesTab = page(tabs, "Server rules", "server")
-    frame.rulesTab = rulesTab
+    local rules = page(tabs, "Server rules", "server")
     heading(rules, "Round timing")
     frame.duration = row(rules, "Total round time", 20)
     frame.hide = row(rules, "Hiding time", 20)
@@ -203,6 +204,8 @@ local function addPages(frame, gm, previous)
     if not frame.joining then
         if gm:FeatureEnabled("dice") then gm:AddDiceTab(frame) end
         if gm:FeatureEnabled("shop") then gm:AddShopTab(frame) end
+        if gm:FeatureEnabled("models") then gm:AddPlayerModelsTab(frame) end
+        if gm:FeatureEnabled("sprays") then gm:AddSpraysTab(frame) end
     end
     if not frame.joining and gm:CanEditServerSettings() then
         -- A visited admin tab already requested its data. Keep its live
@@ -275,18 +278,6 @@ local function canVote(pl)
 end
 
 local function addActions(frame, gm)
-    if not frame.joining and gm:FeatureEnabled("sprays") then
-        frame.spraysButton = button(frame, "Moving Sprays", "paintcan", function()
-            if gm.PHMainMenu ~= frame or not gm:FeatureEnabled("sprays") then return end
-            frame:Close()
-            gm:OpenSprays()
-        end)
-    end
-    if frame.models then
-        frame.modelsButton = button(frame, "Player model", "user_suit", function()
-            if gm.PHMainMenu == frame then gm:OpenPlayerModels() end
-        end)
-    end
     frame.teams = button(frame, frame.joining and "Choose Team" or "Change Team", "group", function()
         frame:Close()
         if not frame.joining then gm:ShowTeam() end
@@ -322,22 +313,35 @@ local function place(panel, x, y, w, h)
     panel:SetSize(w, h)
 end
 
+local shortNames = {
+    ["How to play"] = "Guide", Controls = "Keys", ["Server rules"] = "Rules",
+    ["Roll the Dice"] = "RTD", ["Points Shop"] = "Shop", ["Player Model"] = "Model",
+    ["Moving Sprays"] = "Sprays", ["Server settings"] = "Settings", ["Taunt access"] = "Access"
+}
+
+local function fitTabs(tabs)
+    -- Account for the enabled features and the two extra admin tabs.
+    local items = tabs:GetItems()
+    local width = 11 -- 3px margins and no overlap after the last tab
+    surface.SetFont("DermaDefault")
+    for _, item in ipairs(items) do
+        -- Stock DTab uses a 16px icon, 20px padding and 5px overlap.
+        width = width + surface.GetTextSize(item.Name) + 31
+    end
+    local compact = width > tabs:GetWide()
+    for _, item in ipairs(items) do
+        item.Tab:SetText(compact and shortNames[item.Name] or item.Name)
+        item.Tab:SetTooltip(item.Name)
+    end
+end
+
 local function layout(frame)
     frame.screenW, frame.screenH = ScrW(), ScrH()
-    local w = math.min(720, frame.screenW-16)
-    local h = math.min(458, frame.screenH-20)
+    local w = math.min(frame.joining and 720 or 960, frame.screenW-16)
+    local h = math.min(frame.joining and 458 or 640, frame.screenH-20)
     frame:SetSize(w, h)
     frame:Center()
-    local right = w-12
-    if frame.modelsButton then
-        place(frame.modelsButton, right-124, 30, 124, 28)
-        right = right-130
-    end
-    if frame.spraysButton then
-        place(frame.spraysButton, right-132, 30, 132, 28)
-        right = right-138
-    end
-    place(frame.host, 14, 27, right-18, 34)
+    place(frame.host, 14, 27, w-28, 34)
     place(frame.mapIcon, 14, 66, 16, 16)
     place(frame.map, 36, 64, w-344, 20)
     place(frame.playerIcon, w-295, 66, 16, 16)
@@ -345,15 +349,7 @@ local function layout(frame)
     place(frame.timeIcon, w-153, 66, 16, 16)
     place(frame.clock, w-131, 64, 124, 20)
     place(frame.tabs, 8, 94, w-16, h-138)
-    -- Hosts and superadmins have two extra tabs. Keep all seven visible
-    -- on narrow screens without shortening the public menu for everyone.
-    if frame.settings then
-        local compact = w < 680
-        frame.rulesTab:SetText(compact and "Rules" or "Server rules")
-        frame.rulesTab:SetTooltip("Server rules")
-        frame.settings.tab:SetText(compact and "Settings" or "Server settings")
-        frame.settings.tab:SetTooltip("Server settings")
-    end
+    fitTabs(frame.tabs)
     place(frame.shortcut, 12, h-36, w-188, 28)
     place(frame.cancel, w-92, h-36, 84, 28)
     place(frame.teams, frame.joining and w-162 or w-222, h-36, frame.joining and 154 or 124, 28)

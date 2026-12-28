@@ -29,7 +29,7 @@ local function create(class, parent)
     return item
 end
 for method in ("SetFont SetIcon SetDark SetBright SetSkin SetTitle SetTooltip SetScreenLock " ..
-    "SetContentAlignment MakePopup Center Think"):gmatch("%S+") do ui[method]=noop end
+    "SetContentAlignment MakePopup Center Think InvalidateLayout"):gmatch("%S+") do ui[method]=noop end
 function ui:SetText(t) self.text=t end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:SetSize(w,h) self.w,self.h=w,h end
@@ -286,4 +286,73 @@ assert(vars.ph_spray_color.value=="invalid color")
 f.reset:DoClick()
 assert(account.sprayColor=="255 255 255 255" and vars.ph_spray_color.value==account.sprayColor)
 assert(account.sprayMotion=="Slide" and account.sprayDesign=="art70" and updates==before+1)
-print("PASS spray galleries, motion previews and preferences, RGBA, resize, placement, removal, cooldown and recovery")
+
+-- F1 builds the shared picker on first visit. Derma fires the change
+-- callback before it switches the active tab or sizes its new panel.
+local function mainMenu()
+    local frame=create("DFrame")
+    gm.PHMainMenu=frame
+    local tabs=create("DPropertySheet",frame)
+    frame.tabs=tabs
+    tabs.guide, tabs.changes={}, 0
+    tabs.active=tabs.guide
+    function tabs:AddSheet(title,panel,icon)
+        assert(title=="Moving Sprays" and panel==frame.sprays and icon=="icon16/paintbrush.png")
+        return {Tab={}}
+    end
+    function tabs:GetActiveTab() return self.active end
+    function tabs:OnActiveTabChanged() self.changes=self.changes+1 end
+    function tabs:SetActiveTab(tab)
+        if self.active==tab then return end
+        self:OnActiveTabChanged(self.active,tab)
+        self.active=tab
+    end
+    function frame:OnClose() gm.PHMainMenu=nil end
+    function frame:OnRemove()
+        local panel=self.sprays
+        if panel and panel.OnRemove then panel:OnRemove() end
+    end
+    gm:AddSpraysTab(frame)
+    return frame, tabs, frame.sprays
+end
+local syncs, prefs=#calls,writes
+local frame, tabs, panel=mainMenu()
+assert(f.removed and not gm.PHSprayMenu and not panel.body and #calls==syncs)
+assert(panel.class=="DPanel" and panel.tab and tabs.active==tabs.guide)
+tabs:SetActiveTab(panel.tab)
+assert(gm.PHSprayMenu==panel and not panel.cancel and tabs.changes==1)
+assert(#calls==syncs+1 and calls[#calls]=="sync" and writes==prefs)
+assert(panel.index==70 and panel.motionBox.text=="Slide")
+for _,size in ipairs({{592,284},{680,290},{940,550}}) do
+    panel:SetSize(size[1],size[2])
+    panel:PerformLayout(panel.w,panel.h)
+    panel:Think()
+    check(panel)
+    assert(panel.mixer.h>=(panel.mixer.palette and 175 or 92) and panel.mixer.w>=225)
+    assert(panel.remove.y>panel.body.y+panel.body.h and panel.motionBox.x+panel.motionBox.w<panel.place.x)
+end
+panel.tiles[3]:DoClick()
+panel.mixer:SetColor(color(55,66,77,88))
+panel.motionBox:ChooseOptionID(3)
+panel.place:DoClick()
+assert(calls[#calls]=="place 67 55 66 77 88 Spin" and panel.pending)
+tabs:SetActiveTab(tabs.guide)
+panel:SprayStatus(1,"")
+assert(not panel.pending and not frame.removed and tabs.active==tabs.guide)
+assert(gm:OpenSprays()==panel and tabs.active==panel.tab and tabs.changes==3)
+assert(panel.index==67 and #calls==syncs+2 and writes==prefs+3)
+panel.place:DoClick()
+panel:SprayStatus(1,"")
+assert(frame.removed and not gm.PHMainMenu and not gm.PHSprayMenu)
+
+frame,tabs,panel=mainMenu()
+gm:OpenSprays()
+gm.disabled=true
+panel:Close()
+assert(not gm.PHSprayMenu and not frame.removed and not gm:OpenSprays())
+frame:Close()
+gm.disabled=false
+f=gm:OpenSprays()
+panel:OnRemove()
+assert(gm.PHSprayMenu==f and f.class=="DFrame" and f.index==67)
+print("PASS standalone and F1 spray galleries, motion previews and preferences, RGBA, resize, placement, removal, cooldown and recovery")
