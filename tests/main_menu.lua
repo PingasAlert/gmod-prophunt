@@ -30,6 +30,7 @@ local function create(class,parent)
 end
 function ui:Close() self.removed=true if self.OnClose then self:OnClose() end end
 function ui:Remove() self.removed=true end
+function ui:Clear() self.children={} end
 function ui:GetVBar() return self end
 function ui:SetScroll(offset) self.scroll=offset end
 function ui:MakePopup() self.popup=true end
@@ -60,6 +61,7 @@ function ui:GetX() return self.x end
 function ui:SetPos(x,y) self.x,self.y=x,y end
 function ui:Center() self:SetPos(math.floor((w-self.w)/2),math.floor((h-self.h)/2)) end
 function ui:SetParent(parent) self.parent=parent end
+function ui:GetPanel() return self.panel end
 function ui:GetActiveTab() return self.active end
 function ui:SetFadeTime(seconds) self.fadeTime=seconds end
 function ui:SetTooltip(text) self.tooltip=text end
@@ -69,6 +71,8 @@ function ui:AddSheet(name,panel,icon)
     panel.parent=self
     self[name]=panel
     local tab=create("DTab",self)
+    tab.panel=panel
+    function tab:DoClick() self.parent:SetActiveTab(self) end
     tab:SetText(name)
     if icon then tab.Image=create("DImage",tab) end
     self.active=self.active or tab
@@ -243,7 +247,9 @@ for _,close in ipairs({true,false}) do
     assert(refresh(gm)==f and not f.joining and not f.settings and f.teams:GetText()=="Change Team")
     assert(f.tabs["Roll the Dice"]==f.dice and f.dice.empty:IsVisible())
     assert(f.tabs["Points Shop"]==f.shop and #f.shop.rows==6 and not f.shop.requested)
-    assert(#f.shop.categories==5 and f.shop.categories[1].icon=="icon16/tick.png" and f.shop.category.slot=="badge")
+    assert(f.shop.sheet.class=="DPropertySheet" and f.shop.sheet.fadeTime==0)
+    assert(#f.shop.categories==5 and f.shop.sheet:GetActiveTab()==f.shop.categories[1] and f.shop.category.slot=="badge")
+    assert(f.shop.categories[4]:GetText()=="Cosmetics" and f.shop.categories[4]:GetPanel()~=f.shop.page)
     assert(f.shop.categories[5]:GetText()=="Chat tags")
     assert(#f.dice.rows==0 and not f.dice.roll:IsEnabled())
     assert(#f.tabs:GetItems()==7 and f.models==f.tabs["Player Model"] and not f.models.pending)

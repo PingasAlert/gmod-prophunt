@@ -256,11 +256,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 
 ### Points Shop
 
-- [ ] Replace the category buttons and active check mark with standard Derma tabs.
-- [ ] Review whether the existing Reload button is needed or the shop can refresh automatically.
-- [ ] Rename Accessories to Cosmetics. If more wearables are added, group hats and other items into subcategories.
-- [ ] Preview wearable items on the player's current model before purchase or equip.
-- [ ] Increase the duration of death effects and check how long other players can see them.
+- [x] Replace the category buttons and active check mark with standard Derma tabs.
+- [x] Refresh from server updates automatically and show Retry only if the account cannot be loaded.
+- [x] Rename Accessories to Cosmetics. Keep the existing hat slot and add subcategories if other wearable types are introduced.
+- [x] Preview hats on the Hunter model before purchase or equip.
+- [x] Extend death effects and [check their visibility from another player's screen](docs/phase6.md#points-shop-checks).
 
 ### Optional ideas to keep for review
 

@@ -25,9 +25,9 @@ shop.categories = {
         {id=12, name="Sparks", icon="icon16/lightning_go.png", price=50},
         {id=13, name="Bubbles", icon="icon16/water.png", price=75}
     }},
-    {slot="hat", name="Accessories", items={
+    {slot="hat", name="Cosmetics", items={
         {id=14, name="Traffic Cone", icon="icon16/error.png", price=40,
-            model="models/props_junk/trafficcone001a.mdl", scale=0.55, height=14},
+            model="models/props_junk/trafficcone001a.mdl", scale=0.55, height=15.5},
         {id=15, name="Watermelon", icon="icon16/sport_tennis.png", price=60,
             model="models/props_junk/watermelon01.mdl", scale=0.66, height=10},
         {id=16, name="Box Hat", icon="icon16/box.png", price=80,

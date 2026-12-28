@@ -152,6 +152,17 @@ The in-game checks used a Prop at 640×480 on a listen server and a Hunter at 12
 
 Run `lua tests/taunt_acts.lua`, `lua tests/taunt_animation.lua` and `lua tests/taunt_client.lua` for the permission, model, tab and playback checks.
 
+### Points Shop checks
+
+Use a disposable server and test balance for purchase checks. The dedicated test used one client and seven bots on `ph_office` at 1280×720, then reconnected at 1920×1080 after a server restart. A separate listen-server test covered 640×480.
+
+1. Open **F1 → Points Shop**. Check all five tabs, then select Traffic Cone in **Cosmetics**. Switch to Watermelon during purchase confirmation. The prompt should close without spending GPoints. Check that the model disappears on **Controls**.
+2. Confirm Box Hat once, remove it and equip it again. The test balance fell from 240 to 160 exactly once. The equipped hat, category and balance survived a server restart. A 15 GPoint reward then updated the open shop to 175 automatically.
+3. Check the preview when changing Hunter models. The cone fit check used Combine Elite, Citizen male 07, Police and Combine Soldier. The preview and in-world hat use the same height, scale and head bone.
+4. Observe nearby eliminations with each effect equipped. From about 163 units away the client received 25 confetti particles, 18 sparks and 14 bubbles from three different bots. Recorded particle lifetimes were 2.31–2.75, 1.53–1.89 and 2.01–2.50 seconds respectively. Confetti and bubbles were visible at 1.64 seconds and sparks at 1.14 seconds. These were bot eliminations observed by one client.
+
+Run `lua tests/shop_client.lua`, `lua tests/main_menu.lua`, `lua tests/shop_wearables.lua` and `lua tests/shop_death.lua` for tab layout, interrupted requests, visibility and cleanup. Run `lua tests/shop.lua` and `lua tests/shop_rewards.lua` for persistence and rewards.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.

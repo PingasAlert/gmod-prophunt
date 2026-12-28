@@ -37,6 +37,7 @@ function env.ClientsideModel(name, group)
     function m:SetNoDraw(b) self.hidden=b end
     function m:DrawShadow(b) self.shadow=b end
     function m:SetModelScale(s) self.scale=s end
+    function m:GetModelBounds() return vector(-10,-12,-16),vector(10,12,16) end
     function m:SetPos(v) self.pos=v end
     function m:SetAngles(v) self.angles=v end
     function m:SetupBones() self.ready=true end
@@ -208,4 +209,82 @@ for i=1,240 do
     for j=9,16 do assert(not hat(players[j])) end
 end
 assert(scans>0 and colors==1 and lookups==0, "unexpected work for unassigned cosmetics")
-print("PASS private Prop trails, Hunter visibility, beam taper and resets, head accessories and cleanup")
+
+-- A static rig and a private hat share the world placement logic. Calling
+-- the shop should never call any mutator on the local player or world hat.
+local open, hint, chosen = false, nil, "police"
+local combine, police = "models/player/combine_soldier.mdl", "models/player/police.mdl"
+local panel = {}
+env.vgui={Create=function(kind) assert(kind=="DModelPanel") return panel end}
+env.RealTime=function() return now end
+env.file={Exists=function(p) return p==combine or p==police end}
+env.util={GetModelInfo=function() return {} end}
+env.GetConVar=function(key)
+    assert(key=="ph_hunter_model")
+    return {GetString=function() return "" end}
+end
+env.player_manager={AllValidModels=function() return {police=police} end}
+function gm:GetMenuPreference(name) assert(name=="hunterModel") return chosen end
+function gm:FeatureEnabled(name) assert(name=="models") return not self.disabled end
+function panel:SetMouseInputEnabled(b) assert(not b) end
+function panel:SetKeyboardInputEnabled(b) assert(not b) end
+function panel:SetFOV(n) assert(n>0) end
+function panel:SetLookAt(v) self.focus=v end
+function panel:SetCamPos(v) self.camera=v end
+function panel:SetEntity(rig) self.rig=rig end
+function panel:GetEntity() return self.rig end
+function panel:SetModel(path)
+    local rig = actor(H)
+    rig.path, rig.groups = path, {}
+    function rig:LookupSequence(name) assert(name=="idle_all_01") return 12 end
+    function rig:ResetSequence(n) self.idle=n end
+    function rig:SetSkin(value) self.skin=value end
+    function rig:GetNumBodyGroups() return 2 end
+    function rig:SetBodygroup(i,v) self.groups[i]=v end
+    function rig:SetupBones() assert(self.idle==12) end
+    function rig:Remove() assert(not self.removed) self.removed=true end
+    self:SetEntity(rig)
+end
+function panel:OnRemove() if env.IsValid(self.rig) then self.rig:Remove() end end
+function hunter:GetModel() return combine end
+function hunter:GetSkin() return 2 end
+function hunter:GetBodygroup(i) return i+2 end
+function hunter:GetPlayerColor() return vector(0.2,0.6,1) end
+local preview = gm:CreateShopWearablePreview({},function() return open end,function(msg) hint=msg end)
+local function tick() now=now+0.3 preview:Think() end
+viewer=hunter
+preview:SetItem(cone)
+tick()
+assert(not preview:PreDrawModel() and not preview.rig, "loaded the preview behind another tab")
+open=true
+tick()
+local rig, hat1 = preview.rig, preview.hat
+assert(rig~=hunter and rig.path==combine and rig.skin==2 and rig.groups[0]==2 and rig.groups[1]==3)
+assert(rig:GetPlayerColor().x==0.2)
+assert(hint=="" and preview.focus.z>=62 and preview.camera.x>0 and preview:PreDrawModel())
+preview:PostDrawModel(rig)
+assert(hat1.pos.z==62+cone.height and hat1.scale==cone.scale and hat1.angles.y==85)
+open=false
+assert(not preview:PreDrawModel(),"preview drew during a tab transition")
+open=true
+preview:SetItem(gm.PHShop.items[15])
+tick()
+assert(hat1.removed and preview.rig==rig and preview.hat.name==gm.PHShop.items[15].model)
+viewer=prop
+tick()
+assert(rig.removed and preview.rig.path==police and not preview.rig.skin and hint=="")
+gm.PHModelCatalog={{key="police",path="models/missing.mdl"}}
+tick()
+assert(not preview.rig and hint=="Preview unavailable")
+chosen=""
+tick()
+assert(preview.rig.path==combine and hint=="Classic Hunter")
+local fallback, hat2 = preview.rig, preview.hat
+preview:SetItem({slot="hat", missing=true})
+assert(fallback.removed and hat2.removed and not preview:PreDrawModel() and hint=="Preview unavailable")
+preview:SetItem(cone)
+tick()
+local final, hat3 = preview.rig, preview.hat
+preview:OnRemove()
+assert(final.removed and hat3.removed, "shop preview leaked a client model")
+print("PASS private Prop trails, Hunter visibility, beam taper and resets, head accessories, player previews and cleanup")

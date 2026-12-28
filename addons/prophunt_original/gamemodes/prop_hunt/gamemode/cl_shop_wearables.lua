@@ -127,6 +127,28 @@ hook.Add("PostDrawTranslucentRenderables", "PH_ShopTrails", function(depth, skyb
     end
 end)
 
+local function headPosition(rig)
+    local bone = rig:LookupBone("ValveBiped.Bip01_Head1")
+    local matrix = bone and rig:GetBoneMatrix(bone)
+    if matrix then return matrix:GetTranslation() end
+end
+
+local function makeHat(item)
+    local model = ClientsideModel(item.model, RENDERGROUP_OPAQUE)
+    if not IsValid(model) then return end
+    model:SetNoDraw(true)
+    model:DrawShadow(false)
+    model:SetModelScale(item.scale, 0)
+    return model
+end
+
+local function drawHat(model, rig, head, item)
+    model:SetPos(head + Vector(0, 0, item.height))
+    model:SetAngles(Angle(0, rig:GetAngles().y, 0))
+    model:SetupBones()
+    model:DrawModel()
+end
+
 -- One hidden model per accessory is enough, even when several Hunters wear it.
 hook.Add("PostPlayerDraw", "PH_ShopHats", function(pl, flags)
     if flags and bit.band(flags, STUDIO_SHADOWDEPTHTEXTURE + STUDIO_SSAODEPTHTEXTURE) ~= 0 then return end
@@ -136,21 +158,115 @@ hook.Add("PostPlayerDraw", "PH_ShopHats", function(pl, flags)
     local viewer = LocalPlayer()
     if not IsValid(viewer) or not alive(pl) or not visibleHunter(pl, viewer)
         or not playing() or not released() then return end
-    local bone = pl:LookupBone("ValveBiped.Bip01_Head1")
-    local matrix = bone and pl:GetBoneMatrix(bone)
-    if not matrix then return end
+    local head = headPosition(pl)
+    if not head then return end
 
     local model = hats[item.id]
     if not IsValid(model) then
-        model = ClientsideModel(item.model, RENDERGROUP_OPAQUE)
-        if not IsValid(model) then return end
-        model:SetNoDraw(true)
-        model:DrawShadow(false)
-        model:SetModelScale(item.scale, 0)
+        model = makeHat(item)
+        if not model then return end
         hats[item.id] = model
     end
-    model:SetPos(matrix:GetTranslation() + Vector(0, 0, item.height))
-    model:SetAngles(Angle(0, pl:GetAngles().y, 0))
-    model:SetupBones()
-    model:DrawModel()
+    drawHat(model, pl, head, item)
 end)
+
+-- Outside the Hunter role the local player can be an invisible gib. Resolve
+-- the saved Hunter choice, using the server's catalog once it is available.
+local function savedPath(key, catalog)
+    if key == "" then return "models/player/combine_soldier.mdl" end
+    if not catalog then return player_manager.AllValidModels()[key] end
+    for _, entry in ipairs(catalog) do
+        if entry.key == key then return entry.path end
+    end
+end
+
+function GM:CreateShopWearablePreview(parent, isActive, onHint)
+    local preview = vgui.Create("DModelPanel", parent)
+    preview:SetMouseInputEnabled(false)
+    preview:SetKeyboardInputEnabled(false)
+    preview:SetFOV(34)
+
+    local function hint(text)
+        if preview.hint == text then return end
+        preview.hint = text
+        if onHint then onHint(text) end
+    end
+
+    local function loadRig(path)
+        if IsValid(preview:GetEntity()) then preview:GetEntity():Remove() end
+        preview:SetEntity(nil)
+        preview.head = nil
+        if not path or not file.Exists(path, "GAME") or not util.GetModelInfo(path) then return end
+        preview:SetModel(path)
+        local rig = preview:GetEntity()
+        if not IsValid(rig) then return end
+        local idle = rig:LookupSequence("idle_all_01")
+        if idle and idle >= 0 then rig:ResetSequence(idle) end
+        function rig:GetPlayerColor() return LocalPlayer():GetPlayerColor() end
+    end
+
+    -- This panel owns one rig and one hat. Never reposition or remove a
+    -- cached world model, even when previewing the currently equipped item.
+    function preview:SetItem(item)
+        if item and self.item == item then return end
+        if IsValid(self.hat) then self.hat:Remove() end
+        self.item, self.hat, self.nextRefresh = item, nil, 0
+        if not item or item.missing or item.slot ~= "hat" then
+            self.item, self.key = nil, nil
+            loadRig(nil)
+            hint(item and "Preview unavailable" or "")
+        end
+    end
+
+    local remove = preview.OnRemove
+    function preview:OnRemove()
+        if IsValid(self.hat) then self.hat:Remove() end
+        remove(self)
+    end
+
+    function preview:Think()
+        if not self.item or not isActive() or RealTime() < self.nextRefresh then return end
+        self.nextRefresh = RealTime() + 0.25
+        local pl = LocalPlayer()
+        local live = IsValid(pl) and pl:Team() == TEAM_HUNTERS
+        local key = live and pl:GetModel() or ""
+        if not live and GAMEMODE:FeatureEnabled("models") then
+            key = GAMEMODE:GetMenuPreference("hunterModel", GetConVar("ph_hunter_model"):GetString())
+        end
+        local catalog = GAMEMODE.PHModelCatalog
+        local rig = self:GetEntity()
+        if self.live ~= live or self.key ~= key or self.catalog ~= catalog or (rig and not IsValid(rig)) then
+            self.live, self.key, self.catalog = live, key, catalog
+            loadRig(live and key or savedPath(key, catalog))
+            rig = self:GetEntity()
+        end
+        if not IsValid(rig) then return hint("Preview unavailable") end
+        if live then
+            rig:SetSkin(pl:GetSkin())
+            for i = 0, rig:GetNumBodyGroups()-1 do rig:SetBodygroup(i, pl:GetBodygroup(i)) end
+        end
+        rig:SetupBones()
+        self.head = headPosition(rig)
+        if not self.head then return hint("Preview unavailable") end
+        if not IsValid(self.hat) then self.hat = makeHat(self.item) end
+        if not self.hat then return hint("Preview unavailable") end
+
+        local low, high = self.hat:GetModelBounds()
+        local top = self.item.height + high.z*self.item.scale
+        local width = math.max(high.x-low.x, high.y-low.y)*self.item.scale
+        local distance = math.max(44, top+20, width)*2
+        local focus = self.head + Vector(0, 0, math.max(0, (top-16)*0.5))
+        self:SetLookAt(focus)
+        self:SetCamPos(focus + Vector(distance, -distance*0.42, 6))
+        hint(key == "" and "Classic Hunter" or "")
+    end
+
+    function preview:LayoutEntity() end
+    function preview:PreDrawModel()
+        return self.head ~= nil and IsValid(self.hat) and isActive() or false
+    end
+    function preview:PostDrawModel(rig)
+        drawHat(self.hat, rig, self.head, self.item)
+    end
+    return preview
+end

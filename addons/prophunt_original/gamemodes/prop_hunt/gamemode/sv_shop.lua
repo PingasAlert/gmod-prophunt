@@ -130,7 +130,7 @@ local function save(pl, account, message)
         revision=account.revision, balance=account.balance, equipped=account.equipped, owned=ids
     })
     if not raw or not pl:SetPData(key, raw) then
-        send(pl, nil, "Could not save changes. Please reload the shop.")
+        send(pl, nil, "Could not save changes. Retry to check your items.")
         return false
     end
     applyEquipment(pl, account)

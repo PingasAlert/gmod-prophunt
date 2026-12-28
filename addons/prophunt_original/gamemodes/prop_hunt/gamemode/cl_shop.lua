@@ -4,7 +4,7 @@ local hints = {
     badge = "Your badge appears next to your name on the scoreboard.",
     trail = "Hunter trails show after release. Prop trails are private.",
     death = "An effect plays at the spot where you are eliminated.",
-    hat = "Accessories appear only on living Hunters after release.",
+    hat = "Select a hat to preview it. Only released Hunters wear hats.",
     tag = "Tags go before your name in chat. Staff tags are admin-only."
 }
 local earnings = "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win."
@@ -15,14 +15,27 @@ local function current()
     if IsValid(frame) and IsValid(frame.shop) then return frame.shop end
 end
 
+local function previewWearable(panel, row)
+    panel.list:ClearSelection()
+    row:SetSelected(true)
+    panel.wear = row
+    local page = panel.page
+    if not page.preview.hint or page.preview.hint == "" then page.caption:SetText(row.item.name) end
+    page.preview:SetItem(row.item)
+end
+
+local function updateAction(panel, action, item, owned, equipped)
+    action:SetText(equipped and "Remove" or owned and "Equip" or "Buy & equip")
+    action:SetEnabled(panel.state and not panel.pending and not panel.selected
+        and (not item.missing or equipped) and (owned or panel.state.balance >= item.price) or false)
+end
+
 local function update(panel, message)
     local state, selected = panel.state, panel.selected
-    local ready = state and not panel.pending
     panel.balance:SetText(state and state.balance .. " GPoints" or "")
     panel.cancel:SetVisible(selected ~= nil)
     panel.confirm:SetVisible(selected ~= nil)
-    panel.reload:SetVisible(not selected)
-    panel.reload:SetEnabled(not panel.pending)
+    panel.retry:SetVisible(panel.requested and not state and not panel.pending or false)
     if selected then
         message = "Spend " .. selected.price .. " GPoints on " .. selected.name .. " and equip it?"
     end
@@ -31,10 +44,14 @@ local function update(panel, message)
         local item = row.item
         local equipped = state and state.equipped[item.slot] == item.id
         local owned = state and state.owned[item.id]
-        row.price:SetText(owned and (equipped and "Equipped" or "Owned") or item.price .. " GPoints")
-        row.action:SetText(equipped and "Remove" or owned and "Equip" or "Buy & equip")
-        row.action:SetEnabled(ready and not selected and (not item.missing or equipped)
-            and (owned or state.balance >= item.price) or false)
+        if item.slot == "hat" then
+            row:SetColumnText(3, equipped and "Equipped" or item.missing and "Unavailable"
+                or owned and "Owned" or state and "Not owned" or "")
+            if row == panel.wear then updateAction(panel, panel.page.action, item, owned, equipped) end
+        else
+            row.price:SetText(owned and (equipped and "Equipped" or "Owned") or item.price .. " GPoints")
+            updateAction(panel, row.action, item, owned, equipped)
+        end
     end
 end
 
@@ -52,7 +69,7 @@ local function request(panel, action, id)
     timer.Simple(5, function()
         if current() ~= panel or panel.pending ~= ticket then return end
         panel.pending, panel.state = nil, nil
-        update(panel, "No reply. Reload to check your balance and items.")
+        update(panel, "No reply. Retry to check your balance and items.")
     end)
 end
 
@@ -74,9 +91,17 @@ net.Receive("PH_ShopState", function()
     elseif not panel.pending then
         return
     elseif message == "" then
-        message = "Points Shop unavailable. Reload to try again."
+        message = "Points Shop unavailable."
     end
     panel.pending, panel.selected, panel.state = nil, nil, state
+    if state and panel.category.slot == "hat" and not panel.picked then
+        for _, row in ipairs(panel.rows) do
+            if state.equipped.hat == row.item.id then
+                previewWearable(panel, row)
+                break
+            end
+        end
+    end
     update(panel, message)
 end)
 
@@ -100,27 +125,7 @@ local function place(item, x, y, w, h)
     item:SetSize(w, h)
 end
 
--- Only the visible category needs models. DModelPanel removes its client
--- entity when the list is cleared or the menu closes.
 local function preview(row, item)
-    if item.model then
-        local model = vgui.Create("DModelPanel", row)
-        model:SetMouseInputEnabled(false)
-        model:SetKeyboardInputEnabled(false)
-        model:SetModel(item.model)
-        local ent = model:GetEntity()
-        if IsValid(ent) then
-            local low, high = ent:GetRenderBounds()
-            local center = (low + high) * 0.5
-            local d = math.max(6, (high-low):Length()*0.5) * 2.5
-            model:SetFOV(34)
-            model:SetLookAt(center)
-            model:SetCamPos(center + Vector(d, d, d*0.45))
-            function model:LayoutEntity() end
-            return model, 52
-        end
-        model:Remove()
-    end
     if item.material or item.slot == "tag" then
         row.swatch = vgui.Create("DPanel", row)
         row.swatch:SetBackgroundColor(Color(48, 52, 58))
@@ -148,6 +153,19 @@ local function preview(row, item)
     return icon, 16
 end
 
+local function useItem(panel, item)
+    local state = panel.state
+    if not state or panel.pending or panel.selected or current() ~= panel
+        or panel.category.slot ~= item.slot or not shop.CategoryEnabled(item.slot) then return end
+    if item.missing and state.equipped[item.slot] ~= item.id then return end
+    if state.owned[item.id] then
+        request(panel, state.equipped[item.slot] == item.id and REMOVE or EQUIP, item.id)
+    elseif state.balance >= item.price then
+        panel.selected = item
+        update(panel)
+    end
+end
+
 local function itemRow(panel, item, height)
     local row = vgui.Create("DPanel", panel.list)
     row.item = item
@@ -163,18 +181,7 @@ local function itemRow(panel, item, height)
     row.name = label(row, item.name, true)
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
-    row.action = button(row, "", function()
-        local state = panel.state
-        if not state or panel.pending or panel.selected or current() ~= panel
-            or panel.category.slot ~= item.slot or not shop.CategoryEnabled(item.slot) then return end
-        if item.missing and state.equipped[item.slot] ~= item.id then return end
-        if state.owned[item.id] then
-            request(panel, state.equipped[item.slot] == item.id and REMOVE or EQUIP, item.id)
-        elseif state.balance >= item.price then
-            panel.selected = item
-            update(panel)
-        end
-    end)
+    row.action = button(row, "", function() useItem(panel, item) end)
     function row:PerformLayout(w, h)
         local left = 16 + self.iconSize
         local right = w - 236
@@ -195,46 +202,102 @@ hook.Add("InitPostEntity", "PH_ShopCatalog", function()
     net.SendToServer()
 end)
 
--- All categories share one account snapshot. Keep a new row from accepting
--- a confirmation that belonged to a different item.
-local function showCategory(panel, category)
-    if panel.category == category then return end
+-- The list only selects a preview. One separate action always operates on
+-- the selected item, including when a column has been sorted.
+local function buildWearables(panel, page)
+    local list = vgui.Create("DListView", page)
+    page.list = list
+    list:SetMultiSelect(false)
+    list:SetDataHeight(24)
+    list:AddColumn("Cosmetic")
+    list:AddColumn("GPoints"):SetFixedWidth(74)
+    list:AddColumn("Status"):SetFixedWidth(96)
+    page.caption = label(page, "", true)
+    page.caption:SetContentAlignment(5)
+    page.preview = GAMEMODE:CreateShopWearablePreview(page, function()
+        return current() == panel and panel.page == page
+            and GAMEMODE.PHMainMenu.tabs:GetActiveTab() == panel.tab
+            and panel.sheet:GetActiveTab() == page.tab
+    end, function(hint)
+        page.caption:SetText(hint ~= "" and hint or panel.wear and panel.wear.item.name or "")
+    end)
+    page.action = button(page, "", function()
+        if panel.page == page and panel.wear then useItem(panel, panel.wear.item) end
+    end)
+    function list:OnRowSelected(id, row)
+        if panel.page ~= page or self:GetLine(id) ~= row or current() ~= panel then return end
+        panel.picked = true
+        if panel.wear == row then return end
+        panel.selected = nil
+        previewWearable(panel, row)
+        update(panel, (panel.pending or not panel.state) and panel.status:GetText())
+    end
+    function page:PerformLayout(w, h)
+        if w < 400 or h < 120 then return end
+        local split = math.floor(w * 0.4)
+        local size = math.min(split-16, h-34)
+        place(self.preview, math.floor((split-size)/2), math.floor((h-22-size)/2), size, size)
+        place(self.caption, 4, h-24, split-8, 20)
+        place(self.list, split, 6, w-split-6, h-44)
+        place(self.action, w-130, h-32, 124, 26)
+    end
+end
+
+-- A new category cancels the previous confirmation. All pages share one
+-- account snapshot, so changing tabs never makes a server request.
+local function showCategory(panel, tab)
+    local category, page = tab.category, tab.page
     local message
     if panel.pending or not panel.state then message = panel.status:GetText() end
-    panel.category, panel.selected = category, nil
-    for i, control in ipairs(panel.categories) do
-        local active = shop.categories[i] == category
-        control:SetIcon(active and "icon16/tick.png" or nil)
-        control:SetTextColor(active and Color(28, 28, 28) or nil)
-        if not active then control:SetTextInset(0, 0) end
-    end
+    if panel.page and panel.page.preview then panel.page.preview:SetItem(nil) end
+    panel.category, panel.page, panel.rows = category, page, {}
+    panel.selected, panel.wear, panel.picked = nil, nil, nil
     panel.hint:SetText(hints[category.slot])
-    if panel.rows then panel.list:Clear() end
-    panel.list:GetVBar():SetScroll(0)
-    panel.rows = {}
-    local height = category.slot == "hat" and 59 or category.slot == "trail" and 44 or 29
-    for i, item in ipairs(category.items) do panel.rows[i] = itemRow(panel, item, height) end
+    if category.slot == "hat" then
+        if not page.list then buildWearables(panel, page) end
+        panel.list = page.list
+        page.list:Clear()
+        page.list.VBar:SetScroll(0)
+        for i, item in ipairs(category.items) do
+            local row = page.list:AddLine(item.name, item.price, "")
+            row:SetSortValue(2, item.price)
+            row.item, panel.rows[i] = item, row
+            if item.missing then
+                row:SetTooltip("Install the server's content pack to use this cosmetic.")
+            end
+            if panel.state and panel.state.equipped.hat == item.id then panel.wear = row end
+        end
+        previewWearable(panel, panel.wear or panel.rows[1])
+    else
+        if not page.list then
+            page.list = vgui.Create("DScrollPanel", page)
+            function page:PerformLayout(w, h)
+                place(self.list, 0, 0, w, h)
+            end
+        end
+        panel.list = page.list
+        page.list:Clear()
+        page.list:GetVBar():SetScroll(0)
+        local height = category.slot == "trail" and 44 or 29
+        for i, item in ipairs(category.items) do panel.rows[i] = itemRow(panel, item, height) end
+    end
     update(panel, message)
 end
 
 net.Receive("PH_ShopCatalog", function()
     if not shop.InstallCustom(net.ReadString()) then return end
     local panel = current()
-    if not panel then return end
-    local category = panel.category
-    panel.category = nil
-    showCategory(panel, category)
+    if panel then showCategory(panel, panel.sheet:GetActiveTab()) end
 end)
 
--- Changing a feature can invalidate a purchase prompt. Fall back to badges
--- without overwriting the player's preferred category.
+-- Falling back to badges must not overwrite the player's saved category.
 local function refreshCategories(panel)
     for i, category in ipairs(shop.categories) do
         local enabled = shop.CategoryEnabled(category.slot)
         panel.categories[i]:SetEnabled(enabled)
         panel.categories[i]:SetTooltip(not enabled and "Disabled on this server." or nil)
     end
-    if not shop.CategoryEnabled(panel.category.slot) then showCategory(panel, shop.categories[1]) end
+    if not shop.CategoryEnabled(panel.category.slot) then panel.sheet:SetActiveTab(panel.categories[1]) end
 end
 
 hook.Add("PHFeatureChanged", "PH_ShopCategories", function(feature)
@@ -243,30 +306,43 @@ hook.Add("PHFeatureChanged", "PH_ShopCategories", function(feature)
     if panel then refreshCategories(panel) end
 end)
 
+local categoryIcons = {
+    badge = "award_star_gold_1", trail = "wand", death = "rainbow", hat = "user_suit", tag = "tag_blue"
+}
+
 function GM:AddShopTab(frame)
     if not self:FeatureEnabled("shop") then return end
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.shop = panel
-    panel.categories = {}
+    local sheet = vgui.Create("DPropertySheet", panel)
+    sheet:SetFadeTime(0)
+    panel.sheet, panel.categories = sheet, {}
     local saved = self:GetMenuPreference("shopCategory", "badge")
-    local initial = shop.categories[1]
     for i, category in ipairs(shop.categories) do
-        if category.slot == saved and shop.CategoryEnabled(category.slot) then initial = category end
-        panel.categories[i] = button(panel, category.name, function()
+        local page = vgui.Create("DPanel", sheet)
+        local tab = sheet:AddSheet(category.name, page, "icon16/" .. categoryIcons[category.slot] .. ".png").Tab
+        tab.category, tab.page, page.tab = category, page, tab
+        panel.categories[i] = tab
+        if category.slot == saved and shop.CategoryEnabled(category.slot) then sheet:SetActiveTab(tab) end
+        -- Derma's right-click menu can call DoClick on a disabled tab.
+        tab.DoClick = function()
             if current() ~= panel or panel.category == category or not shop.CategoryEnabled(category.slot) then return end
             self:SetMenuPreference("shopCategory", category.slot)
-            showCategory(panel, category)
-        end)
+            sheet:SetActiveTab(tab)
+        end
     end
     panel.balance = label(panel, "", true)
     panel.balance:SetContentAlignment(6)
     panel.hint = label(panel, "")
-    panel.list = vgui.Create("DScrollPanel", panel)
     panel.status = label(panel, "")
     panel.status:SetWrap(true)
-    panel.reload = button(panel, "Reload", function() request(panel, OPEN, 0) end)
-    panel.reload:SetIcon("icon16/arrow_rotate_clockwise.png")
+    -- Purchases, equipment changes and rewards already push a full snapshot.
+    -- After a timeout only retry the read, never the previous purchase.
+    panel.retry = button(panel, "Retry", function()
+        if not panel.state then request(panel, OPEN, 0) end
+    end)
+    panel.retry:SetIcon("icon16/arrow_refresh.png")
     panel.confirm = button(panel, "Confirm", function()
         if panel.selected then request(panel, BUY, panel.selected.id) end
     end)
@@ -275,26 +351,26 @@ function GM:AddShopTab(frame)
         update(panel)
     end)
     function panel:PerformLayout(w, h)
-        local step = math.floor((w-12) / #self.categories)
-        for i, control in ipairs(self.categories) do
-            place(control, 8+(i-1)*step, 6, step-4, 24)
-        end
-        place(self.balance, w-152, 30, 140, 22)
-        place(self.hint, 12, 30, w-172, 22)
-        place(self.list, 8, 56, w-16, h-100)
-        place(self.status, 12, h-40, w-216, 36)
-        place(self.confirm, w-194, h-36, 92, 28)
-        place(self.cancel, w-96, h-36, 88, 28)
-        place(self.reload, w-100, h-36, 92, 28)
+        if w < 400 or h < 120 then return end
+        place(self.hint, 10, 3, w-168, 22)
+        place(self.balance, w-150, 3, 140, 22)
+        place(self.sheet, 6, 28, w-12, h-70)
+        place(self.status, 10, h-39, w-214, 36)
+        place(self.confirm, w-194, h-35, 92, 28)
+        place(self.cancel, w-96, h-35, 88, 28)
+        place(self.retry, w-100, h-35, 92, 28)
     end
-    showCategory(panel, initial)
+    function sheet:OnActiveTabChanged(_, new)
+        showCategory(panel, new)
+    end
+    showCategory(panel, sheet:GetActiveTab())
     refreshCategories(panel)
     panel.tab = tabs:AddSheet("Points Shop", panel, "icon16/coins.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
         if previous then previous(self, old, new) end
         if old == panel.tab and panel.selected then panel.cancel:DoClick() end
-        if new ~= panel.tab or panel.requested then return end
+        if new ~= panel.tab or panel.state or panel.pending then return end
         panel.requested = true
         request(panel, OPEN, 0)
     end

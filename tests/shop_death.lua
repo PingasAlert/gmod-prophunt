@@ -109,7 +109,8 @@ env.CurTime=function() return now end
 env.EyePos=function() return vector(0,0,0) end
 env.Angle,env.AngleRand=noop,noop
 env.Color=function(r,g,b) return {r=r,g=g,b=b} end
-env.math=setmetatable({Rand=function(a,b) return (a+b)/2 end},{__index=math})
+local fraction=0.5
+env.math=setmetatable({Rand=function(a,b) return a+(b-a)*fraction end},{__index=math})
 env.net={
     Receive=function(name,fn) assert(name=="PH_ShopDeath") receive=fn end,
     ReadUInt=function(bits) assert(bits==8) return table.remove(packet,1) end,
@@ -119,9 +120,9 @@ env.ParticleEmitter=function(_,threeD)
     if unavailable then return end
     local emitter={threeD=threeD}
     emitters[#emitters+1]=emitter
-    function emitter:Add(material)
+    function emitter:Add(material,pos)
         if #self==24 then return end
-        local p={material=material}
+        local p={material=material,pos=pos}
         for method in ("StartSize EndSize StartLength EndLength StartAlpha EndAlpha DieTime Color Gravity Velocity Collide Angles AngleVelocity"):gmatch("%S+") do
             p["Set"..method]=function(self,v) self[method]=v end
         end
@@ -138,7 +139,7 @@ for _,message in ipairs(sent) do
     local e=emitters[#emitters]
     assert(e.done and #e>0 and #e<=25)
     for _,p in ipairs(e) do
-        assert(p.DieTime>0 and p.DieTime<=1 and p.EndAlpha==0 and p.Collide==false)
+        assert(p.DieTime>=1.5 and p.DieTime<=2.75 and p.EndAlpha==0 and p.Collide==false)
     end
 end
 local confetti,sparks,bubbles=emitters[1],emitters[2][1],emitters[3][1]
@@ -167,4 +168,28 @@ assert(gm.PHShop.InstallCustom("[test]"))
 now=2
 play(143,0)
 assert(#emitters==20 and emitters[20].threeD and emitters[20][1].Color==90)
+
+-- A longer lifetime alone does not make the effect visible if the particles
+-- drop through the floor. Check a falling Prop and a sprinting player at
+-- both ends of each effect's random range, including a custom recolor.
+now=3
+local lifetimes={[11]={2.25,2.75},[12]={1.5,1.9},[13]={2,2.5},[143]={2.25,2.75}}
+for id,times in pairs(lifetimes) do
+    for i,duration in ipairs(times) do
+        fraction=i-1
+        for _,drift in ipairs({vector(0,0,-40),vector(40,0,0)}) do
+            local origin=vector(0,0,16)
+            packet={id,origin,drift}
+            local before=#emitters
+            receive()
+            assert(#emitters==before+1 and emitters[#emitters].done)
+            for _,p in ipairs(emitters[#emitters]) do
+                assert(math.abs(p.DieTime-duration)<0.001)
+                local t=0.7*duration
+                local pos=p.pos + p.Velocity*t + p.Gravity*(t*t/2)
+                assert(pos.z>0 and pos:DistToSqr(origin)<144^2)
+            end
+        end
+    end
+end
 print("PASS death effects, silent Prop and final kills, team switches, PVS, movement and bounded particle rendering")

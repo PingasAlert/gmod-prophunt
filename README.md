@@ -331,7 +331,11 @@ Look for 21 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.
 
 The [catalog and economy review](docs/shop.md) lists all 21 built-in items and how many rounds each costs. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
 
-Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Choose a category, select **Buy & equip** and confirm the price. You can equip one item in each category. Switching or removing an item is free and leaves the other categories alone. The shop sells cosmetics only.
+Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Pick a category tab, select **Buy & equip** and confirm the price. You can equip one item per category. Switching or removing an owned item is free. All rewards are cosmetic.
+
+In **Cosmetics**, select a hat to try it on before buying or equipping it. Hunters see their current model. Other players see their saved Hunter model or a classic Hunter if they use random selection. Selecting another item cancels any open purchase confirmation.
+
+The shop updates your balance and inventory automatically after purchases, equipment changes and round rewards. If the server fails to reply, **Retry** checks your account without repeating the purchase.
 
 Hunters and Props earn **10 GPoints** for completing a scored round and **5 more** for winning. A draw pays 10. You keep your reward if you die. You must start on a team and stay on it through the result. Players waiting to join, spectators and bots earn nothing. Rounds against bots count when both teams start with players. Solo practice and cancelled rounds pay nothing.
 
@@ -350,7 +354,7 @@ Hunters and Props earn **10 GPoints** for completing a scored round and **5 more
 | --- | --- | --- |
 | Trails | Smoke 30, Laser 50, Plasma 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
 | Death effects | Confetti 25, Sparks 50, Bubbles 75 | Nearby players see a brief burst where a player was eliminated. |
-| Accessories | Traffic Cone 40, Watermelon 60, Box Hat 80 | Living Hunters wear these after release. They stay off Props and out of first-person views. |
+| Cosmetics | Traffic Cone 40, Watermelon 60, Box Hat 80 | Living Hunters wear these after release. They stay off Props and out of first-person views. |
 | [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, Trickster 60, Mastermind 100 | A colored tag appears before your name in public and team chat. |
 
 Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally using stock assets. They have no collision and do not change hit detection.

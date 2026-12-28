@@ -19,24 +19,15 @@ function gm:SetMenuPreference(key, value)
     savedCategory, writes = value, writes+1
 end
 local function create(class, parent)
-    local p = setmetatable({class=class, children={}}, {__index=ui})
+    local p = setmetatable({class=class, children={}, parent=parent}, {__index=ui})
+    if class=="DListView" then p.VBar, p.Lines = create("DVScrollBar"), {} end
     if parent then table.insert(parent.children, p) end
     return p
 end
 local function noop() end
-for f in ("SetDark SetFont SetWrap Dock DockMargin " ..
-    "SetMouseInputEnabled SetKeyboardInputEnabled SetFOV SetLookAt SetCamPos"):gmatch("%S+") do
+for f in ("SetDark SetFont SetWrap Dock DockMargin SetMouseInputEnabled SetKeyboardInputEnabled"):gmatch("%S+") do
     ui[f] = noop
 end
-local vec = {}
-local function vector(x, y, z) return setmetatable({x=x, y=y, z=z}, vec) end
-function vec.__add(a, b) return vector(a.x+b.x, a.y+b.y, a.z+b.z) end
-function vec.__sub(a, b) return vector(a.x-b.x, a.y-b.y, a.z-b.z) end
-function vec.__mul(a, n) return vector(a.x*n, a.y*n, a.z*n) end
-vec.__index = {Length=function(a) return math.sqrt(a.x^2+a.y^2+a.z^2) end}
-function ui:SetModel(model) self.model = model end
-function ui:GetEntity() return self end
-function ui:GetRenderBounds() return vector(-5,-4,-5), vector(5,4,8) end
 function ui:SetIcon(icon) self.icon = icon end
 function ui:SetBackgroundColor(color) self.background = color end
 function ui:SetContentAlignment(align) self.align = align end
@@ -45,26 +36,79 @@ function ui:SetTextInset(x, y) self.inset = x end
 function ui:GetText() return self.text or "" end
 function ui:GetVBar() return self end
 function ui:SetScroll(value) self.scroll = value end
-function ui:Clear() self.children = {} end
+function ui:Clear()
+    for _, child in ipairs(self.children) do child.removed = true end
+    self.children, self.Lines = {}, {}
+end
 function ui:SetImageColor(color) self.color = color end
 function ui:SetText(value) self.text = value end
 function ui:SetImage(value) self.image = value end
 function ui:GetImageColor() return self.color end
 function ui:GetMaterial() return self.image end
 function ui:SetEnabled(enabled) self.enabled = enabled end
+function ui:IsEnabled() return self.enabled~=false end
 function ui:SetTooltip(text) self.tooltip = text end
 function ui:SetVisible(visible) self.hidden = not visible end
+function ui:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
 function ui:SetSize(w, h) self.w, self.h = w, h end
+function ui:GetWide() return self.w end
+function ui:GetTall() return self.h end
 function ui:SetTall(h) self.h = h end
 function ui:SetPos(x, y) self.x, self.y = x, y end
-function ui:AddSheet(name, panel)
-    assert(name=="Points Shop" and panel.class=="DPanel")
-    return {Tab=create("DTab")}
+function ui:SetFadeTime(seconds) self.fadeTime=seconds end
+function ui:GetPanel() return self.panel end
+function ui:GetActiveTab() return self.active end
+function ui:AddSheet(name, panel, icon)
+    assert(self.class=="DPropertySheet" and panel.class=="DPanel")
+    local tab = create("DTab", self)
+    tab.text, tab.panel, tab.icon = name, panel, icon
+    function tab:DoClick() self.parent:SetActiveTab(self) end
+    self.active = self.active or tab
+    panel:SetVisible(self.active == tab)
+    return {Tab=tab, Panel=panel, Name=name}
 end
 function ui:SetActiveTab(tab)
     if self.active == tab then return end
-    self:OnActiveTabChanged(self.active, tab)
+    if self.OnActiveTabChanged then self:OnActiveTabChanged(self.active, tab) end
+    if self.active.panel then self.active.panel:SetVisible(false) end
     self.active = tab
+    if tab.panel then tab.panel:SetVisible(true) end
+end
+function ui:SetMultiSelect(multi) self.multi=multi end
+function ui:SetDataHeight(h) self.dataHeight=h end
+function ui:AddColumn(name)
+    local column=create("DListView_Column")
+    column.text=name
+    return column
+end
+function ui:SetFixedWidth(w) self.w=w end
+function ui:AddLine(...)
+    local line=create("DListView_Line", self)
+    line.id, line.columns, line.sort = #self.Lines+1, {...}, {}
+    self.Lines[line.id]=line
+    return line
+end
+function ui:GetLine(id) return self.Lines[id] end
+function ui:GetID() return self.id end
+function ui:SetColumnText(i, text) self.columns[i]=text end
+function ui:GetColumnText(i) return self.columns[i] end
+function ui:SetSortValue(i, key) self.sort[i]=key end
+function ui:SetSelected(selected) self.selected=selected end
+function ui:ClearSelection()
+    for _, line in ipairs(self.Lines) do line:SetSelected(false) end
+end
+function ui:SelectItem(line)
+    line:SetSelected(true)
+    self:OnRowSelected(line.id, line)
+end
+function gm:CreateShopWearablePreview(parent, isActive, onHint)
+    local preview=create("DModelPanel",parent)
+    preview.active=isActive
+    function preview:SetItem(item)
+        self.item=item and not item.missing and item or nil
+        onHint(item and item.missing and "Preview unavailable" or "")
+    end
+    return preview
 end
 local net = {}
 function net.Receive(name, fn) handlers[name] = fn end
@@ -100,7 +144,7 @@ local env = setmetatable({
     GM=gm, GAMEMODE=gm, net=net, vgui={Create=create}, TOP=1,
     hook={Add=function(name, _, fn) hooks[name]=fn end},
     surface=surface,
-    Vector=vector, Color=function(...) return {...} end,
+    Color=function(...) return {...} end,
     IsValid=function(p) return p and not p.removed end,
     concommand={Add=function(name, fn) commands[name] = fn end},
     GetGlobalBool=function(name) assert(name=="InGamemodeVote") return voting end,
@@ -142,48 +186,65 @@ local function bounds(parent)
         end
     end
 end
+local function checkRow(row, item, width)
+    row:SetSize(width, row.h)
+    row:PerformLayout(row.w, row.h)
+    bounds(row)
+    assert(row.name.text==item.name and #item.name*7<=row.name.w and row.icon.image==item.icon)
+    if item.slot=="tag" then
+        bounds(row.swatch)
+        assert(table.concat(row.swatch.background, ",")=="48,52,58")
+        local sample = row.swatch.children[1]
+        assert(sample.class=="DLabel" and sample.text=="["..item.name.."]" and sample.align==5)
+        assert(#sample.text*7<=sample.w and table.concat(sample.textColor,",")==table.concat(item.rgb,","))
+    elseif item.material then
+        bounds(row.swatch)
+        local sample = row.swatch.children[1]
+        surface.drawn = false
+        sample:Paint(sample.w, sample.h)
+        assert(surface.drawn and surface.material==item.material and table.concat(surface.color)==table.concat(item.rgb))
+    end
+end
 local function checkLayout(p)
+    assert(p.sheet.class=="DPropertySheet" and p.sheet.fadeTime==0)
+    assert(p.categories[4].text=="Cosmetics" and not p.reload)
+    local pages, tabsWidth = {}, 11
+    for i, tab in ipairs(p.categories) do
+        assert(tab.class=="DTab" and tab.text==gm.PHShop.categories[i].name and tab.icon~="icon16/tick.png")
+        assert(not pages[tab.panel], "every tab must have its own page")
+        pages[tab.panel]=true
+        local active=p.category==gm.PHShop.categories[i]
+        assert((tab==p.sheet:GetActiveTab())==active and tab.panel:IsVisible()==active)
+        if active then assert(tab.panel==p.page and p.list.parent==p.page) end
+        tabsWidth=tabsWidth+#tab.text*6+(tab.icon and 31 or 15)
+    end
     for _, size in ipairs(dofile("tests/support/display_sizes.lua")) do
-        local width = math.min(720, size[1]-16)-32
-        p:SetSize(width, 284)
-        p:PerformLayout(width, 284)
+        local width = math.min(960, size[1]-16)-32
+        local height = math.min(640, size[2]-20)-174
+        p:SetSize(width, height)
+        p:PerformLayout(width, height)
         bounds(p)
+        assert(tabsWidth<=p.sheet.w, "shop tabs clipped")
+        p.page:SetSize(p.sheet.w-16, p.sheet.h-36)
+        p.page:PerformLayout(p.page.w,p.page.h)
+        bounds(p.page)
         assert(#p.hint.text*7<=p.hint.w, "hint clipped")
-        for i, control in ipairs(p.categories) do
-            assert(control.text==gm.PHShop.categories[i].name)
-            if p.category==gm.PHShop.categories[i] then
-                assert(control.icon=="icon16/tick.png" and control.textColor[1]<60)
-                assert(#control.text*6+22<=control.w)
-            else
-                assert(not control.icon and not control.textColor and control.inset==0)
-            end
-        end
         local total = 0
         for i, row in ipairs(p.rows) do
-            row:SetSize(p.list.w-16, row.h)
-            row:PerformLayout(row.w, row.h)
-            bounds(row)
             local item = p.category.items[i]
-            assert(item==row.item and row.name.text==item.name and #item.name*7<=row.name.w)
+            assert(item==row.item)
             if item.model then
-                assert(row.icon.class=="DModelPanel" and row.icon.model==item.model)
+                assert(p.list.class=="DListView" and not p.list.multi and p.list:GetLine(i)==row)
+                assert(row:GetColumnText(1)==item.name and (row.selected==true)==(p.wear==row))
+                assert(row:GetColumnText(2)==item.price and row.sort[2]==item.price)
+                assert(p.page.preview.active() and p.page.preview.item==p.wear.item)
+                assert(p.page.caption:IsVisible() and p.page.action:IsVisible())
+                total = total + p.list.dataHeight
             else
-                assert(row.icon.image==item.icon)
+                assert(p.list.class=="DScrollPanel")
+                checkRow(row, item, p.list.w-16)
+                total = total + row.h + 1
             end
-            if item.slot=="tag" then
-                bounds(row.swatch)
-                assert(table.concat(row.swatch.background, ",")=="48,52,58")
-                local sample = row.swatch.children[1]
-                assert(sample.class=="DLabel" and sample.text=="["..item.name.."]" and sample.align==5)
-                assert(#sample.text*7<=sample.w and table.concat(sample.textColor,",")==table.concat(item.rgb,","))
-            elseif item.material then
-                bounds(row.swatch)
-                local sample = row.swatch.children[1]
-                surface.drawn = false
-                sample:Paint(sample.w, sample.h)
-                assert(surface.drawn and surface.material==item.material and table.concat(surface.color)==table.concat(item.rgb))
-            end
-            total = total + row.h + 1
         end
         assert(total<=p.list.h, "bottom row cut off")
     end
@@ -200,9 +261,10 @@ assert(not p.requested and #sent==0 and #p.rows==6)
 commands.ph_shop()
 handlers.PH_OpenShop()
 assert(tabs.active==p.tab and tabs.last==p.tab and p.pending and sent[1]=="0,0,0" and #sent==1)
+assert(p.retry.hidden)
 local box, star = p.rows[1], p.rows[6]
 reply("", 0, 10, {}, {})
-assert(#replies==0 and p.balance.text=="10 GPoints" and box.action.enabled and not star.action.enabled)
+assert(#replies==0 and p.balance.text=="10 GPoints" and box.action.enabled and not star.action.enabled and p.retry.hidden)
 checkLayout(p)
 star.action:DoClick()
 assert(not p.selected)
@@ -237,12 +299,17 @@ assert(box.price.text=="Owned" and box.action.text=="Equip")
 box.action:DoClick()
 assert(sent[4]=="2,1,3")
 timers[4]()
-assert(not p.pending and not p.state and p.reload.enabled and not box.action.enabled)
-p.reload:DoClick()
-assert(sent[5]=="0,0,0")
+assert(not p.pending and not p.state and p.retry:IsVisible() and p.retry:IsEnabled() and not box.action.enabled)
+assert(#sent==4, "timeout repeated a write")
+checkLayout(p)
+p.retry:DoClick()
+p.retry:DoClick()
+assert(sent[5]=="0,0,0" and #sent==5 and p.retry.hidden)
 reply("Steam account required.")
-assert(not p.pending and p.reload.enabled and p.status.text=="Steam account required.")
-p.reload:DoClick()
+assert(not p.pending and p.retry:IsVisible() and p.status.text=="Steam account required.")
+tabs:SetActiveTab(other)
+tabs:SetActiveTab(p.tab)
+assert(#sent==6 and sent[6]=="0,0,0" and p.retry.hidden, "revisiting an unavailable shop must request fresh state")
 gm.PHMainMenu = nil
 reply("", 4, 15, {badge=1}, {true})
 handlers.PH_OpenShop()
@@ -265,24 +332,50 @@ assert(p.selected.id==1)
 local count = #sent
 assert(#p.categories==5 and #gm.PHShop.items==21)
 assert(writes==0,"opening and buying items must not store a category")
+local function selectWear(panel, index)
+    panel.list:ClearSelection()
+    panel.list:SelectItem(panel.rows[index])
+    assert(panel.wear==panel.rows[index], "preview selection did not follow the list")
+end
+local function action(panel, row) return row.item.model and panel.page.action or row.action end
+local function status(row) return row.item.model and row:GetColumnText(3) or row.price.text end
 for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
     if index>1 then
         p.list:SetScroll(60)
         p.categories[index]:DoClick()
         assert(savedCategory==slot)
         local item = p.category.items[1]
-        assert(p.category.slot==slot and p.list.scroll==0 and not p.selected and p.confirm.hidden)
+        assert(p.category.slot==slot and (p.list.VBar or p.list).scroll==0 and not p.selected and p.confirm.hidden)
         stale:DoClick()
         p.confirm:DoClick()
         assert(not p.selected and #sent==count)
         checkLayout(p)
-        p.rows[1].action:DoClick()
+        if slot=="hat" then
+            local preview=p.page.preview
+            assert(preview.active() and p.wear==p.rows[1] and status(p.wear)=="Not owned")
+            p.page.action:DoClick()
+            assert(p.selected==item)
+            selectWear(p,2)
+            assert(not p.selected and p.confirm.hidden and preview.item==p.rows[2].item)
+            p.confirm:DoClick()
+            assert(#sent==count, "previewing a different item confirmed a purchase")
+            local outer=gm.PHMainMenu.tabs
+            local previous=outer.active
+            outer:SetActiveTab(create("DTab"))
+            assert(not preview.active(), "wearable preview visible on another F1 tab")
+            outer:SetActiveTab(previous)
+            assert(preview.active() and #sent==count)
+            selectWear(p,1)
+        end
+        action(p,p.rows[1]):DoClick()
         assert(p.selected==item and p.status.text:find(item.name))
         checkLayout(p)
         p.confirm:DoClick()
         count = count + 1
         assert(#sent==count and sent[count]=="1,"..item.id..","..revision)
+        local preview=p.page.preview
         p.categories[1]:DoClick()
+        if preview then assert(not preview.active() and not preview.item, "wearable preview visible over badges") end
         assert(p.pending and not p.rows[6].action.enabled and p.status.text:find("Updating"))
         owned[item.id], equipped[slot] = true, item.id
         balance, revision = balance-item.price, revision+1
@@ -294,22 +387,22 @@ for index, category in ipairs(gm.PHShop.categories) do
     p.categories[index]:DoClick()
     assert(p.state.equipped[category.slot]==equipped[category.slot])
     local row = p.rows[index==1 and 6 or 1]
-    assert(row.action.text=="Remove" and row.price.text=="Equipped")
+    assert(action(p,row).text=="Remove" and status(row)=="Equipped")
 end
 for _, index in ipairs({4,5}) do
     p.categories[index]:DoClick()
     local row, slot = p.rows[1], p.category.slot
-    row.action:DoClick()
+    action(p,row):DoClick()
     assert(sent[#sent]=="3,"..row.item.id..","..revision)
     equipped[slot], revision = 0, revision+1
     reply("", revision, balance, equipped, owned)
-    assert(row.action.text=="Equip" and row.price.text=="Owned")
+    assert(action(p,row).text=="Equip" and status(row)=="Owned")
     for name, id in pairs(equipped) do assert(p.state.equipped[name]==id) end
-    row.action:DoClick()
+    action(p,row):DoClick()
     assert(sent[#sent]=="2,"..row.item.id..","..revision)
     equipped[slot], revision = row.item.id, revision+1
     reply("", revision, balance, equipped, owned)
-    assert(#replies==0 and row.action.text=="Remove" and p.state.balance==balance)
+    assert(#replies==0 and action(p,row).text=="Remove" and p.state.balance==balance)
 end
 -- F1 builds all tabs in advance. Restoring a category must not request an
 -- account, re-open a purchase prompt or overwrite an unavailable choice.
@@ -353,7 +446,8 @@ p.confirm:DoClick()
 assert(not p.selected and p.confirm.hidden and #sent==count and p.category.slot=="badge")
 toggle("tags",true)
 p.categories[4]:DoClick()
-p.rows[1].action:DoClick()
+p.page.action:DoClick()
+local hiddenPreview=p.page.preview
 toggle("cosmetics",false)
 for i=2,4 do
     assert(not p.categories[i].enabled)
@@ -361,14 +455,14 @@ for i=2,4 do
 end
 p.confirm:DoClick()
 assert(p.category.slot=="badge" and savedCategory=="hat" and p.categories[5].enabled)
-assert(not p.selected and #sent==count)
+assert(not p.selected and #sent==count and not hiddenPreview.active())
 toggle("cosmetics",true)
 p.categories[4]:DoClick()
-p.rows[1].action:DoClick()
+p.page.action:DoClick()
 assert(p.selected.id==14)
 toggle("shop",false)
 p.confirm:DoClick()
-p.reload:DoClick()
+p.retry:DoClick()
 gm.PHMainMenu=nil
 commands.ph_shop()
 handlers.PH_OpenShop()
@@ -390,16 +484,21 @@ env.util={JSONToTable=function() return {
     {id=101,base=1,price=20,name="Bug",icon="icon16/bug.png"}
 } end}
 p=gm.PHMainMenu.shop
+local beforeCatalog=p.rows[3]
 replies={{"string","[catalog]"}}
 handlers.PH_ShopCatalog()
 assert(p.rows[4].item.id==165 and p.rows[4].item.missing and p.rows[4].tooltip)
-reply("",13,80,{}, {})
+p.list:OnRowSelected(3, beforeCatalog)
+reply("",13,80,{hat=15}, {[15]=true})
+assert(p.wear==p.rows[2] and p.page.preview.item.id==15 and p.page.action.text=="Remove")
 count=#sent
-p.rows[4].action:DoClick()
-assert(not p.rows[4].action.enabled and #sent==count and not p.selected)
+selectWear(p,4)
+assert(not p.page.preview.item and p.page.caption.text=="Preview unavailable")
+p.page.action:DoClick()
+assert(status(p.wear)=="Unavailable" and not p.page.action.enabled and #sent==count and not p.selected)
 reply("",14,80,{hat=165},{[165]=true})
-assert(p.rows[4].action.enabled and p.rows[4].action.text=="Remove")
-p.rows[4].action:DoClick()
+assert(p.page.action.enabled and p.page.action.text=="Remove")
+p.page.action:DoClick()
 assert(sent[#sent]=="3,165,14")
 reply("",15,80,{},{[165]=true})
 p.categories[5]:DoClick()

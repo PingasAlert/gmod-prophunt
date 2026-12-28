@@ -23,9 +23,9 @@ Starting from zero, the first column of round counts assumes every eligible roun
 | 11 | Death effect | Confetti | 25 | 2 | 3 |
 | 12 | Death effect | Sparks | 50 | 4 | 5 |
 | 13 | Death effect | Bubbles | 75 | 5 | 8 |
-| 14 | Accessory | Traffic Cone | 40 | 3 | 4 |
-| 15 | Accessory | Watermelon | 60 | 4 | 6 |
-| 16 | Accessory | Box Hat | 80 | 6 | 8 |
+| 14 | Cosmetics | Traffic Cone | 40 | 3 | 4 |
+| 15 | Cosmetics | Watermelon | 60 | 4 | 6 |
+| 16 | Cosmetics | Box Hat | 80 | 6 | 8 |
 | 17 | Chat tag | Decoy | 10 | 1 | 1 |
 | 18 | Chat tag | Sleuth | 25 | 2 | 3 |
 | 19 | Chat tag | Mimic | 40 | 3 | 4 |
@@ -36,9 +36,11 @@ Starting from zero, the first column of round counts assumes every eligible roun
 
 **One item per slot.** The cheapest combination costs 115 GPoints, or 8–12 scored rounds. The most expensive costs 505, or 34–51 rounds. Buying every item costs 1,230, or 82–123 rounds. Equipping, removing and switching owned items are free.
 
-**Where value varies.** Other players see a Hunter's trail only after release. A Prop sees only their own trail. Accessories appear on living Hunters after release and stay out of first person. A death effect lasts at most a second and is only visible near the elimination. The most expensive item, Gold Star, costs twice as much as the most expensive effect. None of these purchases affects damage, health, movement or collision.
+Other players see a Hunter's trail and hat only after release. A Prop sees only their own trail. Hats stay out of first person. The **Cosmetics** tab uses the existing `hat` slot, so saved items, equipped hats and category preferences carry over.
 
-**Recommendation.** Keep the prices for the next multiplayer test. Have each tester pick a first purchase and a second goal. Check whether the Prop expects others to see the trail and whether a Hunter can judge a hat from the shop preview. If players regret a purchase because they couldn't see it in play, try a death-effect preview and a worn accessory preview first. If both testers prefer an accessory but lose interest during the 3–4 rounds needed for Traffic Cone, consider a cheaper entry-level hat before changing the whole earning rate.
+Death effects fade out near the elimination. Each particle has a randomized lifetime. Confetti lasts 2.25–2.75 seconds, Sparks 1.5–1.9 seconds and Bubbles 2–2.5 seconds. Only clients in the potentially visible set and within 2,048 units render them.
+
+For the next multiplayer test, have each tester pick a first purchase and a second goal. Compare how a hat fits in the preview with how it looks to a teammate. If players want a hat but lose interest during the 3–4 rounds needed for Traffic Cone, consider a cheaper entry-level hat before changing the whole earning rate.
 
 ## Add server cosmetics
 
@@ -61,7 +63,7 @@ Change maps or restart to load the file. Check the server console for `[PH Shop]
 | Badge | 100–119 | 1–6 | Icon |
 | Trail | 120–139 | 7–10 | RGB, width from 2 to 24, material |
 | Death effect | 140–159 | 11–13 | RGB for the existing particle burst |
-| Hunter accessory | 160–179 | 14–16 | Model, scale from 0.05 to 1, height from 0 to 24 units |
+| Cosmetics (Hunter hats) | 160–179 | 14–16 | Model, scale from 0.05 to 1, height from 0 to 24 units |
 | Chat tag | 180–199 | 17–21 | RGB for the tag text |
 
 - `id`, `base`, `name` and `price` are required. Choose a base in the same slot. Omitted visual fields inherit its values. The server uses the configured price and accepts whole numbers from 1 to 99,999.
