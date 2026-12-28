@@ -1,5 +1,7 @@
 # Prop Hunt for Garry's Mod
 
+![Prop Hunt Hide'n'Seek. A Combine Elite chases a wooden crate in boots through the ph_office hallway.](docs/branding/readme.png)
+
 ## Original Hide'n'Seek
 
 Development starts from [Kowalski7cc's original release source at b4fef29](https://github.com/kowalski7cc/prophunt-hidenseek-original/commit/b4fef293ac9c83058ffe814cd1fae521630d8fd1). The [original add-on](addons/prophunt_original) contains [Prop Hunt](addons/prophunt_original/gamemodes/prop_hunt), its [Fretta base](addons/prophunt_original/gamemodes/fretta), [credits](addons/prophunt_original/README.md), and the [upstream license](addons/prophunt_original/COPYNG). The import preserves all 103 distributed files. Only the upstream Git settings were omitted.
