@@ -74,7 +74,36 @@ local function inspect(gm, h, p)
         first:Remove()
         second:Remove()
         roof:Remove()
-        print("[PHSpawn] DONE")
+
+        -- Reproduce a previous observer origin winning the race with spawn.
+        -- Use clear, supported ground far from all of the map's starts.
+        local death = ground + Vector(750,0,1)
+        local spawn = gm.SpawnPropHuntPlayers
+        function gm:SpawnPropHuntPlayers()
+            self.SpawnPropHuntPlayers = spawn
+            local ok = spawn(self)
+            if #player.GetHumans()>0 or not IsValid(p) then return ok end
+            local planned = p.PHHunterStart
+            check(p:Team()==TEAM_HUNTERS and p:Alive() and p.PHHunterHiding and not p:IsObserver()
+                and planned and p:GetPos():Distance(planned)<2 and p:GetPos():Distance(death)>100,
+                "dead Prop starts the next round as a Hunter at a new marker")
+            if not planned then return ok end
+            p:SetPos(death)
+            timer.Simple(0.25,function()
+                if #player.GetHumans()>0 or not IsValid(p) then return end
+                check(p.PHHunterHiding and p:GetPos():Distance(planned)<2,
+                    "stale death position corrected while still blind")
+            end)
+            timer.Simple(4.5,function()
+                if #player.GetHumans()>0 or not IsValid(p) then return end
+                check(not p:IsFrozen() and p:GetPos():Distance(planned)<2,
+                    "clear Hunter stays on the same start through release")
+                print("[PHSpawn] DONE")
+            end)
+            return ok
+        end
+        p:SetPos(death)
+        p:KillSilent()
     end)
 end
 
@@ -82,6 +111,12 @@ hook.Add("InitPostEntity", "PHSpawn", function()
     if GetHostName() ~= "PH-Spawns-Test" or game.GetMap() ~= "gm_flatgrass" or #player.GetAll() > 0 then return end
     if engine.ActiveGamemode() ~= "prop_hunt" or not GetConVar("sv_lan"):GetBool() then return end
     GAMEMODE.PHConfig.values.hide = 4
+    GAMEMODE.PHConfig.values.pause = 3
+    hook.Add("StartCommand","PHSpawnStay",function(p,cmd)
+        if not p:IsBot() then return end
+        cmd:ClearMovement()
+        cmd:ClearButtons()
+    end)
     timer.Simple(1, function()
         if #player.GetAll() > 0 then return end
         player.CreateNextBot("SpawnA")

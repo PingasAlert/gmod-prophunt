@@ -69,6 +69,28 @@ local function inspect(gm, pl, hunter)
     move(hunter, pos+Vector(300,0,0))
     move(pl, pos-Vector(0,0,2))
     check(attempt(pl) and pl:GetPos():Distance(pos)<0.5 and not hit(pl), "shallow world floor clip")
+
+    -- Simulate a released Hunter lodged in the ceiling. The plate spans
+    -- every horizontal exit, leaving only the floor underneath.
+    local ground = hunter:GetPos()
+    local above = ground + Vector(0,0,64)
+    local ceiling = place("hunter/plates/plate2x2", ground+Vector(0,0,120))
+    move(hunter, above)
+    move(pl, ground)
+    check(not attempt(hunter) and hunter:GetPos()==above and not hunter.PHNextRecovery,
+        "ceiling recovery cannot land on a player")
+    move(pl, pos)
+    check(attempt(hunter) and hunter:GetPos():Distance(ground)<0.5 and not hit(hunter),
+        "Hunter clears a ceiling clip by dropping onto the floor below")
+    ceiling:SetPos(ground+Vector(0,0,67))
+    local tight = ground+Vector(0,0,20)
+    move(hunter, tight)
+    check(not attempt(hunter) and hunter:GetPos()==tight and not hunter.PHNextRecovery,
+        "ceiling recovery requires full standing headroom")
+    remove(ceiling)
+    move(hunter, ground)
+    reset(hunter)
+    move(pl, pos)
     prop:TakeDamage(25,hunter,hunter)
 
     for _, model in ipairs({"props_junk/PopCan01a", "props_interiors/VendingMachineSoda01a"}) do

@@ -80,11 +80,34 @@ The script joins Props, resizes the host's disguise, opens TAB, requests taunts 
 
 ## Two-player LAN test
 
-**Phase 6.7 is on hold until a second human player is available.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
+**Phase 6.7 is in progress.** The first [friends playtest](../TODO.md#friends-playtest-feedback) exposed problems with spawning, Hunter release and rounds without living Props. The follow-up still needs two people to compare their views and scores.
+
+**Earlier practice run.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
 
 **Private server join test.** A separate, hidden Steam P2P server rejected a wrong password and authenticated one local Steam client with the current invite. That client started with no mounted Workshop or folder add-ons. It requested 68 Lua files, reached the map, and downloaded 13 WAVs and 47 OGGs matching the server byte for byte. The original Workshop item was absent from the connection log. The map logged a missing wallpaper material and geometry warnings. Remote connectivity, two-player behavior and audible playback still need a check with a friend.
 
 In round 2, the server recorded one active player on each side. The human spawned as a Prop and the bot as a Hunter. After hiding time, the Hunter was unlocked with four weapons. The second player's view and controls still need a human check.
+
+### Friends playtest follow-up
+
+On the original playtest build, three bots played three rounds on `ph_office`. All three times a dead Prop became a Hunter, the server picked a valid marker but the next movement update put the Hunter back at the death location. Correcting the position once while the Hunter was locked did not stick. Freezing input and enabling protection immediately, then locking the position after two simulation ticks, kept the new origin.
+
+The follow-up runs used stationary bots and logged the assigned and actual positions immediately before and after release. Each run lasted three rounds. All 22 former Props kept their new starts, and none of the 33 clear Hunters moved on release.
+
+| Map | Bots | Dead Props becoming Hunters | Hunter releases |
+| --- | ---: | ---: | ---: |
+| `ph_office` | 3 | 3 | 5 |
+| `ph_smallhouse` | 3 | 3 | 4 |
+| `ph_office` | 16 | 16 | 24 |
+
+All 91 checks passed on the isolated dedicated server. The exact ceiling from the friends session still needs a human retest.
+
+| Test | Passed | What the test checked |
+| --- | ---: | --- |
+| [Spawns](../tests/spawns_server.lua) | 10 | Forced a stale death location, moved a ceiling onto a blind Hunter and checked release with an overlapping Prop. |
+| [Unstuck](../tests/unstuck_server.lua) | 21 | Recovered under a ceiling and rejected occupied landings and low headroom. |
+| [Hunters](../tests/hunter_server.lua) | 21 | Held movement and attack inputs through hiding and checked weapons and damage after release. |
+| [Multiplayer](../tests/multiplayer.lua) | 39 | Removed both Props during setup. Hunters waited as observers without a lingering freeze or damage protection. The same round retried with one team swap and no extra score. |
 
 ### Run with two people
 
@@ -97,6 +120,7 @@ For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_
 3. **Compare both screens.** Check the role prompts, round number, timer, blindfold and Hunter release. Hold **TAB** on both clients and compare rosters and team scores. The bottom info bar should remain visible.
 4. **Test a moving disguise.** Replace an eligible object with **Alt+E**, move and turn. Compare the model and shadow from both views. After release, have the Hunter shoot the moving Prop. Compare damage, the elimination notice and the round result. Hunters should gain one team point.
 5. **Reverse roles.** Confirm one swap, then let the Prop survive until timeout. Both clients should show one point for Props and the previous point for Hunters.
+6. **Retest the reported spawns.** Die as a small Prop under a low ceiling away from the spawn area. Have the other player check the new Hunter during hiding and at release. Confirm the Hunter starts in the spawn area, stays there if clear and can move after release. Check that both teams have living players at the start of each multiplayer round.
 
 Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). Keep the separate stair, door, trap, selector and unstuck checks open until tested.
 

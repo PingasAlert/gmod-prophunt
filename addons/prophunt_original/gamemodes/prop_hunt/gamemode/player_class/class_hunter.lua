@@ -48,7 +48,15 @@ function CLASS:OnSpawn(pl)
 	if unlock_time > 0 and (GAMEMODE.PHStartingRound or GAMEMODE:InRound()) then
 		pl.PHHunterHiding = true
 		pl:Blind(true)
-		pl:Lock()
+		-- Lock stops the movement simulation. Applied on the spawn tick it
+		-- can restore a dead Prop's old origin on every physics update.
+		-- Block input and damage immediately, then let the new position
+		-- settle before locking the Hunter in place.
+		pl:Freeze(true)
+		pl:GodEnable()
+		timer.Simple(2 * engine.TickInterval(), function()
+			if isCurrentHunter() and pl.PHHunterHiding then pl:Lock() end
+		end)
 		timer.Simple(unlock_time, function()
 			if not isCurrentHunter() then return end
 			GAMEMODE:CheckHunterSpawn(pl)

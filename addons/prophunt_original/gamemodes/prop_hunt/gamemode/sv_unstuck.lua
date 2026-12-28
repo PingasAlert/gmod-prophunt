@@ -1,6 +1,7 @@
 -- Recovery is server-only. Never accept a direction or destination from a client.
 local GM = GM or GAMEMODE
 local automaticDelay, manualDelay, cooldown = 2, 0.5, 10
+local maxDrop = 128
 local rings = {1, 2, 4, 6, 8, 12, 16, 24, 32, 40, 48}
 local limit = rings[#rings]
 local directions = {}
@@ -92,8 +93,8 @@ end
 
 local function findExit(pl, pos, low, high, ignore)
     local boxes = occupants(pl, pos, low, high, ignore)
-    local function landing(from, to)
-        local floor = trace(from, to, low, high, ignore)
+    local function landing(from, to, probeHigh)
+        local floor = trace(from, to, low, probeHigh or high, ignore)
         if not floor.Hit or floor.StartSolid or floor.AllSolid or floor.HitNormal.z < 0.7 then return end
         if IsValid(floor.Entity) and (floor.Entity:IsPlayer() or floor.Entity:GetClass() == "ph_prop") then return end
         local dest = floor.HitPos + Vector(0,0,0.1)
@@ -112,6 +113,14 @@ local function findExit(pl, pos, low, high, ignore)
     -- the downward probe must stay below the middle of the original body.
     local up = landing(pos + Vector(0,0,math.min(4, high.z * 0.4)), pos)
     if up then return up end
+
+    -- A ceiling clip blocks every full-height sweep. Trace the entire
+    -- footprint up to the body center down to the first floor. The landing
+    -- still needs headroom for the full hull and clear space below us.
+    local lowerHalf = Vector(high.x, high.y, (low.z + high.z) * 0.5)
+    local down = landing(pos, pos - Vector(0,0,maxDrop), lowerHalf)
+    if down then return down end
+
     local reach = {}
     for i, dir in ipairs(directions) do
         -- Check both leading faces on a diagonal to catch off-center posts.

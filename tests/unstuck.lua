@@ -1,4 +1,4 @@
--- Lua 5.4. Run the server callbacks on a fixed clock. The dedicated test covers geometry.
+-- Lua 5.4. Run the server callbacks on a fixed clock. The dedicated test covers real physics.
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_unstuck.lua"
 local mt = {}
 local function vec(x,y,z)
@@ -15,6 +15,7 @@ function string.Trim(s) return s:match("^%s*(.-)%s*$") end
 local hooks, commands, messages = {}, {}, {}
 local tick, now, start = nil, 100, 100
 local stuck, sealed, traces, moves = true, false, 0, 0
+local ceiling
 local gm = {PHRoundGeneration=1}
 function gm:FeatureEnabled(key) assert(key=="unstuck") return not self.disabled end
 local pl = {team=2,pos=vec(0,0,0),ph_prop={}}
@@ -39,6 +40,13 @@ function gm:HasLiveDisguise(p) return p.ph_prop~=nil end
 -- A stationary obstruction with either a clear floor next to it or no exit.
 local function trace(t)
     traces=traces+1
+    if ceiling then
+        if t.start.z + (t.maxs and t.maxs.z or 0) > ceiling then return {StartSolid=true} end
+        if t.endpos.z<=0 and t.start.z>0 then
+            return {Hit=true,HitNormal=vec(0,0,1),HitPos=vec(t.start.x,t.start.y,0)}
+        end
+        return {Fraction=1}
+    end
     if t.start==t.endpos then return {StartSolid=stuck and t.start==pl.pos} end
     if sealed then return {AllSolid=true} end
     if t.endpos.z<t.start.z then
@@ -143,6 +151,27 @@ advance(2)
 assert(moves==3 and pl.PHStuck and not pl.PHStuck.requested,"new obstruction must settle from scratch")
 advance(0.25)
 assert(moves==4)
+
+-- A released Hunter's upper body is inside the ceiling. Every full-height
+-- horizontal sweep starts solid. Only the floor directly below can be safe.
+pl.team=1 pl.ph_prop=nil
+local function ceilingRequest(feet, roof)
+    hooks.PlayerSpawn(pl)
+    ceiling=roof
+    pl.pos=vec(8,16,feet)
+    assert(hooks.PlayerSay(pl,"!unstuck")=="" and pl.PHStuck.requested)
+    advance(0.5)
+    assert(not pl.PHStuck)
+end
+ceilingRequest(64,120)
+assert(pl.pos==vec(8,16,0.1) and pl.PHNextRecovery,"ceiling clip should recover directly below")
+ceilingRequest(24,66)
+assert(pl.pos.z==24 and not pl.PHNextRecovery,"the full player must fit on the floor")
+ceilingRequest(64,90)
+assert(pl.pos.z==64 and not pl.PHNextRecovery,"never cross a solid containing the body center")
+ceilingRequest(160,220)
+assert(pl.pos.z==160 and not pl.PHNextRecovery,"no recovery over a deep drop")
+ceiling=nil pl.team=2 pl.ph_prop=prop
 
 -- One second of checks with both teams. Shared state should scale with
 -- timer passes while hull probes must still scale with eligible players.

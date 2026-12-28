@@ -39,20 +39,33 @@ if CLIENT then
     return
 end
 
--- Fretta retries while the lobby is empty. A single player can still test either side.
+-- Give friends arriving together time to pick sides before launching solo
+-- practice. An idle picker must not hold the server indefinitely.
 function GM:CanStartRound()
-    return team.NumPlayers(TEAM_HUNTERS) + team.NumPlayers(TEAM_PROPS) > 0
+    local count = team.NumPlayers(TEAM_HUNTERS) + team.NumPlayers(TEAM_PROPS)
+    if count == 1 and (team.NumPlayers(TEAM_CONNECTING) > 0 or team.NumPlayers(TEAM_UNASSIGNED) > 0) then
+        self.PHSoloReadyAt = self.PHSoloReadyAt or CurTime() + 10
+        return CurTime() >= self.PHSoloReadyAt
+    end
+    self.PHSoloReadyAt = nil
+    return count > 0
 end
 
 -- Take the snapshot after balancing and spawning. A player waiting for the
 -- next round cannot keep a team alive or turn solo practice into a scored game.
-function GM:RecordPropHuntRoster()
+function GM:RecordPropHuntRoster(expected)
     local roster = {[TEAM_HUNTERS]={}, [TEAM_PROPS]={}}
     for _, ply in ipairs(player.GetAll()) do
         local side = roster[ply:Team()]
-        if side and ply:Alive() then side[#side+1] = ply end
+        if side and ply:Alive() and not ply:IsObserver() then
+            if ply:Team() == TEAM_PROPS and not IsValid(ply.ph_prop) then return false end
+            side[#side+1] = ply
+        end
     end
+    local hunters, props = #roster[TEAM_HUNTERS], #roster[TEAM_PROPS]
+    if hunters + props == 0 or (expected and expected > 1 and (hunters == 0 or props == 0)) then return false end
     self.PHRoundRoster = roster
+    return true
 end
 
 local function roundState(gm)
@@ -60,15 +73,15 @@ local function roundState(gm)
     if not roster then
         -- A server updated mid-round has no starting snapshot. Only score
         -- that round if we still have evidence both teams took part.
-        local both = team.NumPlayers(TEAM_HUNTERS) > 0 and team.NumPlayers(TEAM_PROPS) > 0
-        return gm:GetTeamAliveCounts(), gm:CanStartRound(), both
+        local hunters, props = team.NumPlayers(TEAM_HUNTERS), team.NumPlayers(TEAM_PROPS)
+        return gm:GetTeamAliveCounts(), hunters + props > 0, hunters > 0 and props > 0
     end
     local alive, present = {}, false
     for id, players in pairs(roster) do
         for _, ply in ipairs(players) do
             if IsValid(ply) and ply:Team() == id then
                 present = true
-                if ply:Alive() then alive[id] = true end
+                if ply:Alive() and not ply:IsObserver() then alive[id] = true end
             end
         end
     end
@@ -77,21 +90,31 @@ end
 
 -- The clock can fire during Fretta's short delay after a death or disconnect.
 -- Resolve both events against the same survivors before awarding a result.
-local function resolveRound(gm, timedOut)
+local function resolveRound(gm, timedOut, periodic)
     if not gm.RoundBased or not gm:InRound() then return end
     local alive, present, contested = roundState(gm)
     local hunters, props = alive[TEAM_HUNTERS], alive[TEAM_PROPS]
-    if not present then return gm:RoundEnd() end
-    if not contested then
-        if timedOut or not (hunters or props) then return gm:RoundEnd() end
+    if not timedOut and (hunters and props or not contested and (hunters or props)) then return end
+    if periodic then
+        -- Respect the same grace period as Fretta's death/disconnect hooks.
+        local generation = gm.PHRoundGeneration
+        timer.Simple(0.2, function()
+            if gm.PHRoundGeneration == generation then resolveRound(gm, false) end
+        end)
         return
     end
+    if not present or not contested then return gm:RoundEnd() end
     if not hunters and not props then
         return gm:RoundEndWithResult(1001, "Draw, everyone loses!")
     end
-    if hunters and props and not timedOut then return end
     local winner = props and TEAM_PROPS or TEAM_HUNTERS
     return gm:RoundEndWithResult(winner, team.GetName(winner) .. " win!")
+end
+
+-- Fretta already ticks this once a second. Catch a team disappearing without
+-- a death or disconnect hook, for example when an add-on forces observer mode.
+function GM:CheckRoundEnd()
+    return resolveRound(self, false, true)
 end
 
 function GM:CheckPlayerDeathRoundEnd(oldTeam)
@@ -136,10 +159,9 @@ local function moveFirst(a, b)
 end
 
 function GM:PreparePropHuntTeams(number)
-    -- A second preparation for the same round would reverse the first swap.
-    if self.PHPreparedRound == number then return end
+    -- On a failed start, rebalance any new arrivals without reversing the swap.
+    local swap = self.PHPreparedRound ~= number and number > 1 and self:FeatureEnabled("swap")
     self.PHPreparedRound = number
-    local swap = number > 1 and self:FeatureEnabled("swap")
     local hunters, props = team.GetPlayers(TEAM_HUNTERS), team.GetPlayers(TEAM_PROPS)
     local larger = #hunters > #props and hunters or props
     local corrections = self.ForceJoinBalancedTeams and math.floor(math.abs(#hunters - #props) / 2) or 0
@@ -164,4 +186,5 @@ function GM:PreparePropHuntTeams(number)
             end
         end
     end
+    return #hunters + #props
 end

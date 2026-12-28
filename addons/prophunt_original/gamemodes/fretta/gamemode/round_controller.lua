@@ -147,12 +147,21 @@ function GM:PreRoundStart( iNum )
 	self.PHRoundGeneration = ( self.PHRoundGeneration or 0 ) + 1
 	local generation = self.PHRoundGeneration
 	self.PHRoundEnding = false
+	local previousRound = GetGlobalInt( "RoundNumber", 0 )
 	SetGlobalInt( "RoundNumber", iNum )
 	SetGlobalFloat( "RoundStartTime", CurTime() + GAMEMODE.RoundPreStartTime )
 	SetGlobalFloat( "RoundEndTime", -1 )
 	
 	GAMEMODE:ClearRoundResult()
-	GAMEMODE:OnPreRoundStart( GetGlobalInt( "RoundNumber" ) )
+	if ( GAMEMODE:OnPreRoundStart( iNum ) == false ) then
+		-- An incomplete spawn is not a played round. Retry the same number
+		-- without starting clocks, charging a round or awarding a result.
+		self.PHStartingRound = false
+		SetGlobalInt( "RoundNumber", previousRound )
+		SetGlobalFloat( "RoundStartTime", -1 )
+		self:QueueRoundStart( iNum, math.max( 1, self.RoundPostLength ), generation )
+		return false
+	end
 	GAMEMODE:SetInRound( true )
 	self.PHStartingRound = false
 

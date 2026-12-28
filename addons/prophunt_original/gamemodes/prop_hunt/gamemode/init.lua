@@ -225,6 +225,11 @@ hook.Add("PlayerDisconnected", "PH_PlayerDisconnected", PlayerDisconnected)
 function GM:ReleaseHunter(pl)
 	-- A callback from this spawn must never release a later one.
 	pl.PHHunterSpawnGeneration = (pl.PHHunterSpawnGeneration or 0) + 1
+	-- UnLock alone has no effect if setup aborts before the delayed Lock.
+	if pl.PHHunterHiding then
+		pl:Freeze(false)
+		pl:GodDisable()
+	end
 	pl.PHHunterHiding = nil
 	pl:Blind(false)
 	pl:UnLock()
@@ -305,10 +310,23 @@ function GM:OnPreRoundStart(num)
 	self.PHSelectorUses = {}
 	self.PHConfig.startRound(self)
 	game.CleanUpMap()
-	self:PreparePropHuntTeams(num)
+	local expected = self:PreparePropHuntTeams(num)
 
 	UTIL_StripAllPlayers()
-	self:SpawnPropHuntPlayers()
-	self:RecordPropHuntRoster()
+	if self:SpawnPropHuntPlayers() == false or not self:RecordPropHuntRoster(expected) then
+		-- A failed attempt can leave survivors on new teams or a partially
+		-- spawned roster. Keep them out of play until the retry.
+		self.PHRoundRoster = nil
+		for _, pl in ipairs(player.GetAll()) do
+			local side = pl:Team()
+			if side == TEAM_HUNTERS then self:ReleaseHunter(pl) end
+			if (side == TEAM_HUNTERS or side == TEAM_PROPS) and pl:Alive() and not pl:IsObserver() then
+				pl:RemoveProp()
+				self:BecomeObserver(pl)
+			end
+		end
+		print("[Prop Hunt] Incomplete spawn. Retrying round " .. num .. " after the break.")
+		return false
+	end
 	UTIL_FreezeAllPlayers()
 end

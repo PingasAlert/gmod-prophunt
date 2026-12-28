@@ -66,7 +66,7 @@ end
 local hunterClass, delta
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, SERVER=true, TEAM_HUNTERS=H, TEAM_PROPS=P, HUNTER_BLINDLOCK_TIME=10,
-    TEAM_SPECTATOR=1002, TEAM_CONNECTING=0,
+    TEAM_SPECTATOR=1002, TEAM_UNASSIGNED=1001, TEAM_CONNECTING=0,
     CurTime=function() return now end, timer=timer, engine={TickInterval=function() return 0.015 end},
     GetGlobalInt=get, GetGlobalBool=get, GetGlobalFloat=get, SetGlobalFloat=set,
     SetGlobalInt=set, SetGlobalBool=set, SetGlobalString=set, SetGlobalEntity=set,
@@ -123,6 +123,8 @@ local function actor(id)
         SetRenderMode=noop, ResetHull=noop, SetCollisionGroup=noop}
     function pl:SetNWFloat(key,value) self[key]=value end
     function pl:Team() return id end
+    function pl:SetTeam(target) id = target end
+    function pl:ChatPrint() end
     function pl:IsBot() return false end
     function pl:Alive() return self.alive end
     function pl:SetHealth(hp) self.hp=hp end
@@ -135,8 +137,13 @@ local function actor(id)
     end
     function pl:Blind(b) self.blind=b end
     function pl:Freeze(b) self.locked=b end
-    function pl:Lock() self.locked=true end
-    function pl:UnLock() self.locked=false end
+    function pl:GodEnable() self.protected=true end
+    function pl:GodDisable() self.protected=false end
+    function pl:Lock() self.locked=true self.immobile=true end
+    function pl:UnLock()
+        if not self.immobile then return end
+        self.locked=false self.protected=false self.immobile=false
+    end
     function pl:CreateRagdoll() end
     return pl
 end
@@ -185,6 +192,7 @@ function gm:SpawnPropHuntPlayers()
     assert(item.removed and drop.removed, "map reset before spawning")
     for _, pl in ipairs(roster) do
         pl.alive=true
+        pl.ph_prop = pl:Team() == P and {} or nil
         pl.DeathTime, pl.NextSpawnTime, pl.last_door_time, pl.RespawnTime = now, now+2, now, now+10
         hooks.PlayerSpawn.PH_PlayerSpawn(pl)
         assert(not pl.DeathTime and not pl.NextSpawnTime and not pl.last_door_time and pl.RespawnTime==0)
@@ -203,6 +211,7 @@ end
 local function start(number)
     fire("Fretta.NextRound")
     assert(gm:InRound() and globals.RoundNumber==number and hunter.blind)
+    assert(hunter.locked and hunter.protected and not hunter.immobile, "freeze input before locking movement")
     local clears = gm.spraysCleared
     assert(not gm:PreRoundStart(number))
     assert(gm.spraysCleared == clears, "duplicate start cleared sprays")
@@ -211,7 +220,7 @@ local function start(number)
     assert(not prop.locked and hunter.locked and hunter.PHHunterHiding, "only Props move at round start")
     assert(not gm:RoundStart() and near(timer.TimeLeft("RoundEndTimer"),120))
     advance(2)
-    assert(hunter.locked and hunter.blind)
+    assert(hunter.locked and hunter.blind and hunter.immobile, "lock after spawn has settled")
 end
 
 gm:StartRoundBasedGame()
@@ -315,6 +324,66 @@ assert(not gm:AddRoundTime(30) and not clock(4,true))
 fire("Fretta.NextRound")
 assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])
 
+-- A friend choosing their side must have time to join the opening round.
+-- Someone idle in the picker cannot hold solo practice indefinitely.
+gm.IsEndOfGame, gm.RoundLimit = false, 6
+roster = {hunter, spectator}
+assert(gm:CanStartRound(), "spectators do not block solo practice")
+roster = {hunter, connecting}
+assert(not gm:CanStartRound(), "wait for a connecting friend")
+roster = {hunter, unassigned}
+advance(9)
+assert(not gm:CanStartRound(), "still waiting for team selection")
+advance(1)
+assert(gm:CanStartRound(), "bounded wait for an idle player")
+roster = {}
+assert(not gm:CanStartRound(), "empty lobby resets the wait")
+roster = {hunter, unassigned}
+assert(not gm:PreRoundStart(5) and not gm:InRound(), "wait for the second team")
+roster = {hunter, prop}
+features.swap = true
+local attempts = 0
+function gm:BecomeObserver(pl) pl.observer=true end
+function gm:SpawnPropHuntPlayers()
+    attempts = attempts + 1
+    assert(hunter:Team()==P and prop:Team()==H, "only swap once across retries")
+    if attempts == 1 then return false end -- no safe positions for this roster
+    hunter.alive, hunter.observer = attempts ~= 2, attempts == 3
+    hunter.ph_prop = attempts ~= 4 and {} or nil
+    prop.alive, prop.observer = attempts ~= 5, false
+    hunterClass:OnSpawn(prop)
+end
+for expected=1,5 do
+    fire("Fretta.NextRound")
+    assert(attempts==expected and not gm:InRound() and not gm.PHRoundRoster, "reject incomplete start")
+    assert(not gm.PHStartingRound and not prop.locked and not prop.blind and not prop.protected, "no stale blindfold")
+    assert((not prop.alive or prop.observer) and (not hunter.alive or hunter.observer), "wait as observers")
+    assert(globals.RoundNumber==4 and globals.RoundResult==0 and globals.RoundEndTime==-1)
+    assert(not timers["Fretta.RoundStart"] and not timers.RoundEndTimer and not timers.CheckRoundEnd)
+    assert(scores[P]==3 and not scores[H] and hunter.points==30 and prop.points==45)
+end
+fire("Fretta.NextRound")
+fire("Fretta.RoundStart")
+assert(globals.RoundNumber==5 and gm:InRound() and #gm.PHRoundRoster[P]==1 and #gm.PHRoundRoster[H]==1)
+assert(prop.blind and prop.locked and not hunter.locked)
+-- A player can become an observer without a death event. Allow the same
+-- simultaneous-elimination window as the ordinary death callback.
+hunter.observer = true
+timers.CheckRoundEnd.fn()
+assert(gm:InRound())
+advance(0.21)
+assert(not gm:InRound() and scores[H]==1 and scores[P]==3 and not prop.blind)
+roster = {prop}
+features.swap = false
+function gm:SpawnPropHuntPlayers() hunterClass:OnSpawn(prop) end
+fire("Fretta.NextRound")
+fire("Fretta.RoundStart")
+timers.CheckRoundEnd.fn()
+advance(0.21)
+assert(gm:InRound() and #gm.PHRoundRoster[P]==0 and #gm.PHRoundRoster[H]==1, "solo Hunter practice")
+gm:RoundTimerEnd()
+assert(not gm:InRound() and scores[H]==1 and scores[P]==3, "solo practice stays unscored")
+
 -- Walk + Use belongs to the replacement shortcut only while it is enabled.
 local walker, copies = actor(P), 0
 local source = {IsMarkedForDeletion=noop, GetClass=function() return "prop_physics" end,
@@ -341,4 +410,4 @@ features.selector = true
 assert(not gm:PlayerUse(walker, source) and copies == 1, "replacement reserved after re-enable")
 walker.walking = false
 assert(gm:PlayerUse(walker, source) and copies == 2, "ordinary Use still copies")
-print("PASS map and player resets, round transitions, flashlight permissions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")
+print("PASS map and player resets, round transitions, failed starts, observers, solo practice, flashlight permissions, hunter cleanup, clock adjustments, stale callbacks and duplicate results")

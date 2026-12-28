@@ -54,9 +54,11 @@ The server checks the current standing or crouching movement box four times per 
 
 During an active round, living Props and released Hunters recover automatically after two seconds of obstruction. Type **!unstuck** or use `ph_unstuck` to shorten that check to half a second. The reply is private. Both commands share a one-second request limit. A successful move starts a ten-second cooldown shared with automatic recovery. Changing disguise keeps this cooldown.
 
-The server first checks for a shallow floor clip. Otherwise it samples eight directions, nearest distances first, up to 48 units away. It checks the leading sides of the movement box along the route, other players, the full landing space and walkable ground under the center. Deeply embedded players and blocked exits can leave no safe option. Recovery never falls back to a spawn point or restores lost health.
+The server first checks for a shallow floor clip. If your upper body is caught in a ceiling, it checks for a floor directly below, up to 128 units down. The lower half of your movement box must have a clear path, and your whole body must fit at the landing.
 
-Run `lua tests/unstuck.lua` for the timing, eligibility, command and lifecycle tests. For a physics test, use the disposable dedicated server setup below with hostname `PH-Unstuck-Test` and map `gm_flatgrass`. Install [tests/unstuck_server.lua](../tests/unstuck_server.lua) alone in the test server's `garrysmod/lua/autorun/server`. Expect 18 passes and `[PH215] DONE`. The fixture tests a can, vending machine, barrel and Hunter. It uses real timers for automatic and chat recovery and advances the obstruction time for individual geometry checks.
+If neither works, the server samples eight horizontal directions, nearest distances first, up to 48 units away. It checks the leading sides of the movement box along the route. Every landing needs space clear of other players and walkable ground under the center. Deeply embedded players and blocked exits can leave no safe option. Recovery never falls back to a spawn point or restores lost health.
+
+Run `lua tests/unstuck.lua` for the timing, eligibility, command, ceiling and lifecycle tests. For a physics test, use the disposable dedicated server setup below with hostname `PH-Unstuck-Test` and map `gm_flatgrass`. Install [tests/unstuck_server.lua](../tests/unstuck_server.lua) alone in the test server's `garrysmod/lua/autorun/server`. Expect 21 passes and `[PH215] DONE`. The fixture tests a can, vending machine, barrel and Hunter, including ceiling clips with a clear, occupied or low landing. It uses real timers for automatic and chat recovery and advances the obstruction time for individual geometry checks.
 
 ## Measurements on gm_construct
 

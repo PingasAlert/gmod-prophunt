@@ -1,7 +1,6 @@
 -- Use the standing hull that PlayerSpawn restores, even after playing a tiny prop.
 local mins, maxs = Vector(-16, -16, 0), Vector(16, 16, 72)
 local lift = Vector(0, 0, 1)
-local batch
 
 local function collectStarts()
     local hunters, props, shared = {}, {}, {}
@@ -33,6 +32,15 @@ local function trace(from, to, ignore, mask)
     })
 end
 
+-- Some player collision groups are invisible to movement traces.
+local function addOccupant(boxes, other)
+    if not other:Alive() or other:IsObserver() then return end
+    local low, high = other:GetHull()
+    if other:Crouching() then low, high = other:GetHullDuck() end
+    local pos = other:GetPos()
+    boxes[#boxes + 1] = {low = pos + low, high = pos + high}
+end
+
 local function clear(pos, starts, ply)
     if not util.IsInWorld(pos) then return false end
     for _, other in ipairs(starts.taken) do
@@ -50,6 +58,16 @@ local function clear(pos, starts, ply)
     return not hit.StartSolid and not hit.AllSolid and not hit.Hit
 end
 
+local function supported(pos, ignore)
+    local center = util.TraceLine({
+        start = pos, endpos = pos - Vector(0, 0, 3), filter = ignore,
+        mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
+    })
+    if not center.Hit or center.StartSolid or center.HitNormal.z < 0.7 then return false end
+    local ent = center.Entity
+    return not IsValid(ent) or not (ent:IsPlayer() or ent:GetClass() == "ph_prop")
+end
+
 -- A marker is a search origin. A clear box in midair or balanced over an
 -- edge isn't a safe place to lock a Hunter for the entire hiding period.
 local function landing(origin, starts, ply)
@@ -59,12 +77,7 @@ local function landing(origin, starts, ply)
     local support = floor.Entity
     if IsValid(support) and (support:IsPlayer() or support:GetClass() == "ph_prop") then return end
     local pos = floor.HitPos + lift
-    if not clear(pos, starts, ply) then return end
-    local center = util.TraceLine({
-        start = pos, endpos = pos - Vector(0, 0, 3), filter = ignore,
-        mask = MASK_PLAYERSOLID, collisiongroup = COLLISION_GROUP_PLAYER_MOVEMENT
-    })
-    if center.Hit and not center.StartSolid and center.HitNormal.z >= 0.7 then return pos end
+    if clear(pos, starts, ply) and supported(pos, ignore) then return pos end
 end
 
 -- Sparse maps can have fewer starts than players. Stay on the same side of
@@ -83,6 +96,15 @@ local function nearby(origin, starts, ply)
     end
 end
 
+local function suitable(ply, point, starts)
+    if starts.ignore then
+        -- The base gamemode checks last round's occupants. For a batch we
+        -- check reservations and nonparticipants instead, retaining add-on vetoes.
+        return hook.Call("IsSpawnpointSuitable", nil, ply, point, false) ~= false
+    end
+    return hook.Run("IsSpawnpointSuitable", ply, point, false)
+end
+
 local function choose(ply, starts, groups)
     for _, group in ipairs(groups) do
         -- Random starting index, then visit every marker once without replacement.
@@ -91,7 +113,7 @@ local function choose(ply, starts, groups)
             local point = group[(offset + i - 1) % #group + 1]
             if IsValid(point) then
                 local pos = landing(point:GetPos() + lift, starts, ply)
-                if pos and hook.Run("IsSpawnpointSuitable", ply, point, false) then
+                if pos and suitable(ply, point, starts) then
                     return point, pos
                 end
             end
@@ -119,68 +141,96 @@ local function selectStart(ply, starts)
 end
 
 function GM:PlayerSelectSpawn(ply, transition)
+    -- The round has already checked and reserved this player's destination.
+    if ply.PHSpawnMarker then return ply.PHSpawnMarker end
     ply.PHSpawnPosition = nil
     if transition then return end
-    local starts = batch or collectStarts()
-    local point, pos = selectStart(ply, starts)
-    if not point then
-        -- Never force a kill or deliberately return a marker inside solid geometry.
-        if batch then print("[Prop Hunt] No clear spawn for player " .. ply:UserID() .. " on " .. game.GetMap()) end
-        return
-    end
-    starts.taken[#starts.taken + 1] = pos
+    local point, pos = selectStart(ply, collectStarts())
     ply.PHSpawnPosition = pos
     return point
+end
+
+local function place(ply, pos)
+    ply:SetPos(pos)
+    ply:SetLocalVelocity(vector_origin)
 end
 
 function GM:SpawnPropHuntPlayers()
     -- Rebuild after map cleanup and team swaps. Only this round's participants
     -- are moving away from their old positions. Leave observers in place.
-    local players = {}
+    local players, starts, markers = {}, collectStarts(), {}
+    starts.ignore, starts.occupied = {}, {}
     for _, ply in ipairs(player.GetAll()) do
         if (ply:Team() == TEAM_HUNTERS or ply:Team() == TEAM_PROPS) and ply:CanRespawn() then
             players[#players + 1] = ply
+            starts.ignore[#starts.ignore + 1] = ply
+            if IsValid(ply.ph_prop) then starts.ignore[#starts.ignore + 1] = ply.ph_prop end
+        else
+            addOccupant(starts.occupied, ply)
         end
     end
-    batch = collectStarts()
-    batch.ignore = players
-    for _, ply in ipairs(players) do
-        if IsValid(ply) then ply:Spawn() end
+    -- Reserve the full batch before spawning anyone. A nil selection lets
+    -- the engine choose an unchecked origin, including an old spectator view.
+    for i, ply in ipairs(players) do
+        local point, pos = selectStart(ply, starts)
+        if not point then
+            print("[Prop Hunt] No clear spawn for player " .. ply:UserID() .. " on " .. game.GetMap())
+            return false
+        end
+        markers[i], starts.taken[i] = point, pos
     end
-    batch = nil
+
+    for i, ply in ipairs(players) do
+        if not IsValid(ply) then return false end
+        local pos = starts.taken[i]
+        if ply:IsObserver() then ply:UnSpectate() end
+        ply.PHSpawnMarker, ply.PHSpawnPosition = markers[i], pos
+        ply:Spawn()
+        ply.PHSpawnMarker, ply.PHSpawnPosition = nil, nil
+        if not ply:Alive() or ply:IsObserver() then return false end
+        -- Finish the spawn at the reserved origin even if a hook restored
+        -- the old position after PlayerSpawn ran.
+        if ply:GetPos():DistToSqr(pos) > 4 then place(ply, pos) end
+        if ply.PHHunterHiding then
+            local generation = ply.PHHunterSpawnGeneration
+            timer.Simple(engine.TickInterval(), function()
+                if IsValid(ply) and ply.PHHunterSpawnGeneration == generation then
+                    self:CheckHunterSpawn(ply, true)
+                end
+            end)
+        end
+    end
+    return true
 end
 
 hook.Add("PlayerSpawn", "PH_ApplySpawnPosition", function(ply)
     ply.PHHunterStart = ply:Team() == TEAM_HUNTERS and ply.PHSpawnPosition or nil
     if ply.PHSpawnPosition then
-        ply:SetPos(ply.PHSpawnPosition)
-        ply:SetLocalVelocity(vector_origin)
+        place(ply, ply.PHSpawnPosition)
         ply.PHSpawnPosition = nil
     end
 end)
 
--- Map cleanup and moving objects can invalidate a start after selection.
--- Called once by the current spawn's release timer, never during hunting.
-function GM:CheckHunterSpawn(ply)
+-- Check once after the observer transition settles, then again at release
+-- in case a moving object or another player has blocked the Hunter.
+function GM:CheckHunterSpawn(ply, settling)
     local planned = ply.PHHunterStart
-    ply.PHHunterStart = nil
     if not ply.PHHunterHiding or ply:Team() ~= TEAM_HUNTERS or not ply:Alive() then return end
+    if not settling then ply.PHHunterStart = nil end
 
-    -- Movement traces can miss players. Check live hulls at the Hunter's
-    -- current position as well as at any fallback, even on level ground.
     local occupied = {}
     for _, other in ipairs(player.GetAll()) do
-        if other ~= ply and other:Alive() and not other:IsObserver() then
-            local low, high = other:GetHull()
-            if other:Crouching() then low, high = other:GetHullDuck() end
-            local pos = other:GetPos()
-            occupied[#occupied + 1] = {low = pos + low, high = pos + high}
-        end
+        if other ~= ply then addOccupant(occupied, other) end
     end
     local here = ply:GetPos()
     local starts = {taken = {}, occupied = occupied}
-    local floor = landing(here, starts, ply)
-    if floor and math.abs(floor.z - here.z) <= 2 then return end
+    -- A stale death position can also have good ground. Enforce the spawn
+    -- reservation only at the start, never pull a clear Hunter back at release.
+    if not settling or not planned or here:DistToSqr(planned) <= 4 then
+        -- Test the standing hull where it is. Applying the marker's extra
+        -- lift to grounded feet can falsely reject a low but clear ceiling.
+        if clear(here, starts, ply) and supported(here + lift, ply) then return end
+    end
 
     local dest = planned and landing(planned, starts, ply)
     if not dest then
@@ -190,9 +240,9 @@ function GM:CheckHunterSpawn(ply)
         dest = alternate
     end
     if not dest then
-        print("[Prop Hunt] No clear Hunter start at release for player " .. ply:UserID() .. " on " .. game.GetMap())
+        print("[Prop Hunt] No clear Hunter start for player " .. ply:UserID() .. " on " .. game.GetMap())
         return
     end
-    ply:SetPos(dest)
-    ply:SetLocalVelocity(vector_origin)
+    if settling then ply.PHHunterStart = dest end
+    place(ply, dest)
 end

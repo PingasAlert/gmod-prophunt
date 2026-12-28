@@ -97,7 +97,7 @@ Press **F2** to open the team picker directly. Select **Join Hunters**, **Join P
 
 The picker shows live roster counts, including eliminated players. Spectators and unassigned players do not count toward either side. When a team is locked, the text below its preview explains why. The server checks your choice again when you click.
 
-The first round waits for someone to join Hunters or Props. One player is enough for solo testing. Joining during a round keeps the current round running, and you spawn at the start of the next one.
+The first round waits for someone to join Hunters or Props. A single player can practice immediately. If other players are still connecting or picking sides, the server gives them up to ten seconds to join before starting solo practice. Spectators do not delay the start. Joining during a round keeps the current round running, and you spawn at the start of the next one.
 
 The server checks each request against the same [team rules](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_teams.lua) as the picker. Players already on a side can switch directly to the other side only between rounds, and only if the move keeps the teams balanced or narrows an existing gap. Fretta's team-switch cooldown still applies. These choices refer to the current roster. Teams normally trade roles at the next round.
 
@@ -177,11 +177,11 @@ At round start the server [rebuilds the spawn list](addons/prophunt_original/gam
 
 Players get first choice of their team's markers, then shared starts such as `info_player_start` and `info_player_deathmatch`. A standing player must fit, and spots already assigned this round are reserved. When markers run out, the server checks nearby ground up to 96 units away before trying the other team's starts. It never asks the engine to kill an occupant to make room.
 
-The server checks up to 48 units below each candidate for walkable ground, support under the player's center and room to stand. Just before the blindfold comes off, it checks each Hunter again, including whether another living player overlaps their standing space. If a Hunter is blocked or suspended, the server tries their original spot, then searches for another clear start. This recovery runs once per release and leaves the other player in place.
+The server checks up to 48 units below each candidate for walkable ground, support under the player's center and room to stand. It reserves a spot for everyone before anyone spawns. As players leave spectator mode, it checks that each blind Hunter stays at their assigned start. At release, a grounded Hunter with enough space stays put. If a Hunter is blocked or suspended, the server tries the original spot and then another clear start. Other players keep their positions.
 
-If no position passes the initial checks, the server logs the map and player ID and leaves placement to the engine. If recovery fails, the Hunter is unlocked in place. Check the map's start entities if the console reports `[Prop Hunt] No clear spawn` or `[Prop Hunt] No clear Hunter start at release`.
+If the server cannot reserve safe starts or a multiplayer round lacks a living team, it retries the same round after the break. The failed attempt awards no points and the retry keeps the first team swap. Check the map's start entities if the console reports `[Prop Hunt] No clear spawn` or `[Prop Hunt] No clear Hunter start`.
 
-Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes. For an in-game test, place `tests/spawns_server.lua` in `garrysmod/lua/autorun/server/` on an empty disposable LAN server named `PH-Spawns-Test`. Start `prop_hunt` on `gm_flatgrass` and look for seven `[PHSpawn] PASS` lines followed by `[PHSpawn] DONE`.
+Run `lua tests/spawns.lua` from the repository root with Lua 5.4 to check spawn priority, crowded starts, blocked areas and team changes. For an in-game test, place `tests/spawns_server.lua` in `garrysmod/lua/autorun/server/` on an empty disposable LAN server named `PH-Spawns-Test`. Start `prop_hunt` on `gm_flatgrass` and look for ten `[PHSpawn] PASS` lines followed by `[PHSpawn] DONE`.
 
 ## Hunter loadout
 
@@ -303,7 +303,7 @@ Use a disposable dedicated server with the two project add-ons, default settings
 -game garrysmod -console -condebug -ip 127.0.0.1 -port 27184 -strictportbind +sv_lan 1 +hostname PH-Multiplayer-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_construct
 ```
 
-The test uses bots to check late joins, spectator targets, disguise health, eliminations, disconnects, team changes and scoring across three rounds. Look for `[PH18] DONE` in the console with no `FAIL` lines or Lua errors. Stop the test server afterward. This script stays outside LAN sync.
+The test uses bots to check late joins, spectator targets, disguise health, eliminations, disconnects, team changes and scoring across three rounds. It also removes all living Props during setup and checks that the server retries the round without awarding points or swapping twice. Look for `[PH18] DONE` in the console with no `FAIL` lines or Lua errors. Stop the test server afterward. This script stays outside LAN sync.
 
 ## Roll the Dice
 

@@ -19,6 +19,38 @@ hook.Add("InitPostEntity","PHMultiplayerTest",function()
         end
         return active
     end
+    -- Simulate losing both Props during round setup, before the roster is
+    -- recorded or death hooks can resolve a live round. Intercept one batch.
+    local retryTeams = {}
+    local spawn = gm.SpawnPropHuntPlayers
+    function gm:SpawnPropHuntPlayers()
+        if GetGlobalInt("RoundNumber")~=2 then return spawn(self) end
+        self.SpawnPropHuntPlayers = spawn
+        local spawned = spawn(self)
+        if #player.GetHumans()>0 or spawned==false then return spawned end
+        local hunters, props = playing(H), playing(P)
+        for _,pl in ipairs(hunters) do retryTeams[pl]=H end
+        for _,pl in ipairs(props) do
+            retryTeams[pl]=P
+            pl:KillSilent()
+        end
+        check(#props==2 and #playing(P)==0 and #hunters==2 and hunters[1].PHHunterHiding,
+            "no living Props before the first attempt at round two")
+        timer.Simple(0.1,function()
+            if #player.GetHumans()>0 then return end
+            check(not gm:InRound() and not gm.PHRoundRoster and GetGlobalInt("RoundNumber")==1
+                and timer.Exists("Fretta.NextRound"),"empty team defers the same round")
+            check(not timer.Exists("RoundEndTimer") and GetGlobalFloat("RoundEndTime")==-1
+                and GetGlobalInt("RoundResult")==0 and team.GetScore(H)==1 and team.GetScore(P)==0,
+                "failed start has no clock or result")
+            local released=true
+            for _,pl in ipairs(hunters) do
+                if pl.PHHunterHiding or pl:IsFrozen() or pl:HasGodMode() or not pl:IsObserver() then released=false end
+            end
+            check(released,"failed start releases Hunter locks and waits in spectator mode")
+        end)
+        return spawned
+    end
     timer.Simple(1,function()
         for i=1,4 do player.CreateNextBot("Player"..i) end
         spectator=player.CreateNextBot("Spectator")
@@ -89,6 +121,11 @@ hook.Add("InitPostEntity","PHMultiplayerTest",function()
                     p[2]:Kick("test disconnect")
                 end)
             elseif num==2 then
+                local sameTeams=table.Count(retryTeams)==4
+                for pl,id in pairs(retryTeams) do
+                    if not IsValid(pl) or pl:Team()~=id then sameTeams=false end
+                end
+                check(sameTeams,"retry preserves the first swap")
                 check(team.GetScore(H)==1 and team.GetScore(P)==0,"last Prop disconnect awards Hunters once")
                 check(late:Alive() and not late:IsObserver() and #h==2 and #p==2,"late player joins balanced round")
                 local deaths=h[1]:Deaths()

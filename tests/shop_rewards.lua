@@ -21,10 +21,11 @@ function gm:CreditGPoints(pl, amount)
     pl.points = pl.points + amount
 end
 local function actor(side, bot)
-    local pl = {side=side, points=0}
+    local pl = {side=side, points=0, ph_prop={}}
     function pl:Team() return self.side end
     function pl:IsBot() return bot end
     function pl:Alive() return not self.dead end
+    function pl:IsObserver() return false end
     return pl
 end
 local function start(...)

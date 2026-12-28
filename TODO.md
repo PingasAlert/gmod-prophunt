@@ -188,8 +188,9 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 6.4 [Review server-side validation](docs/phase6.md#validation-and-lan-accounts). Check action senders, payload sizes, permissions and stale requests.
 - [x] 6.5 [Fix confirmed LAN account bugs](docs/phase6.md#validation-and-lan-accounts). Separate pending players and preserve their limits after authentication.
 - [x] 6.6 [Test multiple maps](docs/phase6.md#four-map-test). Run a four-bot round and 14 checks on each of four maps.
-- [ ] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test). **On hold until a second human player is available.**
+- [ ] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test). **In progress.**
   - [x] Verify the deployed build with one Steam client and one practice bot, including a late join, team swap and Hunter release.
+  - [x] Run a session with friends and record the [playtest feedback](#friends-playtest-feedback). The menu showed three players on `ph_office`.
   - [ ] Play both roles with two human clients, compare their views and scores, and record the results for 1.8.
 - [x] 6.8 [Test add-on compatibility](docs/phase6.md#add-on-compatibility).
   - [x] Run 94 checks across seven dedicated server setups covering the standalone gamemode, developer menu, ULib, ULX and mounted content.
@@ -211,3 +212,55 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Remove the inherited Workshop ID so a server running this build no longer requests the original gamemode on join.
   - [ ] After the first Workshop upload, put this project's own item ID in the gamemode manifest and update the same listing.
 - [ ] Release version 1.0.
+
+## Friends playtest feedback
+
+### Gameplay fixes
+
+- [x] Reserve a grounded, clear start for each player before spawning anyone. Recheck displaced Hunters while they are still blind.
+- [x] Let automatic and manual unstuck recover a player caught in a ceiling when the path down and the full landing are clear.
+- [x] Keep a grounded Hunter in place at release. Recover only Hunters who are blocked or lack support.
+- [x] Reject multiplayer starts without living players on both teams and retry without scoring, advancing the round or swapping twice.
+- [x] Prevent dead Props returning to the death location as Hunters. Freeze input immediately and let the new position settle before locking it.
+- [ ] Repeat the [dedicated server checks](docs/phase6.md#friends-playtest-follow-up) with friends, including the original ceiling location if it can be identified.
+
+### F1 menu and Prop Selector
+
+- [ ] Give Player Model its own F1 tab and move the picker out of Controls.
+- [ ] Give Moving Sprays its own F1 tab.
+- [ ] Use a dice icon for Roll the Dice that matches the stock Derma icons. Consider a custom icon if needed.
+- [ ] Review the extra “Detected as prop_physics…” line in Prop details on Kitchen Stove002a. Consider removing it while keeping the flavor text and stats.
+
+### Moving Sprays
+
+- [ ] Replace the gallery arrows and page count with horizontal scrolling. If Derma cannot support that layout, use a vertically scrolling list on the side.
+- [ ] If paging stays, put the “1 / 3” counter beside the arrows so it clearly refers to the gallery pages.
+- [ ] Keep the “Hunters released in…” countdown on the HUD and remove the duplicate from the spray window.
+- [ ] Try placing “Spray again in…” beside the Place spray and Replace spray controls.
+
+### Map voting
+
+- [ ] Consider renaming the F1 request button from “Vote for map” to “Vote to start map vote” to distinguish it from casting a ballot.
+- [ ] Replace the check mark with a map icon and try placing the button beside the current map name.
+- [ ] Show “Map vote imminent” in place of the round-start waiting message only when a map vote is about to open.
+- [ ] Show a preview for every map on the voting roster, including newly installed maps and the replay option. Use a generic icon only when artwork is unavailable. Retest `ph_office` and `ph_smallhouse` as examples.
+- [ ] Change the ballot’s Close button to Minimize. Verify players can reopen the ballot and change their vote before time runs out.
+
+### Taunt Menu
+
+- [ ] Keep the current sound picker under Audio and add an Animation tab for `act dance` and other supported gestures.
+- [ ] Preview each gesture on a player model before triggering it, similar to the Prop Selector preview.
+
+### Points Shop
+
+- [ ] Replace the category buttons and active check mark with standard Derma tabs.
+- [ ] Review whether the existing Reload button is needed or the shop can refresh automatically.
+- [ ] Rename Accessories to Cosmetics. If more wearables are added, group hats and other items into subcategories.
+- [ ] Preview wearable items on the player's current model before purchase or equip.
+- [ ] Increase the duration of death effects and check how long other players can see them.
+
+### Optional ideas to keep for review
+
+- [ ] Consider a Minecraft-style death effect with a red tint, a 90-degree fall and a burst of blocky particles.
+- [ ] Consider a purchasable fart sound that plays on death.
+- [ ] Check the spelling of the proposed `[MR HIGGLESWORTH]` chat tag against *Elliot Goes to School* before adding it.
