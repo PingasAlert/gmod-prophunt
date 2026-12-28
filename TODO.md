@@ -197,7 +197,8 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Preserve an existing `ulx tauntmenu` command and handle delayed ULX loading.
 - [x] 6.9 [Create gamemode branding and icons](docs/branding/README.md).
   - [x] Use original in-game screenshots with a minimal Derma title for GitHub and the Steam Workshop.
-  - [x] Check the menu logo and the Hunter icon on light and dark backgrounds at both icon sizes.
+  - [x] Check the chase logo and running crate icon on light and dark backgrounds. Verify the 32px picker icon in Garry's Mod and check the 24px server browser size separately.
+  - [x] Stage [32 rotating menu backgrounds on eight Prop Hunt maps](docs/branding/README.md#menu-backgrounds) and load each one in the Garry's Mod menu from the extracted test package.
 - [ ] Finish the starter content before packaging.
   - [x] Offer 16 Classic and 16 GMod [taunts](README.md#taunts) and allow servers to select custom clips by filename.
   - [x] Review the 120 LAN clips and [verify the private selection](docs/phase6.md#starter-content-checks). Keep 47 alongside the 32 starter sounds.
