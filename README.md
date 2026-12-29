@@ -4,7 +4,7 @@
 
 **Prop Hunt (Hide'n'Seek) v1.0** is a hide-and-seek gamemode for Garry's Mod. Props disguise themselves as objects and try to survive until time runs out. Hunters have to find them without losing too much health shooting ordinary objects. Teams swap roles between rounds.
 
-[Play](#your-first-round) · [Features](#features) · [Private Workshop build](#private-workshop-build) · [Host from source](#host-from-source) · [Credits and license](CREDITS.md) · [Development checklist](TODO.md)
+[Play](#your-first-round) · [Features](#features) · [Steam Workshop build](#steam-workshop-build) · [Host from source](#host-from-source) · [Credits and license](CREDITS.md) · [Development checklist](TODO.md)
 
 ## Your first round
 
@@ -25,11 +25,11 @@ Press **C** for [taunts](#taunts) and **G** for [sprays](#moving-sprays). Open *
 - **Player options** · [Taunts](#taunts) · [Moving sprays](#moving-sprays) · [Roll the Dice](#roll-the-dice) · [Player models](#player-models) · [Points Shop](#points-shop) · [GPoints](#gpoints-scoring) · [Cosmetics and trails](#cosmetics-and-trails)
 - **Maps and servers** · [Map voting](#map-voting) · [Server settings](#server-configuration) · [Manage content](#manage-content) · [ULX](#server-convars-and-ulx)
 
-## Private Workshop build
+## Steam Workshop build
 
 The v1.0 package includes Prop Hunt, its Fretta base and 32 menu backgrounds. Its [19 audio taunts](#taunts) play from installed game content. The package contains no audio files, custom maps, private server settings or LAN developer menu.
 
-If you have access to the private Workshop item, subscribe and enable the add-on in Garry's Mod. Disable other copies of Prop Hunt and Fretta, including any loose source installation. Restart the game, select **Prop Hunt** and start on `gm_construct` or a Prop Hunt map you have installed.
+[Subscribe on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3865642989) and enable the add-on in Garry's Mod. Disable other copies of Prop Hunt and Fretta, including any loose source installation. Restart the game, select **Prop Hunt** and start on `gm_construct` or a Prop Hunt map you have installed.
 
 ### Build the package locally
 
@@ -41,13 +41,13 @@ py -3 -B tools/build_workshop.py --gmad "C:\Program Files (x86)\Steam\steamapps\
 
 This command builds without a Workshop ID. The builder extracts the archive, checks every file and writes `build/workshop/prop_hunt.gma` and `build/workshop/workshop.jpg` locally. Publishing is a separate step.
 
-For an update to the existing private listing, append `--workshop-id` followed by this project's own numeric item ID. Only the packaged manifest gets that ID. The source manifest stays free of Workshop IDs so loose server installs do not direct players to the private item.
+To update this project's Workshop listing, append `--workshop-id 3865642989`. Only the packaged manifest gets that ID. The source manifest stays free of Workshop IDs so loose server installs remain independent of Steam subscriptions.
 
 The optional `--with-classic` build in `build/private/` includes 13 upstream recordings for local testing only. Their redistribution permissions remain unverified.
 
 ## Host from source
 
-The source checkout includes the original Hide'n'Seek recordings. To host with only the 19 stock taunts, use the [Workshop build](#private-workshop-build) and [disable custom sound discovery](#installing-the-sound-pack) if your server already has taunt packs.
+The source checkout includes the original Hide'n'Seek recordings. To host with only the 19 stock taunts, use the [Workshop build](#steam-workshop-build) and [disable custom sound discovery](#installing-the-sound-pack) if your server already has taunt packs.
 
 1. Copy [`addons/prophunt_original`](addons/prophunt_original) into `garrysmod/addons/`. Check that `garrysmod/addons/prophunt_original/gamemodes/prop_hunt/prop_hunt.txt` exists. This one add-on includes Fretta. Disable other copies of Prop Hunt, Fretta and older custom `ulx_ph_*` scripts to avoid conflicting menus and commands.
 2. Restart Garry's Mod, select **Prop Hunt** and start a game on `gm_construct` for a first check. On a dedicated server, use `+sv_lan 1 +gamemode prop_hunt +map gm_construct` for LAN play. Install at least two eligible maps for [map voting](#map-voting). Some maps require mounted content such as Counter-Strike: Source.
@@ -522,7 +522,7 @@ The menu opens on **Audio**. Search for **Classic** or **GMod** to filter by sta
 
 | Installation | Sounds with standard access |
 | --- | --- |
-| [Private Workshop build](#private-workshop-build) | 19 stock sounds from mounted game content |
+| [Steam Workshop build](#steam-workshop-build) | 19 stock sounds from mounted game content |
 | Source checkout | 32 sounds, including 13 additional Classic WAVs from Hide'n'Seek |
 | [Private LAN playtest](docs/phase6.md#starter-content-checks) | 79 sounds from the source checkout's 32 starters plus 47 clips the host installed separately. The custom clips and selection file stay outside the repository and Workshop build. |
 
@@ -850,7 +850,7 @@ Run `lua tests/phdev.lua` with Lua 5.4 from the repository root for simulated cl
 
 A standalone hide-and-seek gamemode built on Garry's Mod's built-in `base` gamemode. It has no dependency on Prop Hunt: Enhanced, X2Z, Fretta, or ULX.
 
-This archived prototype has a menu entry and loads shared Lua on both the server and client. For playable teams, rounds and disguises, install [Prop Hunt v1.0](#private-workshop-build).
+This archived prototype has a menu entry and loads shared Lua on both the server and client. For playable teams, rounds and disguises, install [Prop Hunt v1.0](#steam-workshop-build).
 
 ### Try the standalone build
 
@@ -869,4 +869,4 @@ For a dedicated server, use `+gamemode ph_standalone +map gm_construct` in the l
 | [cl_init.lua](gamemodes/ph_standalone/gamemode/cl_init.lua) | Client entry point |
 | [shared.lua](gamemodes/ph_standalone/gamemode/shared.lua) | Definitions used on both sides |
 
-For the complete v1.0 game, use [Prop Hunt (Hide'n'Seek)](#private-workshop-build). The standalone prototype is separate from the release.
+For the complete v1.0 game, use [Prop Hunt (Hide'n'Seek)](#steam-workshop-build). The standalone prototype is separate from the release.

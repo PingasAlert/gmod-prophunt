@@ -1,7 +1,7 @@
 # Prop Hunt (Hide'n'Seek) v1.0 credits
 
 PingasAlert maintains this version of Prop Hunt for Garry's Mod.
-The [GitHub repository](https://github.com/PingasAlert/gmod-prophunt) contains the source, change history and linked files below. Repository access is required.
+The [GitHub repository](https://github.com/PingasAlert/gmod-prophunt) contains the source, change history and linked files below.
 
 Thanks to the friends who playtested the gamemode and reported [spawn, menu and gameplay issues](TODO.md#friends-playtest-feedback). Their suggestions led to Block Fall, Last Fart and the MR HIGGLESWORTH chat tag.
 
@@ -29,7 +29,7 @@ This project builds on the gamemode and Fretta base from [Kowalski7cc's release 
 
 ## Taunt audio
 
-The [v1.0 Workshop build](README.md#private-workshop-build) references 19 [starter sounds](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_taunt_pack.lua) from mounted game content. It contains no audio files.
+The [v1.0 Workshop build](README.md#steam-workshop-build) references 19 [starter sounds](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_taunt_pack.lua) from mounted game content. It contains no audio files.
 
 The source checkout preserves [50 upstream recordings](addons/prophunt_original/gamemodes/prop_hunt/content/sound/taunts). The Classic list uses 13 of those WAVs. The upstream credits do not identify the individual recording owners. Redistribution permissions for these recordings remain unverified.
 

@@ -211,10 +211,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] [Review the 21 original cosmetics and round rewards](docs/shop.md) and support custom items in all five categories. The three [playtest additions](#optional-playtest-ideas) bring the catalog to 24 without changing existing prices.
   - [x] Verify the defaults and a mixed pack on an [isolated server](docs/phase6.md#starter-content-checks).
 - [x] Complete [documentation](README.md) and [credits](CREDITS.md).
-- [x] Build the [private Workshop package](README.md#private-workshop-build) and verify its extracted contents.
+- [x] Build the [Steam Workshop package](README.md#steam-workshop-build) and verify its extracted contents.
   - [x] Remove the inherited Workshop ID so a server running this build no longer requests the original gamemode on join.
   - [x] Reserve a private listing for this project and put its ID in the packaged manifest only. Keep loose installs independent of Steam subscriptions.
-- [x] Release version 1.0 on GitHub as `v1.0` with a private Steam Workshop item.
+- [x] Release version 1.0 on GitHub as `v1.0` with the Steam Workshop item initially set to private.
 
 ## Phase 7 — Performance and size
 
