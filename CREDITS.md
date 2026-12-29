@@ -31,7 +31,7 @@ This project builds on the gamemode and Fretta base from [Kowalski7cc's release 
 
 The [v1.0 Workshop build](README.md#steam-workshop-build) references 19 [starter sounds](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_taunt_pack.lua) from mounted game content. It contains no audio files.
 
-The source checkout preserves [50 upstream recordings](addons/prophunt_original/gamemodes/prop_hunt/content/sound/taunts). The Classic list uses 13 of those WAVs. The upstream credits do not identify the individual recording owners. Redistribution permissions for these recordings remain unverified.
+The source checkout preserves [41 distinct upstream audio files](addons/prophunt_original/gamemodes/prop_hunt/content/sound/taunts). The Classic list uses 13 of those WAVs. The upstream credits do not identify the individual recording owners. Redistribution permissions for these recordings remain unverified.
 
 The private LAN host added 47 clips to the source setup for [playtesting](README.md#taunts). Those clips, their selection file, players' personal sprays and server-installed artwork stay outside the repository and Workshop package.
 
