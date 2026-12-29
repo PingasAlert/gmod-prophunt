@@ -37,6 +37,8 @@ end
 
 function CLASS:Think( pl )
 end
+-- Keep the inherited method callable and distinguish it from add-on overrides.
+player_class.EmptyThink = CLASS.Think
 
 function CLASS:Move( pl, mv )
 end

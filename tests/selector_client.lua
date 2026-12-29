@@ -129,7 +129,8 @@ local env=setmetatable({
     CurTime=function() return now end,
     surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*8,14 end},
     vgui={Create=create,CursorVisible=noop,GetKeyboardFocus=function() return valid(focus) and focus end},
-    util={Decompress=function(s) assert(s=="compressed") return "json" end,
+    util={NetworkStringToID=function(name) assert(name=="PH_SelectorReuse") return 1 end,
+          Decompress=function(s) assert(s=="compressed") return "json" end,
           JSONToTable=function(s) assert(s=="json") return {table.unpack(models)} end},
 },{__index=_G})
 assert(loadfile(file,"t",env))()
@@ -206,6 +207,7 @@ press("P")
 assert(#sent==1, "old key reopened the selector")
 press()
 assert(#sent==2 and sent[2][1]=="PH_SelectorRequest", "one request per key press")
+assert(not sent[1][2] and sent[2][2]==65535, "acknowledge only the last received ID")
 binding="P"
 local frame=show(2)
 filter(frame,"no matches")
@@ -401,6 +403,58 @@ withDetails()
 round=round+1 hooks.Think()
 assert(not find("DFrame") and #sent==before,"new round invalidates the previous offer")
 print("PASS remapped selector shortcut, focus, filters, sorting, details, IDs, zero uses and role/round changes")
+
+-- No previous round IDs, shared card data or stale preference callbacks on reuse.
+do
+    local function request(id)
+        now=now+1
+        gm:RequestPropSelector()
+        assert(sent[#sent][1]=="PH_SelectorRequest" and sent[#sent][2]==id)
+    end
+    request(nil)
+    local old=show(2)
+    local card=assert(find("DButton",42))
+    old:Close()
+    request(65535)
+    local decode, ready = env.util.JSONToTable, gm.WhenMenuPreferencesReady
+    env.util.JSONToTable=function(s)
+        local copy={}
+        for i, row in ipairs(decode(s)) do
+            copy[i]={}
+            for k,v in pairs(row) do copy[i][k]=v end
+        end
+        return copy
+    end
+    local delayed
+    function gm:WhenMenuPreferencesReady(fn) delayed=fn end
+    input={[8]=1,[16]=65535}
+    receivers.PH_SelectorReuse(23)
+    assert(not delayed)
+    receivers.PH_SelectorReuse(24)
+    assert(delayed and not find("DFrame"))
+    gm.WhenMenuPreferencesReady=ready
+    request(3)
+    input={[8]=0,[16]=3}
+    receivers.PH_SelectorReuse(24)
+    delayed()
+    local current=assert(find("DFrame"))
+    current.grid:Think()
+    order(4,5,6)
+    assert(not current.grid.canChoose and card.data.id==42)
+    current:Close()
+    request(6)
+    receivers.PH_SelectorReuse(24)
+    assert(not find("DFrame"),"stale acknowledgement reopened the menu")
+    request(nil)
+    env.util.JSONToTable=decode
+    show(1):Close()
+    local support=env.util.NetworkStringToID
+    env.util.NetworkStringToID=function() return 0 end
+    request(nil)
+    env.util.NetworkStringToID=support
+    before=#sent
+    print("PASS compact offers, rollover, delayed preferences, stale responses and legacy requests")
+end
 
 -- Name/HP ties use the original ID, including after the 16-bit rollover.
 -- A new offer can reuse the same ID and model with a different name.

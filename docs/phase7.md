@@ -153,3 +153,62 @@ Run `lua tests/round_hud.lua --benchmark` and `lua tests/shop_wearables.lua --be
 The cosmetic test simulates eight Props and eight released Hunters. Both cases still read 4,080 local networked values so equipment changes take effect immediately. Other Props' gear stays private. The transform count covers Lua constructors and vector additions inside the draw hooks. It excludes engine return values and two reusable hat transforms created at load.
 
 The six client files grew by 1,396 bytes in total. These measurements show work avoided in specific hooks. They do not establish an overall FPS gain or replace a multiplayer playtest.
+
+## 7.5 Server work and network traffic
+
+The comparison uses `5512526` as the 7.4 baseline. The nine changed Lua files add 4,968 bytes to the uncompressed add-on.
+
+### Server callbacks
+
+Prop Hunt inherits Fretta's `Think`. Calling the derived table's parent sent the same callback through Fretta twice. Fretta now calls its own parent directly and checks the registered classes for custom handlers before iterating the players. This preserves the base game tick, round timeouts, late class registration and inherited callbacks. A custom handler now runs once per applicable player per tick.
+
+The automatic taunt scheduler uses the player iterator and checks round state once per pass. It checks again after emitting a sound in case another hook ended the round. Each eligible player keeps a separate deadline and shuffle bag.
+
+### Menu traffic
+
+The server rebuilds the Prop Selector catalog on every request to check live map entities, restrictions and presentation data. It keeps one compressed snapshot and can share it when both the ordered rows and starting ID match. A client reopening from F1 or its shortcut can acknowledge the last ID with 16 bits. If the rows still match, the server sends 24 bits containing the remaining changes and the ID to count from. The client decodes fresh rows from its cached packet. The server always issues fresh choices and validates them against the current disguise and map sources. Legacy clients, chat commands and stale acknowledgements receive full offers.
+
+Map ballots send full states at opening, on sync and for the winner. Clients that support compact updates receive the ballot ID, their choice and absolute counts between those states. Old clients continue to receive full states. A missed tally cannot shift later totals.
+
+| Standalone Lua 5.4 workload | Phase 7.4 | Phase 7.5 |
+| --- | ---: | ---: |
+| Stock class reads, 32 players over 66 ticks | 4,224 | 0 |
+| Custom callbacks, all 32 using the same class over 66 ticks | 4,224 | 2,112 |
+| Round reads, 10 taunt checks with 32 players and no sounds due | 320 | 10 |
+| Compressions, 8 Props each opening the same 303 rows 5 times | 40 | 1 |
+| Server ballot payload, 16 simulated voters and 12 maps | 65,376 bytes | 14,944 bytes |
+
+The ballot test spaces votes 0.2 seconds apart. Both builds sent 288 messages. Compact updates saved 77.1% of the payload in that scenario. Reproduce the table with `lua tests/server_think.lua --benchmark`, `lua tests/auto_taunts.lua --benchmark`, `lua tests/selector_network.lua --benchmark` and `lua tests/map_ballot.lua --benchmark`. Run those same scripts by absolute path from the 7.4 checkout for comparison.
+
+### Dedicated load test
+
+The [load fixture](../tests/support/load_server.lua) runs on a disposable dedicated server with equal teams. It counts class reads and custom Prop callbacks separately from timing. Each run discards five warm-up batches and records 50 batches of 100 `GAMEMODE:Think()` calls. The menu burst opens a 303-row synthetic catalog for every Prop, then repeats after 0.8 seconds. The rows are synthetic so that both builds see identical data. The server uses its real offer generation, compression and network writers.
+
+| Bots | Stock class reads per tick, 7.4 → 7.5 | Custom Prop callbacks per tick, 7.4 → 7.5 | Selector replies on reopen, 7.4 → 7.5 |
+| ---: | ---: | ---: | ---: |
+| 4 | 8 → 0 | 4 → 2 | 1,320 → 6 bytes |
+| 16 | 32 → 0 | 16 → 8 | 5,280 → 24 bytes |
+| 32 | 64 → 0 | 32 → 16 | 10,560 → 48 bytes |
+
+At 32 bots the first selector replies still totaled 14,960 bytes. The 16 new acknowledgements add 32 bytes upstream on reopen. All 32 taunt menus continued to use 48-bit replies on reopen. The counts cover serialized payloads without message headers or transport overhead. Bots do not measure real network latency or client delivery.
+
+| 32 bots, median of three alternating run pairs | 7.4 | 7.5 |
+| --- | ---: | ---: |
+| Median per stock `Think` call | 9.678 µs | 0.156 µs |
+| p95 per stock `Think` call | 11.329 µs | 0.431 µs |
+| First selector burst for 16 Props | 46.882 ms | 4.875 ms |
+| Repeat selector burst for 16 Props | 38.329 ms | 4.036 ms |
+
+The `Think` percentiles describe batch averages. Selector times include building the test rows and counting payloads. The timings cover these specific calls only. Real maps also spend time finding eligible entities, and a changing catalog can require more full sends.
+
+To repeat, install only `load_server.lua` under `garrysmod/lua/autorun/server/`. Write the bot count (`4`, `16` or `32`) to `garrysmod/data/prop_hunt_load_test.txt`. Launch a fresh empty server for each count.
+
+```text
+-game garrysmod -console -condebug -ip 127.0.0.1 -port 27192 -strictportbind -insecure -noworkshop +sv_lan 1 +hostname PH-Load-Test +maxplayers 36 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_flatgrass
+```
+
+### Client and server together
+
+The [menu fixture](../tests/support/menus_listen.lua) passed eight checks with one local Steam client. It exercised ID rollover, a compact reopen, applying the new choice once, a changed catalog, ballot negotiation, opening, a minimized tally and the winner reveal. It leaves the actual map unchanged.
+
+Use the [client launch instructions](phase6.md#repeat-the-client-test) with only `menus_listen.lua` in `garrysmod/lua/autorun/` and `run` without a newline in `garrysmod/data/prop_hunt_menus_test.txt`. Leave the controls alone. Both fixtures finish with `[PH75] DONE`. Check for no failures or Lua errors and remove the fixtures and markers before running other tests. The two-player playtest remains on hold.

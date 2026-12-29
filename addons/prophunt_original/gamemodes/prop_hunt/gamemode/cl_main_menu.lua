@@ -301,7 +301,7 @@ local function addActions(frame, gm)
     frame.selector = button(frame, "Prop Selector", "box", function()
         if frame.joining or not canChooseProp(LocalPlayer()) then return end
         frame:Close()
-        RunConsoleCommand("ph_propselector")
+        gm:RequestPropSelector()
     end)
     frame.taunts = button(frame, "Taunts", "sound", function()
         if frame.joining or not canTaunt(LocalPlayer()) then return end

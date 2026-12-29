@@ -1,4 +1,5 @@
 util.AddNetworkString("PH_MapVoteState")
+util.AddNetworkString("PH_MapVoteTally")
 util.AddNetworkString("PH_MapVoteCast")
 util.AddNetworkString("PH_MapVoteSync")
 
@@ -17,25 +18,25 @@ local function tally(ballot)
     return counts
 end
 
-local function sendState(ballot, pl, counts)
+local function sendState(ballot, pl, counts, compact)
     local voter = ballot.players[pl]
-    net.Start("PH_MapVoteState")
+    net.Start(compact and "PH_MapVoteTally" or "PH_MapVoteState")
     net.WriteUInt(ballot.id, 32)
-    net.WriteFloat(ballot.deadline)
+    if not compact then net.WriteFloat(ballot.deadline) end
     net.WriteUInt(voter and voter.choice or 0, 8)
-    net.WriteUInt(ballot.winner or 0, 8)
+    if not compact then net.WriteUInt(ballot.winner or 0, 8) end
     net.WriteUInt(#ballot.maps, 8)
     for i, name in ipairs(ballot.maps) do
-        net.WriteString(name)
+        if not compact then net.WriteString(name) end
         net.WriteUInt(counts[i], 16)
     end
     net.Send(pl)
 end
 
-local function broadcast(ballot)
+local function broadcast(ballot, tallyOnly)
     local counts = ballot.finalCounts or tally(ballot)
     for _, pl in ipairs(player.GetHumans()) do
-        if human(pl) then sendState(ballot, pl, counts) end
+        if human(pl) then sendState(ballot, pl, counts, tallyOnly and pl.PHCompactBallot) end
     end
 end
 
@@ -46,7 +47,7 @@ local function queueUpdate(ballot)
     timer.Create("PH.MapVoteUpdate", 0.1, 1, function()
         ballot.pending = nil
         if GAMEMODE.PHBallot == ballot and not ballot.winner and CurTime() < ballot.deadline then
-            broadcast(ballot)
+            broadcast(ballot, true)
         end
     end)
 end
@@ -68,13 +69,18 @@ local function accept(ballot, pl, action, delay)
     return voter
 end
 
-net.Receive("PH_MapVoteSync", function(bits, pl)
+-- The empty sync also identifies clients that understand compact tallies.
+-- Always send full snapshots on join, resync, opening and winner reveal.
+local function sync(bits, pl, compact)
+    if bits ~= 0 or not human(pl) then return end
+    pl.PHCompactBallot = compact
     local ballot = GAMEMODE.PHBallot
-    if bits ~= 0 or not ballot or not human(pl) then return end
-    if accept(ballot, pl, "sync", 1) then
+    if ballot and accept(ballot, pl, "sync", 1) then
         sendState(ballot, pl, ballot.finalCounts or tally(ballot))
     end
-end)
+end
+net.Receive("PH_MapVoteSync", function(bits, pl) sync(bits, pl, false) end)
+net.Receive("PH_MapVoteTally", function(bits, pl) sync(bits, pl, true) end)
 
 net.Receive("PH_MapVoteCast", function(bits, pl)
     local ballot = GAMEMODE.PHBallot

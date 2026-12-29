@@ -10,6 +10,15 @@ function Register( name, classtable )
 	ClassTables[ name ].m_HasBeenSetup = false
 end
 
+-- Check the small registry once per tick. Add-ons can replace a method
+-- directly on a registered class, including after inheritance has run.
+function HasThink()
+	for _, class in pairs( ClassTables ) do
+		if class.Think and class.Think ~= EmptyThink then return true end
+	end
+	return false
+end
+
 function Get( name )
 	
 	if ( !ClassTables[ name ] ) then return {} end

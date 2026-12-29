@@ -64,24 +64,50 @@ function GM:FinishSelectorChange(pl)
     return true, "Selector changes left this round: " .. self:SelectorUsesLeft(pl)
 end
 
--- Only send presentation data. IDs are tied to this opening and this life.
-function GM:PrepareSelector(pl)
+-- Keep one presentation snapshot, never a map entity or a player's choices.
+-- The same model can have a different source after a replacement or cleanup.
+local snapshot
+local function unchanged(items)
+    if not snapshot or #items ~= #snapshot.items then return false end
+    for i, row in ipairs(items) do
+        local old = snapshot.items[i]
+        if row.model ~= old.model or row.name ~= old.name or row.health ~= old.health
+            or row.weight ~= old.weight or row.material ~= old.material or row.lore ~= old.lore then
+            return false
+        end
+    end
+    return true
+end
+
+-- Every opening gets fresh IDs and authoritative sources. Without a client
+-- acknowledgement this always returns the full, original compressed format.
+function GM:PrepareSelector(pl, cachedID)
     if not self:FeatureEnabled("selector") then return nil, "The Prop Selector is disabled." end
     if not self:InRound() or not self:HasLiveDisguise(pl) then
         return nil, "Only living Props can open the selector during a round."
     end
     local items = self:BuildSelectorCatalog()
     if #items == 0 then return nil, "The prop list is loading. Please try again shortly." end
-    local choices = {}
-    local id = pl.PHLastSelectorID or 0
+    local same = unchanged(items)
+    local base = pl.PHLastSelectorID or 0
+    local choices, id = {}, base
     for _, item in ipairs(items) do
         id = id % 65535 + 1
         choices[id] = {model=item.model, source=item.source}
         item.source = nil
         item.id = id
     end
-    local payload = util.Compress(util.TableToJSON(items))
-    if not payload or #payload > 60000 then return nil, "The prop list is too large to send." end
+    local payload
+    if same and cachedID == base and pl.PHSelectorVersion == snapshot.version then
+        payload = "" -- The client can renumber its own matching rows.
+    elseif same and snapshot.base == base then
+        payload = snapshot.payload
+    else
+        payload = util.Compress(util.TableToJSON(items))
+        if not payload or #payload > 60000 then return nil, "The prop list is too large to send." end
+        snapshot = {items=items, base=base, payload=payload, version=same and snapshot.version or {}}
+    end
+    pl.PHSelectorVersion = snapshot.version
     pl.PHLastSelectorID = id
     pl.PHSelectorOffer = {prop=pl.ph_prop, choices=choices}
     return payload
@@ -115,35 +141,42 @@ function GM:ChooseSelectorProp(pl, id)
 end
 
 util.AddNetworkString("PH_SelectorOpen")
+util.AddNetworkString("PH_SelectorReuse")
 util.AddNetworkString("PH_SelectorRequest")
 util.AddNetworkString("PH_SelectorChoose")
 
 -- Re-enabling the selector must not revive old offers or replenish uses.
 hook.Add("PHFeatureChanged", "PH_Selector", function(key, enabled)
     if key ~= "selector" or enabled then return end
+    snapshot = nil
     for _, pl in ipairs(player.GetAll()) do pl.PHSelectorOffer = nil end
 end)
 
-local function open(pl)
+function GM:OpenSelector(pl, cachedID)
     if not IsValid(pl) or CurTime() < (pl.PHNextSelectorOpen or 0) then return end
     pl.PHNextSelectorOpen = CurTime() + 0.6
-    local payload, reason = GAMEMODE:PrepareSelector(pl)
+    local payload, reason = self:PrepareSelector(pl, cachedID)
     if not payload then pl:ChatPrint(reason) return end
-    net.Start("PH_SelectorOpen")
-    net.WriteUInt(GAMEMODE:SelectorUsesLeft(pl), 8)
-    net.WriteUInt(#payload, 16)
-    net.WriteData(payload, #payload)
+    net.Start(payload == "" and "PH_SelectorReuse" or "PH_SelectorOpen")
+    net.WriteUInt(self:SelectorUsesLeft(pl), 8)
+    if payload == "" then
+        net.WriteUInt(cachedID, 16)
+    else
+        net.WriteUInt(#payload, 16)
+        net.WriteData(payload, #payload)
+    end
     net.Send(pl)
 end
 
 net.Receive("PH_SelectorRequest", function(bits, pl)
-    if bits == 0 then open(pl) end
+    if bits ~= 0 and bits ~= 16 then return end
+    GAMEMODE:OpenSelector(pl, bits == 16 and net.ReadUInt(16) or nil)
 end)
-concommand.Add("ph_propselector", open)
+concommand.Add("ph_propselector", function(pl) GAMEMODE:OpenSelector(pl) end)
 hook.Add("PlayerSay", "PH_SelectorChat", function(pl, text)
     local command = text:lower():Trim()
     if command == "!propselector" or command == "!phepropselector" then
-        open(pl)
+        GAMEMODE:OpenSelector(pl)
         return ""
     end
 end)

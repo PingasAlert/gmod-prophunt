@@ -567,25 +567,57 @@ local function open(usesLeft, models)
     catalogue(selector, models, usesLeft)
 end
 
+-- Keep just one compressed offer. Decode fresh rows so old cards and delayed
+-- preference callbacks can never acquire a newer offer's IDs.
+local cached
+local function receive(usesLeft, payload, base)
+    local content = util.Decompress(payload)
+    local models = content and util.JSONToTable(content)
+    if type(models) ~= "table" then cached = nil return end
+    if base then
+        for _, item in ipairs(models) do
+            base = base % 65535 + 1
+            item.id = base
+        end
+    end
+    local round = GetGlobalInt("RoundNumber", 0)
+    local offer = {payload=payload, id=models[#models] and models[#models].id, round=round}
+    cached = offer
+    GAMEMODE:WhenMenuPreferencesReady(function()
+        if cached == offer and canOpen() and round == GetGlobalInt("RoundNumber", 0) then open(usesLeft, models) end
+    end)
+end
+
 net.Receive("PH_SelectorOpen", function()
     if not canOpen() then return end
-    local usesLeft = net.ReadUInt(8)
-    local length = net.ReadUInt(16)
-    local content = util.Decompress(net.ReadData(length))
-    local models = content and util.JSONToTable(content)
-    if type(models) ~= "table" then return end
-    local round = GetGlobalInt("RoundNumber", 0)
-    GAMEMODE:WhenMenuPreferencesReady(function()
-        if canOpen() and round == GetGlobalInt("RoundNumber", 0) then open(usesLeft, models) end
-    end)
+    local usesLeft, length = net.ReadUInt(8), net.ReadUInt(16)
+    receive(usesLeft, net.ReadData(length))
 end)
 
-local function toggleMenu()
-    if IsValid(selector) then selector:Close() return end
+net.Receive("PH_SelectorReuse", function(bits)
+    if bits ~= 24 or not canOpen() or not cached then return end
+    local usesLeft, base = net.ReadUInt(8), net.ReadUInt(16)
+    if cached.id ~= base or cached.round ~= GetGlobalInt("RoundNumber", 0) then
+        cached = nil
+        return
+    end
+    receive(usesLeft, cached.payload, base)
+end)
+
+function GM:RequestPropSelector()
     if not canOpen() or CurTime() < nextRequest then return end
     nextRequest = CurTime() + 0.5
     net.Start("PH_SelectorRequest")
+    if cached and cached.id and cached.round == GetGlobalInt("RoundNumber", 0)
+        and util.NetworkStringToID("PH_SelectorReuse") ~= 0 then
+        net.WriteUInt(cached.id, 16)
+    end
     net.SendToServer()
+end
+
+local function toggleMenu()
+    if IsValid(selector) then selector:Close() return end
+    GAMEMODE:RequestPropSelector()
 end
 concommand.Add("ph_propselector_menu", toggleMenu)
 

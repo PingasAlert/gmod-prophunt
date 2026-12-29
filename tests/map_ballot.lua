@@ -1,5 +1,8 @@
 -- Lua 5.4. Exercise the server's real net handlers and timer callbacks.
+-- Run with --benchmark to compare payloads with a checkout before compact tallies.
 local src = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_map_ballot.lua"
+local benchmark = arg and arg[1]=="--benchmark"
+local bytes, strings, tallies = 0, 0, 0
 local gm, now, active = {}, 100, false
 local channels, handlers, timers, events = {}, {}, {}, {}
 local input, packet, sent, total = {}, nil, {}, 0
@@ -28,21 +31,37 @@ env.net = {
         assert(bits==(#input==2 and 32 or 8), "request field width")
         return assert(table.remove(input,1), "read past request")
     end,
-    Start=function(name) assert(active and name=="PH_MapVoteState" and not packet) packet={} end,
+    Start=function(name)
+        assert(active and (name=="PH_MapVoteState" or name=="PH_MapVoteTally") and not packet)
+        packet={compact=name=="PH_MapVoteTally"}
+    end,
     WriteUInt=function(n,bits)
-        assert(bits==(#packet==0 and 32 or #packet<5 and 8 or 16) and n>=0 and n<2^bits)
+        local header=packet.compact and 3 or 5
+        assert(bits==(#packet==0 and 32 or #packet<header and 8 or 16) and n>=0 and n<2^bits)
+        bytes=bytes+bits/8
         packet[#packet+1]=n
     end,
-    WriteFloat=function(n) assert(#packet==1) packet[2]=n end,
-    WriteString=function(s) assert(#packet>=5 and #packet%2==1) packet[#packet+1]=s end,
+    WriteFloat=function(n) assert(not packet.compact and #packet==1) bytes=bytes+4 packet[2]=n end,
+    WriteString=function(s)
+        assert(not packet.compact and #packet>=5 and #packet%2==1)
+        bytes, strings=bytes+#s+1, strings+1
+        packet[#packet+1]=s
+    end,
     Send=function(pl)
-        assert(pl:IsConnected() and not pl:IsBot() and #packet==5+packet[5]*2)
+        assert(pl:IsConnected() and not pl:IsBot())
+        if packet.compact then
+            assert(#packet==3+packet[3])
+            tallies=tallies+1
+        else
+            assert(#packet==5+packet[5]*2)
+        end
         sent[pl], packet, total = packet, nil, total+1
     end
 }
 local function loadServer() assert(loadfile(src,"t",env))() end
 loadServer()
 assert(channels.PH_MapVoteState and channels.PH_MapVoteCast and channels.PH_MapVoteSync)
+assert(channels.PH_MapVoteTally or benchmark)
 local function sync(pl,bits) handlers.PH_MapVoteSync(bits or 0,pl) end
 local function cast(pl,choice,id,bits)
     input={id or gm.PHBallot.id,choice}
@@ -136,4 +155,74 @@ local locked=total
 fire(update)
 assert(result=="ph_home" and total==locked)
 check(a,1,1,{1,0,0,0,0,0,0,0,0,0,0,0})
+
+-- Modern and legacy players share the same vote, with separate choices.
+-- Missing syncs (including a reconnect) must still get a complete snapshot.
+local hello=handlers.PH_MapVoteTally
+local function tally(pl,choice,counts)
+    local p=assert(sent[pl])
+    assert(p.compact and p[1]==gm.PHBallot.id and p[2]==choice and p[3]==#maps)
+    for i=1,#maps do assert(p[3+i]==counts[i]) end
+end
+env.math.random=math.random
+if hello then
+    gm.PHBallot, result, maps=nil,nil,{"ph_home","ph_shop"}
+    a,b,c=actor(),actor(),actor()
+    humans={a,b}
+    hello(0,a) hello(8,b) hello(0,bot)
+    assert(gm:PHStartBallot(maps,20,won))
+    check(a,0,0,{0,0}) check(b,0,0,{0,0})
+    cast(a,1) cast(b,2)
+    fire(update)
+    tally(a,1,{1,1}) check(b,2,0,{1,1})
+    humans[3]=c
+    local previous=total
+    hello(0,c) hello(0,c) sync(c)
+    assert(total==previous+1,"combined channels bypassed sync limit")
+    check(c,0,0,{1,1})
+    now=now+1
+    hello(0,c)
+    cast(c,1)
+    fire(update)
+    tally(c,1,{2,1}) tally(a,1,{2,1}) check(b,2,0,{2,1})
+    events.PlayerDisconnected(c)
+    c.offline=true
+    c=actor()
+    humans[3]=c
+    fire(update)
+    check(c,0,0,{1,1})
+    hello(0,c)
+    check(c,0,0,{1,1})
+    cast(c,2)
+    fire(update)
+    tally(c,2,{1,2}) tally(a,1,{1,2})
+    fire(finish)
+    check(c,2,2,{1,2}) check(a,1,2,{1,2})
+    hello(0,a)
+    check(a,1,2,{1,2})
+end
+
+-- 16 players, 12 maps and 16 distinct update windows, with one choice per player.
+gm.PHBallot, result, maps, humans=nil,nil,{},{}
+for i=1,12 do maps[i]=("ph_warehouse_%02d"):format(i) end
+for i=1,16 do
+    humans[i]=actor()
+    if hello then hello(0,humans[i]) else sync(humans[i]) end
+end
+a=humans[1]
+total, bytes, strings, tallies=0,0,0,0
+assert(gm:PHStartBallot(maps,20,won))
+for i,pl in ipairs(humans) do
+    cast(pl,i%4+1)
+    fire(update)
+    now=now+0.1
+end
+fire(finish)
+assert(total==288)
+for i,pl in ipairs(humans) do check(pl,i%4+1,sent[a][4],{4,4,4,4,0,0,0,0,0,0,0,0}) end
+if benchmark then
+    print(("Map vote: %d sends, %d compact, %d map names, %d payload bytes"):format(total,tallies,strings,bytes))
+else
+    assert(bytes==14944 and strings==384 and tallies==256)
+end
 print("PASS map ballot protocol, eligibility, changing votes, late joins, ties, replay and result lock")

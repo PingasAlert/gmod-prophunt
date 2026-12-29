@@ -43,6 +43,7 @@ local env=setmetatable({
     CurTime=clock, RealTime=clock, IsValid=function(pl) return pl~=nil end, print=noop,
     GetGlobalInt=function() return 1 end,
     player={GetAll=function() return {hunter,prop,guest,bot} end,
+        Iterator=function() return ipairs({hunter,prop,guest,bot}) end,
         GetHumans=function() return {hunter,prop,guest} end},
     table=setmetatable({Copy=copy},{__index=table}),
     math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(b,n)) end},{__index=math}),

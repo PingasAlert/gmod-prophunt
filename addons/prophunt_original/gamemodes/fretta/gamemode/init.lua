@@ -54,13 +54,18 @@ function GM:Initialize()
 	end
 end
 
+-- Prop Hunt inherits this function. Its self.BaseClass is Fretta again,
+-- so dispatch through the parent of the class that defined the method.
+local fretta = GM
 function GM:Think()
 
-	self.BaseClass:Think()
+	fretta.BaseClass:Think()
 
-	-- CallClassFunction already resolves the player's current class.
-	for _,v in player.Iterator() do
-		v:CallClassFunction( "Think" )
+	-- Keep dispatch available while an older registry is still loaded.
+	if not player_class.HasThink or player_class.HasThink() then
+		for _,v in player.Iterator() do
+			v:CallClassFunction( "Think" )
+		end
 	end
 
 	-- Game time related

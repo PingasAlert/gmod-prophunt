@@ -1,7 +1,8 @@
 -- Lua 5.4. Drive the real map ballot from typed server snapshots.
 local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_map_vote.lua"
 local gm,hooks,receivers,sent={},{},{},{}
-local w,h,now,active=640,480,10,false
+local w,h,now,active=640,480,7,false
+local modern=false
 local incoming,outgoing
 local function read(kind)
     local field=assert(table.remove(incoming,1),"read past the map ballot")
@@ -27,6 +28,11 @@ local function expect(message)
     sent={}
 end
 local names={"ph_loft","cs_library","de_orchard"}
+local function tally(id,choice,counts,bits)
+    incoming={{32,id},{8,choice},{8,#counts}}
+    for _,n in ipairs(counts) do incoming[#incoming+1]={16,n} end
+    receivers.PH_MapVoteTally(bits or 48+16*#counts)
+end
 local function snapshot(id,choice,winner,counts,deadline)
     incoming={{32,id},{"float",deadline or (winner~=0 and 35 or 30)},{8,choice},{8,winner},{8,#names}}
     local bits=88
@@ -101,7 +107,8 @@ local env=setmetatable({
         assert(flags=="smooth")
         return {path=path,IsError=function() return previews[path]~=true end}
     end,
-    util={ToMinutesSeconds=function(s) return ("%02d:%02d"):format(math.floor(s/60),math.floor(s%60)) end},
+    util={ToMinutesSeconds=function(s) return ("%02d:%02d"):format(math.floor(s/60),math.floor(s%60)) end,
+        NetworkStringToID=function(name) assert(name=="PH_MapVoteTally") return modern and 5 or 0 end},
     draw={SimpleTextOutlined=function(text) hint=text end},
     input={LookupBinding=function(cmd) assert(cmd=="gm_showhelp") return "f1" end},
     TOP=1,RIGHT=2,FILL=3,LEFT=4
@@ -117,6 +124,23 @@ expect()
 active=true
 assert(not gm:ShowMapVote())
 expect("PH_MapVoteSync")
+-- A dropped opening packet needs one full sync, even in a burst of tallies.
+modern=true
+now=8
+hooks.InitPostEntity()
+expect("PH_MapVoteTally")
+tally(145,0,{0,0,0})
+expect()
+now=9
+for i=1,10 do tally(145,0,{1,0,i}) end
+expect("PH_MapVoteTally")
+assert(not valid(gm.PHMapVote))
+now=10
+for _,bits in ipairs({0,47,48,80,95,97,240,256}) do tally(145,0,{1,1,1},bits) end
+tally(145,4,{1,1,1})
+tally(145,0,{})
+tally(0,0,{1,1,1})
+expect()
 for _,head in ipairs({{0,0,0},{0,0,13},{3,0,2},{0,3,2}}) do
     incoming={{32,4},{"float",30},{8,head[1]},{8,head[2]},{8,head[3]}}
     receivers.PH_MapVoteState(88)
@@ -141,6 +165,13 @@ for i,path in ipairs({"maps/thumb/ph_loft.png","maps/cs_library.png","maps/thumb
     end
 end
 local firstReads=reads
+-- The wrong ballot, row count, choice or wire size cannot touch live rows.
+tally(144,1,{7,7,7})
+tally(145,0,{7,7})
+tally(145,4,{7,7,7})
+tally(145,1,{7,7,7},95)
+assert(f.choice==0 and f.rows[1].count:GetText()=="3 votes")
+expect()
 assert(f.rows[1].name:GetText():find("Replay") and f.rows[2].name:GetText():find(names[2],1,true))
 assert(f.clock:GetText():find("00:20",1,true))
 local function resize(width,height)
@@ -191,14 +222,19 @@ now=12
 click(1)
 hooks.HUDPaint()
 assert(hint and hint:find("F1"),"no hint to reopen the ballot")
-assert(snapshot(145,3,0,{3,1,1})==f and not f:IsVisible(),"tally reopened a dismissed ballot")
+tally(145,3,{3,1,1})
+assert(#incoming==0 and gm.PHMapVote==f and not f:IsVisible(),"tally reopened a dismissed ballot")
+assert(f.rows[3].count:GetText()=="1 vote" and f.deadline==30)
 assert(gm:ShowMapVote())
 assert(f:IsVisible() and f.choice==3 and f.rows[3].mark:GetText()=="Your vote")
 assert(f.rows[2].mark:GetText()=="")
 expect()
 click(2)
 expect("PH_MapVoteCast,32/145,8/2")
-assert(snapshot(145,2,0,{3,2,0})==f and f.rows[2].mark:GetText()=="Your vote")
+-- Missed intermediate updates are harmless. All counts are absolute.
+tally(145,2,{9,5,0})
+assert(f.rows[1].count:GetText()=="9 votes" and f.rows[3].count:GetText()=="0 votes")
+assert(gm.PHMapVote==f and f.rows[2].mark:GetText()=="Your vote")
 
 -- The local deadline closes the voting window before the final packet arrives.
 now=30
@@ -213,17 +249,22 @@ assert(f.list.scrollTarget==f.rows[1],"winner should be visible in a scrolled li
 assert(f.heading:GetText():find(names[1],1,true) and f.clock:GetText():find("00:05",1,true))
 for _,row in ipairs(f.rows) do assert(not row:IsEnabled()) end
 assert(snapshot(145,0,0,{4,1,1},50)==f and f.winner==1,"stale tally unlocked finished vote")
+tally(145,2,{0,9,0})
+assert(f.choice==3 and f.winner==1 and f.rows[1].count:GetText()=="4 votes")
 click(2)
 expect()
 -- A resync mid-ballot must also support a full 12-map slate at compact sizes.
 now=36
 hooks.OnReloaded()
-expect("PH_MapVoteSync")
+expect("PH_MapVoteTally")
 local counts={}
 assert(reads==firstReads,"vote updates should reuse map icons")
 previews["maps/thumb/noicon.png"]=nil
 for i=1,12 do names[i]="ph_fixture_"..i counts[i]=i end
 f=snapshot(240,12,0,counts,56)
+tally(240,1,{12,11,10,9,8,7,6,5,4,3,2,1})
+assert(#incoming==0 and f.choice==1 and f.rows[12].count:GetText()=="1 vote")
+tally(240,12,counts)
 assert(f.rows[1].icon.symbol.image=="icon16/map.png","missing fallback icon")
 assert(#f.rows==12 and f:IsVisible() and f.rows[12].mark:GetText()=="Your vote")
 for i,row in ipairs(f.rows) do assert(row.z==i,"unstable row order") end

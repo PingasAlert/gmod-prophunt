@@ -3,9 +3,12 @@ local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P = 1, 2
 
 local function fixture(delay, count, duration)
-    local gm = {PHRoundGeneration=7, round=2, active=true}
+    local gm = {PHRoundGeneration=7, round=2, active=true, roundReads=0, lists=0}
     function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
-    function gm:InRound() return self.active end
+    function gm:InRound()
+        self.roundReads=self.roundReads+1
+        return self.active
+    end
     local now, roster, catalog = 100, {}, {}
     for i=1,count do
         catalog[i] = {path="phe_taunts/"..i..".ogg",key=i..".ogg",duration=duration}
@@ -19,7 +22,8 @@ local function fixture(delay, count, duration)
         CurTime=function() return now end,
         GetGlobalInt=function(key) assert(key=="RoundNumber") return gm.round end,
         IsValid=function(pl) return pl and not pl.removed end,
-        player={GetAll=function() return roster end},
+        player={GetAll=function() gm.lists=gm.lists+1 return roster end,
+            Iterator=function() return ipairs(roster) end},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(b,n)) end},{__index=math}),
         hook={Add=function(event,key,fn)
             hooks[event]=hooks[event] or {}
@@ -233,4 +237,26 @@ s.tick(107)
 assert(prop.auto==112 and #prop.plays==0)
 s.tick(112)
 assert(#prop.plays==1)
+
+-- Ten scheduler passes during the initial countdown. Each Prop should
+-- receive exactly one owner clock, even when the whole team joins at once.
+s=fixture(45,1,1)
+local roster={}
+for i=1,32 do roster[i]=s.add(i<=16 and P or H) end
+for i=0,9 do s.tick(100+i*0.11) end
+for i,pl in ipairs(roster) do
+    assert(pl.updates==(i<=16 and 1 or 0) and #pl.plays==0)
+end
+if arg and arg[1]=="--benchmark" then
+    print(("Auto taunts (32 players x 10 passes): %d GetAll calls, %d round reads"):format(s.GM.lists,s.GM.roundReads))
+else
+    assert(s.GM.lists==0 and s.GM.roundReads==10)
+end
+
+-- A synchronous sound hook ends the round before the next due player.
+roster[1].EmitSound=function() s.GM.active=false end
+s.tick(145)
+for i=2,16 do
+    assert(#roster[i].plays==0 and roster[i].auto==0)
+end
 print("PASS automatic taunts, owner clocks, shuffle, bots, manual resets, live intervals and cancellations")

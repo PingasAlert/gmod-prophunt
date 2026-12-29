@@ -127,6 +127,7 @@ local function newClient()
     function gm:ShowClassChooser(id) assert(id==me.id) record("classes") end
     function gm:ShowMapVote() record("ballot") end
     function gm:RequestTauntMenu() record("taunt request") end
+    function gm:RequestPropSelector() record("selector request") end
     function gm:AddSpraysTab(frame)
         assert(not frame.joining and self:FeatureEnabled("sprays"))
         frame.sprays=create("DPanel",frame.tabs)
@@ -428,7 +429,7 @@ me.dead,me.observer=false,true
 assert(not visible(refresh(gm).selector))
 me.observer=false
 refresh(gm).selector:DoClick()
-expect("ph_propselector")
+expect("selector request")
 assert(not valid(f))
 
 -- Keep the welcome flow free of admin controls, including for the host.

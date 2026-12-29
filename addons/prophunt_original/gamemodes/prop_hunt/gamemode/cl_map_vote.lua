@@ -1,6 +1,8 @@
 -- Map names, totals and the local player's choice all come from the server.
+local nextRepair = 0
 local function sync()
-    net.Start("PH_MapVoteSync")
+    nextRepair = RealTime() + 1
+    net.Start(util.NetworkStringToID("PH_MapVoteTally") ~= 0 and "PH_MapVoteTally" or "PH_MapVoteSync")
     net.SendToServer()
 end
 
@@ -247,6 +249,30 @@ function GM:ShowMapVote()
     return true
 end
 
+local function setCounts(frame, choice, counts)
+    frame.choice = choice
+    for i, count in ipairs(counts) do
+        frame.rows[i].count:SetText(count .. (count == 1 and " vote" or " votes"))
+    end
+end
+
+-- Each tally replaces every count. A missed update never shifts later totals.
+net.Receive("PH_MapVoteTally", function(bits)
+    if bits < 48 then return end
+    local id, choice, size = net.ReadUInt(32), net.ReadUInt(8), net.ReadUInt(8)
+    if id == 0 or size < 1 or size > 12 or choice > size or bits ~= 48 + 16 * size then return end
+    local frame = GAMEMODE.PHMapVote
+    if not IsValid(frame) then
+        if GetGlobalBool("InGamemodeVote", false) and RealTime() >= nextRepair then sync() end
+        return
+    end
+    if frame.id ~= id or frame.winner ~= 0 or #frame.maps ~= size then return end
+    local counts = {}
+    for i = 1, size do counts[i] = net.ReadUInt(16) end
+    setCounts(frame, choice, counts)
+    update(frame)
+end)
+
 net.Receive("PH_MapVoteState", function()
     local id, deadline = net.ReadUInt(32), net.ReadFloat()
     local choice, winner, size = net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8)
@@ -271,10 +297,8 @@ net.Receive("PH_MapVoteState", function()
         end
     end
     local reveal = fresh or (frame.winner == 0 and winner ~= 0)
-    frame.deadline, frame.choice, frame.winner = deadline, choice, winner
-    for i, count in ipairs(counts) do
-        frame.rows[i].count:SetText(count .. (count == 1 and " vote" or " votes"))
-    end
+    frame.deadline, frame.winner = deadline, winner
+    setCounts(frame, choice, counts)
     if reveal then
         gm:ShowMapVote()
         if winner ~= 0 then frame.list:ScrollToChild(frame.rows[winner]) end

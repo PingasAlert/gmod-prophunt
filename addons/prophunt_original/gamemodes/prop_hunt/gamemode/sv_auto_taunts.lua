@@ -35,9 +35,9 @@ end
 return function(access)
     util.AddNetworkString("PH_TauntClock")
 
-    local function update(pl, now, manual)
+    local function update(pl, now, manual, inRound)
         local catalog = access.auto
-        if not GAMEMODE:InRound() or pl:Team() ~= TEAM_PROPS
+        if not inRound or pl:Team() ~= TEAM_PROPS
             or not pl:Alive() or pl:IsObserver() then
             clear(pl)
             return
@@ -65,6 +65,7 @@ return function(access)
             state.deadline = state.playingUntil + interval
             pl:EmitSound(sound.path, 100, 100, 1, CHAN_AUTO)
             sync(pl, state.deadline, pl.PHNextTaunt)
+            return true
         end
     end
 
@@ -76,8 +77,12 @@ return function(access)
         if now < nextCheck then return end
         nextCheck = now + 0.1
         if not GAMEMODE:FeatureEnabled("taunts") then return end
-        for _, pl in ipairs(player.GetAll()) do
-            if IsValid(pl) then update(pl, now, false) end
+        local inRound = GAMEMODE:InRound()
+        for _, pl in player.Iterator() do
+            if IsValid(pl) and update(pl, now, false, inRound) then
+                -- A sound hook can end the round during a batch of due clips.
+                inRound = GAMEMODE:InRound()
+            end
         end
     end)
     hook.Add("PlayerSpawn", "PH_AutoTaunts", clear)
@@ -85,9 +90,9 @@ return function(access)
     hook.Add("OnPlayerChangedTeam", "PH_AutoTaunts", clear)
     hook.Add("PHFeatureChanged", "PH_AutoTaunts", function(key, enabled)
         if key ~= "taunts" or enabled then return end
-        for _, pl in ipairs(player.GetAll()) do clear(pl) end
+        for _, pl in player.Iterator() do clear(pl) end
     end)
     hook.Add("PlayerDisconnected", "PH_AutoTaunts", function(pl) pl.PHAutoTaunt = nil end)
 
-    return function(pl) update(pl, CurTime(), true) end
+    return function(pl) update(pl, CurTime(), true, GAMEMODE:InRound()) end
 end
