@@ -245,3 +245,38 @@ Two isolated server passes compared 4,409 rows across 20 maps. The 394 distinct 
 All 60 standalone Lua suites, both selector variants and six Python tests passed. Run `lua tests/client_bootstrap.lua`, `lua tests/map_rotation.lua`, `lua tests/server_think.lua` and `lua tests/selector_features.lua` from the repository root for focused coverage of load order, timers, inheritance and selector precedence.
 
 On an isolated GMod client, all nine F1 pages opened individually. Switching from Player Model to Controls hid the model. The [7.5 menu and load checks](#75-server-work-and-network-traffic) passed with one local client and a separate 32-bot server. The [two-bot selector test](../tests/selector.lua) exercised 95 models on `gm_flatgrass`, including bans, stale choices and the next round's quota. Removing one bot afterward added exactly one entry to `GAMEMODE.ReconnectedPlayers`. Run the listen and dedicated servers in sequence to avoid a shared SourceTV port.
+
+## 7.7 Package size and image quality
+
+**Keep all 32 original backgrounds.** Lossless progressive JPEG saved 385,054 bytes (3.00% of the GMA) but took longer to load in 127 of 128 paired menu changes. The larger savings required a second lossy encode of every scene.
+
+### Package comparison
+
+The Phase 7.6 checkout at `a52192c` supplied the game files. The local default Workshop build included the credits and 19 stock sound references. It excluded the Classic recordings and private LAN content. Each `gmad` archive extracted to 145 files, with all 113 files outside the backgrounds folder identical across builds. These sizes measure the raw GMA before Steam delivery.
+
+| JPEG encoding | 32 scenes (bytes) | GMA (bytes) | GMA savings | Pixels changed | RGB PSNR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 12,026,429 | 12,845,361 | — | — | — |
+| Optimized sequential | 12,026,429 | 12,845,361 | 0.00% | 0 | Exact |
+| Optimized progressive | 11,641,375 | 12,460,307 | 3.00% | 0 | Exact |
+| Quality 90 | 10,987,642 | 11,806,574 | 8.09% | 40,983,184 | 46.55 dB |
+| Quality 85 | 7,912,169 | 8,731,101 | 32.03% | 53,654,417 | 42.58 dB |
+
+All candidates kept 1920×1080, 4:2:0 sampling and the original ICC profile. The two lossless runs used libjpeg-turbo's coefficient transform with optimized Huffman tables. Sequential output was already byte-for-byte identical. For each quality setting, the encoder started again from the original JPEG. A pixel counted as changed if any RGB channel differed. Peak signal-to-noise ratio (PSNR) uses the combined squared error over all 66,355,200 pixels. Small differences may be invisible to a player.
+
+### GMod menu checks
+
+An isolated Windows x64 client loaded all 32 extracted progressive images through the Prop Hunt main menu. Each material reported the expected name and dimensions without a material error. For the timing run, the client alternated which encoding it loaded first for each scene. After one warm-up pass, four passes measured 128 calls to `ChangeBackground()` per encoding with `SysTime()`.
+
+| Encoding | Median | 95th percentile |
+| --- | ---: | ---: |
+| Original | 19.73 ms | 21.76 ms |
+| Progressive | 32.20 ms | 34.78 ms |
+
+These times cover the synchronous background switch on this PC. The test excluded the fade and in-round rendering.
+
+### Repeat the checks
+
+1. Run `python tests/test_workshop.py` from the repository root. It checks slots 01 through 32. With FFmpeg installed it also checks that every scene decodes at full resolution and has distinct pixels.
+2. For the lossless comparison, use `jpegtran -copy all -optimize -progressive -outfile candidate.jpg original.jpg` in a temporary folder. Omit `-progressive` for sequential output. Compare `ffmpeg -v error -i original.jpg -pix_fmt rgb24 -f hash -hash sha256 -` with the same command on the candidate. FFmpeg independently confirmed all 32 progressive RGB matches.
+3. Swap only the staged background files. Create and extract each GMA with `gmad`, then compare each extracted file with its staged source. With the archive timestamp fixed to the commit time and the checksum refreshed, repeat builds of the original and progressive packages were byte-identical to their respective first builds.
