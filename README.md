@@ -2,6 +2,45 @@
 
 ![Prop Hunt Hide'n'Seek. A Combine Elite chases a wooden crate in boots through the ph_office hallway.](docs/branding/readme.png)
 
+## Features
+
+These features are in the [development build](https://github.com/PingasAlert/gmod-prophunt/tree/codex/phase-6-9-menu-artwork#readme). Select a banner to view it at full size.
+
+<p align="center">
+  <a href="docs/branding/features/01-improved-prop-collision.png"><img src="docs/branding/features/01-improved-prop-collision.png" width="49%" alt="Improved Prop Collision. Hide in tighter spaces. A Combine Elite studies the collision hull around a soda can."></a>
+  <a href="docs/branding/features/02-prop-selector.png"><img src="docs/branding/features/02-prop-selector.png" width="49%" alt="Prop Selector. Preview your next disguise. Kleiner stands in his in-game T-pose beside six disguises in the Prop Selector."></a>
+</p>
+
+<p align="center">
+  <a href="docs/branding/features/03-free-camera.png"><img src="docs/branding/features/03-free-camera.png" width="49%" alt="Free Camera. Look around without turning. A camera orbits a wooden crate."></a>
+  <a href="docs/branding/features/04-hit-registration.png"><img src="docs/branding/features/04-hit-registration.png" width="49%" alt="Hit Registration. Shoot through the gaps. A crosshair finds a garden gnome under a chair."></a>
+</p>
+
+<p align="center">
+  <a href="docs/branding/features/05-moving-sprays.png"><img src="docs/branding/features/05-moving-sprays.png" width="49%" alt="Moving Sprays. Pick a color and a motion. An officer inspects three sprays on a brick wall."></a>
+  <a href="docs/branding/features/06-points-shop.png"><img src="docs/branding/features/06-points-shop.png" width="49%" alt="Points Shop. Spend GPoints on cosmetics. A Hunter wearing a traffic cone compares a melon and a box."></a>
+</p>
+
+<p align="center">
+  <a href="docs/branding/features/07-roll-the-dice.png"><img src="docs/branding/features/07-roll-the-dice.png" width="49%" alt="Roll the Dice. Try your luck this round. Two Hunters react to a pair of dice by the fireplace."></a>
+  <a href="docs/branding/features/08-taunt-menu.png"><img src="docs/branding/features/08-taunt-menu.png" width="49%" alt="Taunt Menu. Play a sound. Bust a move. An officer dances to a tabletop radio."></a>
+</p>
+
+<p align="center">
+  <a href="docs/branding/features/09-map-voting.png"><img src="docs/branding/features/09-map-voting.png" width="49%" alt="Map Voting. Choose the next map. Two Hunters inspect pinned photos of ph_office and ph_backyard."></a>
+  <a href="docs/branding/features/10-player-models.png"><img src="docs/branding/features/10-player-models.png" width="49%" alt="Player Models. Choose your Hunter model. Three Hunter models stand shoulder to shoulder."></a>
+</p>
+
+<p align="center">
+  <a href="docs/branding/features/11-cosmetics-and-trails.png"><img src="docs/branding/features/11-cosmetics-and-trails.png" width="49%" alt="Cosmetics &amp; Trails. Leave a trail as a Hunter. Two Hunters run past a staircase with plasma and electric trails."></a>
+  <a href="docs/branding/features/12-in-game-hud.png"><img src="docs/branding/features/12-in-game-hud.png" width="49%" alt="In-Game HUD. Track health, time and rounds. The HUD shows 200 health and the remaining round time."></a>
+</p>
+
+<p align="center">
+  <a href="docs/branding/features/13-spectator-mode.png"><img src="docs/branding/features/13-spectator-mode.png" width="49%" alt="Spectator Mode. Switch players and views. A spectator follows a Hunter tracking a watermelon."></a>
+  <a href="docs/branding/features/14-server-tools.png"><img src="docs/branding/features/14-server-tools.png" width="49%" alt="Server Tools. Save settings for each map. A CRT displays the server’s round settings."></a>
+</p>
+
 ## Original Hide'n'Seek
 
 Development starts from [Kowalski7cc's original release source at b4fef29](https://github.com/kowalski7cc/prophunt-hidenseek-original/commit/b4fef293ac9c83058ffe814cd1fae521630d8fd1). The [original add-on](addons/prophunt_original) contains [Prop Hunt](addons/prophunt_original/gamemodes/prop_hunt), its [Fretta base](addons/prophunt_original/gamemodes/fretta), [credits](addons/prophunt_original/README.md), and the [upstream license](addons/prophunt_original/COPYNG). The import preserves all 103 distributed files. Only the upstream Git settings were omitted.
