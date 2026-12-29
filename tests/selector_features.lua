@@ -84,13 +84,19 @@ bot.bot=true
 assert(gm:SelectorUsesLeft(bot)==5)
 
 -- A disabled selector should not run the background model probes.
-local created, paused = 0, false
+local created, paused, probe = 0, false
 env.timer={
-    Create=function() created=created+1 end,
+    Create=function(_,_,_,fn) created=created+1 probe=fn end,
+    Remove=function() probe=nil end,
     Exists=function() return created>0 end,
     Pause=function() paused=true end,
     UnPause=function() paused=false end
 }
+local descriptions=assert(loadfile(root.."sv_selector_lore.lua","t",env))()
+function env.include(file)
+    assert(file=="sv_selector_lore.lua")
+    return descriptions
+end
 assert(loadfile(root.."sv_selector_catalog.lua","t",env))()
 gm.disabled=true
 hooks.InitPostEntity()
@@ -133,11 +139,69 @@ env.string=setmetatable({
     Trim=function(s) return s:match("^%s*(.-)%s*$") end
 },{__index=string})
 function gm:DisguiseSourceVolume() return 55000 end
+local lines,seen,count={},{},0
+for dir,entries in pairs(descriptions) do
+    for stem,line in pairs(entries) do
+        local model=dir.."/"..stem..".mdl"
+        assert(model==model:lower() and not model:find("\\",1,true),model)
+        assert(line:find("%a") and #line<=90 and not line:find("%c"),model)
+        assert(not seen[line],"duplicate flavor text for "..model.." and "..tostring(seen[line]))
+        lines[model],seen[line]=line,model
+        count=count+1
+    end
+end
+assert(count>=413,"missing selector descriptions")
 local catalog=gm:BuildSelectorCatalog()
 assert(#catalog==2)
 for _,item in ipairs(catalog) do
-    assert(item.lore:find("%a") and not item.lore:find("\n") and not item.lore:find("prop_physics"), item.lore)
+    assert(item.lore==lines[item.model] and item.lore~=nil,item.model)
     assert(item.health==200 and item.weight=="85 kg" and item.source:GetModel()==item.model)
     assert(item.material==(item.model==stove and "Map prop material" or "Metal"))
 end
+
+-- Paths, rather than just the filename, distinguish different model packs.
+local function details(path)
+    env.ents.FindByClass=function()
+        return {mapProp(path,"prop_physics")}
+    end
+    return gm:BuildSelectorCatalog()[1]
+end
+for _,path in ipairs({"models/props/cs_office/phone.mdl","models/props_interiors/phone.mdl"}) do
+    assert(details(path:upper():gsub("/","\\")).lore==lines[path] and lines[path])
+end
+
+-- Custom props keep the material rules and a stable fallback without
+-- accidentally treating 'office' as ice or 'garbage' as a bag.
+local crate=details("models/test/Plastic_Crate.mdl")
+assert(crate.material=="Wood" and crate.lore==details("models/props_canal/office_crate01.mdl").lore)
+local bottle=details("models/test/metal%_paper_bottle.mdl")
+assert(bottle.material=="Metal" and bottle.name:find("%",1,true))
+assert(bottle.lore==details("models/test/paper.mdl").lore)
+assert(details("models/test/garbage_bottle01.mdl").lore==details("models/test/bottle.mdl").lore)
+local plain=details("models/test/plain.mdl")
+assert(plain.material=="Map prop material" and plain.lore:find("%a"))
+assert(plain.lore==details("models/test/plain.mdl").lore)
+
+-- Let the background queue finish. The same stove should keep its copy
+-- when discovered from disk and the pot should now use its named entry.
+env.ents.FindByClass=function() return {} end
+env.SysTime=function() return 0 end
+env.file={Find=function(pattern)
+    return pattern=="models/props_wasteland/*.mdl" and {"kitchen_stove002a.mdl"} or {}
+end}
+function env.string.GetPathFromFilename(path) return path:match("^.*/") end
+function gm:IsDisguiseModelAllowed() return true end
+function gm:SelectorModelInfo() return {size={x=16,y=16,z=16},volume=4096} end
+for _=1,300 do
+    if not probe then break end
+    probe()
+end
+assert(not probe,"catalog probe never finished")
+local names={}
+for _,item in ipairs(gm:BuildSelectorCatalog()) do
+    assert(lines[item.model] and item.lore==lines[item.model],item.model)
+    names[item.model]=item.name
+end
+assert(names[pot]=="Kitchen Pot" and names[stove]:match("^Prop: "))
+print(("PASS %d unique descriptions, named, map, mounted and custom props"):format(count))
 print("PASS selector feature toggle, stale offers, replacement, reset, remaining changes and map prop details")

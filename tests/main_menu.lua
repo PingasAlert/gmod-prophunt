@@ -38,6 +38,8 @@ function ui:Think() self.baseThink=true end
 function ui:SetSkin(s) self.skin=s end
 function ui:SetText(s) self.text=s end
 function ui:GetText() return self.text or "" end
+function ui:SetFont(font) self.font=font end
+function ui:SetDark(dark) self.dark=dark end
 function ui:SetDefaultNumber(code) self.default=code end
 function ui:GetValue() return self.value or 0 end
 function ui:SetValue(code)
@@ -87,7 +89,7 @@ function ui:SetActiveTab(tab)
     self.active=tab
 end
 local function noop() end
-for method in ("SetTitle SetTextInset SetFont SetDark SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
+for method in ("SetTitle SetTextInset SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
     "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding " ..
     "SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
     "SetPlaceholderText SetUpdateOnType SetMultiSelect SetSortable SetHideHeaders SetHeaderHeight " ..
@@ -180,6 +182,7 @@ local function newClient()
         surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*6,14 end},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
+    assert(loadfile(root.."cl_derma.lua","t",env))()
     assert(loadfile(root.."cl_keybinds.lua","t",env))()
     assert(loadfile(root.."sh_dice.lua","t",env))()
     assert(loadfile(root.."cl_dice.lua","t",env))()
@@ -256,6 +259,10 @@ for _,close in ipairs({true,false}) do
     assert(#f.tabs:GetItems()==7 and f.models==f.tabs["Player Model"] and not f.models.pending)
     assert(f.sprays==f.tabs["Moving Sprays"] and not f.spraysButton and not f.modelsButton)
     assert(f.models.parent==f.tabs and f.sprays.parent==f.tabs)
+    assert(f.host.font=="DermaLarge" and f.dice.title.dark and f.dice.title.font=="DermaDefaultBold")
+    assert(f.dice.shortcuts.font=="DermaDefault" and f.models.count.dark and not f.models.count.font)
+    assert(f.models.clear.text=="" and f.models.clear.icon=="icon16/cross.png" and f.models.clear.tooltip=="Clear search")
+    assert(f.shop.cancel.text=="Cancel" and not f.shop.cancel.icon and not f.shop.cancel.tooltip)
     f.tabs.Controls.scroll=120
     gm:OpenPlayerModels()
     assert(f.tabs.active==f.models.tab and f.tabs.Controls.scroll==120 and f.models.pending)

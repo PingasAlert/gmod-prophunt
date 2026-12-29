@@ -112,25 +112,7 @@ net.Receive("PH_ShopState", function()
     update(panel, message)
 end)
 
-local function label(parent, text, bold)
-    local item = vgui.Create("DLabel", parent)
-    item:SetText(text)
-    item:SetDark(true)
-    if bold then item:SetFont("DermaDefaultBold") end
-    return item
-end
-
-local function button(parent, text, action)
-    local item = vgui.Create("DButton", parent)
-    item:SetText(text)
-    item.DoClick = action
-    return item
-end
-
-local function place(item, x, y, w, h)
-    item:SetPos(x, y)
-    item:SetSize(w, h)
-end
+local label, button, place = GM.PHDerma.Label, GM.PHDerma.Button, GM.PHDerma.Place
 
 local function preview(row, item)
     if item.material or item.slot == "tag" then
@@ -139,7 +121,7 @@ local function preview(row, item)
         row.swatchWidth = item.slot == "tag" and 144 or 120
     end
     if item.slot == "tag" then
-        local sample = label(row.swatch, "[" .. item.name .. "]", true)
+        local sample = label(row.swatch, "[" .. item.name .. "]", "DermaDefaultBold")
         sample:SetContentAlignment(5)
         sample:SetTextColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
         place(sample, 0, 0, row.swatchWidth, 24)
@@ -186,17 +168,17 @@ local function itemRow(panel, item, height)
     else
         row.icon, row.iconSize = preview(row, item)
     end
-    row.name = label(row, item.name, true)
+    row.name = label(row, item.name, "DermaDefaultBold")
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
-    row.action = button(row, "", function() useItem(panel, item) end)
+    row.action = button(row, "", nil, function() useItem(panel, item) end)
     if item.slot == "death" and not item.missing then
         local effect = item.base or item.id
         local hint = deathHints[effect]
         row:SetTooltip(hint)
         row.action:SetTooltip(hint)
         if effect == 23 then
-            row.preview = button(row, "Preview", function()
+            row.preview = button(row, "Preview", nil, function()
                 if current() ~= panel or not IsValid(row) or panel.category.slot ~= "death"
                     or not shop.CategoryEnabled("death") or item.missing
                     or GAMEMODE.PHMainMenu.tabs:GetActiveTab() ~= panel.tab then return end
@@ -239,7 +221,7 @@ local function buildWearables(panel, page)
     list:AddColumn("Cosmetic")
     list:AddColumn("GPoints"):SetFixedWidth(74)
     list:AddColumn("Status"):SetFixedWidth(96)
-    page.caption = label(page, "", true)
+    page.caption = label(page, "", "DermaDefaultBold")
     page.caption:SetContentAlignment(5)
     page.preview = GAMEMODE:CreateShopWearablePreview(page, function()
         return current() == panel and panel.page == page
@@ -248,7 +230,7 @@ local function buildWearables(panel, page)
     end, function(hint)
         page.caption:SetText(hint ~= "" and hint or panel.wear and panel.wear.item.name or "")
     end)
-    page.action = button(page, "", function()
+    page.action = button(page, "", nil, function()
         if panel.page == page and panel.wear then useItem(panel, panel.wear.item) end
     end)
     function list:OnRowSelected(id, row)
@@ -359,21 +341,21 @@ function GM:AddShopTab(frame)
             sheet:SetActiveTab(tab)
         end
     end
-    panel.balance = label(panel, "", true)
+    panel.balance = label(panel, "", "DermaDefaultBold")
     panel.balance:SetContentAlignment(6)
     panel.hint = label(panel, "")
     panel.status = label(panel, "")
     panel.status:SetWrap(true)
     -- Purchases, equipment changes and rewards already push a full snapshot.
     -- After a timeout only retry the read, never the previous purchase.
-    panel.retry = button(panel, "Retry", function()
+    panel.retry = button(panel, "Retry", nil, function()
         if not panel.state then request(panel, OPEN, 0) end
     end)
     panel.retry:SetIcon("icon16/arrow_refresh.png")
-    panel.confirm = button(panel, "Confirm", function()
+    panel.confirm = button(panel, "Confirm", nil, function()
         if panel.selected then request(panel, BUY, panel.selected.id) end
     end)
-    panel.cancel = button(panel, "Cancel", function()
+    panel.cancel = button(panel, "Cancel", nil, function()
         panel.selected = nil
         update(panel)
     end)

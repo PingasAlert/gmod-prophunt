@@ -105,13 +105,19 @@ function GM:RefreshHUD()
 	
 end
 
+-- An inheriting mode's BaseClass is Fretta itself. Go straight to its parent.
+local fretta = GM
 function GM:HUDPaint()
-
-	self.BaseClass:HUDPaint()
-	
+	fretta.BaseClass:HUDPaint()
 	GAMEMODE:OnHUDPaint()
 	GAMEMODE:RefreshHUD()
-	
+end
+
+local function topMessage( text )
+	local message = vgui.Create( "DHudElement" )
+	message:SizeToContents()
+	message:SetText( text )
+	GAMEMODE:AddHUDItem( message, 8 )
 end
 
 function GM:UpdateHUD_RoundResult( RoundResult, Alive )
@@ -125,11 +131,7 @@ function GM:UpdateHUD_RoundResult( RoundResult, Alive )
 		txt = RoundResult:Name() .. " Wins!"
 	end
 
-	local RespawnText = vgui.Create( "DHudElement" );
-		RespawnText:SizeToContents()
-		RespawnText:SetText( txt )
-	GAMEMODE:AddHUDItem( RespawnText, 8 )
-
+	topMessage( txt )
 end
 
 function GM:UpdateHUD_Observer( bWaitingToSpawn, InRound, ObserveMode, ObserveTarget )
@@ -162,51 +164,34 @@ function GM:UpdateHUD_Observer( bWaitingToSpawn, InRound, ObserveMode, ObserveTa
 
 end
 
+local function roundDeadline()
+	local starts = GetGlobalFloat( "RoundStartTime", 0 )
+	if starts > CurTime() then return starts end
+	return GetGlobalFloat( "RoundEndTime" )
+end
+
+local function respawnDeadline()
+	return LocalPlayer():GetNWFloat( "RespawnTime", 0 )
+end
+
+local function countdown( label, deadline )
+	local timer = vgui.Create( "DHudCountdown" )
+	timer:SizeToContents()
+	timer:SetValueFunction( deadline )
+	timer:SetLabel( label )
+	return timer
+end
+
 function GM:UpdateHUD_Dead( bWaitingToSpawn, InRound )
-
-	if ( !InRound && GAMEMODE.RoundBased ) then
-	
-		local RespawnText = vgui.Create( "DHudElement" );
-			RespawnText:SizeToContents()
-			RespawnText:SetText( "Waiting for round start" )
-		GAMEMODE:AddHUDItem( RespawnText, 8 )
-		return
-		
+	if not InRound and GAMEMODE.RoundBased then
+		topMessage( "Waiting for round start" )
+	elseif bWaitingToSpawn then
+		GAMEMODE:AddHUDItem( countdown( "SPAWN IN", respawnDeadline ), 8 )
+	elseif InRound then
+		GAMEMODE:AddHUDItem( countdown( "TIME", roundDeadline ), 8 )
+	elseif Team ~= TEAM_SPECTATOR and not Alive then
+		topMessage( "Press Fire to Spawn" )
 	end
-
-	if ( bWaitingToSpawn ) then
-
-		local RespawnTimer = vgui.Create( "DHudCountdown" );
-			RespawnTimer:SizeToContents()
-			RespawnTimer:SetValueFunction( function() return LocalPlayer():GetNWFloat( "RespawnTime", 0 ) end )
-			RespawnTimer:SetLabel( "SPAWN IN" )
-		GAMEMODE:AddHUDItem( RespawnTimer, 8 )
-		return
-
-	end
-	
-	if ( InRound ) then
-	
-		local RoundTimer = vgui.Create( "DHudCountdown" );
-			RoundTimer:SizeToContents()
-			RoundTimer:SetValueFunction( function() 
-											if ( GetGlobalFloat( "RoundStartTime", 0 ) > CurTime() ) then return GetGlobalFloat( "RoundStartTime", 0 )  end 
-											return GetGlobalFloat( "RoundEndTime" ) end )
-			RoundTimer:SetLabel( "TIME" )
-		GAMEMODE:AddHUDItem( RoundTimer, 8 )
-		return
-	
-	end
-	
-	if ( Team != TEAM_SPECTATOR && !Alive ) then
-	
-		local RespawnText = vgui.Create( "DHudElement" );
-			RespawnText:SizeToContents()
-			RespawnText:SetText( "Press Fire to Spawn" )
-		GAMEMODE:AddHUDItem( RespawnText, 8 )
-		
-	end
-
 end
 
 function GM:UpdateHUD_Alive( InRound )
@@ -239,13 +224,7 @@ function GM:UpdateHUD_Alive( InRound )
 				RoundNumber:SetLabel( "ROUND" )
 			Bar:AddItem( RoundNumber )
 			
-			local RoundTimer = vgui.Create( "DHudCountdown" );
-				RoundTimer:SizeToContents()
-				RoundTimer:SetValueFunction( function() 
-												if ( GetGlobalFloat( "RoundStartTime", 0 ) > CurTime() ) then return GetGlobalFloat( "RoundStartTime", 0 )  end 
-												return GetGlobalFloat( "RoundEndTime" ) end )
-				RoundTimer:SetLabel( "TIME" )
-			Bar:AddItem( RoundTimer )
+			Bar:AddItem( countdown( "TIME", roundDeadline ) )
 
 		end
 		

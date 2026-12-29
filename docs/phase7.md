@@ -212,3 +212,36 @@ To repeat, install only `load_server.lua` under `garrysmod/lua/autorun/server/`.
 The [menu fixture](../tests/support/menus_listen.lua) passed eight checks with one local Steam client. It exercised ID rollover, a compact reopen, applying the new choice once, a changed catalog, ballot negotiation, opening, a minimized tally and the winner reveal. It leaves the actual map unchanged.
 
 Use the [client launch instructions](phase6.md#repeat-the-client-test) with only `menus_listen.lua` in `garrysmod/lua/autorun/` and `run` without a newline in `garrysmod/data/prop_hunt_menus_test.txt`. Leave the controls alone. Both fixtures finish with `[PH75] DONE`. Check for no failures or Lua errors and remove the fixtures and markers before running other tests. The two-player playtest remains on hold.
+
+## 7.6 Lua consolidation
+
+Prop Hunt inherits several Fretta methods. Calling `self.BaseClass` inside those methods could enter Fretta a second time before reaching the engine. HUD painting, disconnects and team requests now call Fretta's parent directly. This removes a second HUD state check and a duplicate reconnect record. Team requests still reach the engine once.
+
+The [render fixture](../tests/support/render_listen.lua) counted `RefreshHUD` calls and distinct frame numbers during a 2.5-second sample at 1280 × 720. Repeat the [7.4 client checks](#74-hud-and-cosmetics) using the updated fixture for both builds.
+
+| Build | HUD frames | Refresh calls | Calls per frame | Centered info bar |
+| --- | ---: | ---: | ---: | --- |
+| 7.5 (`c914358`) | 41 | 82 | 2 | 263 × 48 px |
+| 7.6 | 50 | 50 | 1 | 263 × 48 px |
+
+Both runs recorded zero idle layouts and two label writes. Frame counts vary with load. The measured improvement is one fewer check per frame. Live and dead players now share a round countdown that switches from the start to the end time at the same boundary. The respawn countdown keeps its own deadline.
+
+### Shared code
+
+- [One ordered list](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_client_files.lua) registers 37 modules for download on the server and loads them on the client. The Derma helpers load before the team picker. Client settings bind last.
+- Ten client files share [stock Derma helpers](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_derma.lua) for labels, buttons and placement. Each menu still controls its layout and actions.
+- The initial [selector catalog](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_selector_catalog.lua) refactor matched all 30,560 comparison rows from 7.5. The subsequent flavor text rewrite keeps the material rules and deliberately changes the descriptions.
+
+Counting every `.lua` file under `addons/prophunt_original` gives 657,525 bytes across 103 files in 7.5 and 650,946 bytes across 105 files after consolidation. The **6,579 bytes saved** represent 1.0% of uncompressed Lua. Artwork and sounds are unchanged.
+
+### Prop Selector flavor text
+
+The [server catalog](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_selector_lore.lua) adds a distinct line for each of 413 models. The final 7.6 source includes 685,149 bytes across 106 Lua files. The additional 34,203 bytes cover the new copy and lookup changes. Clients receive the descriptions in the existing selector offer.
+
+Two isolated server passes compared 4,409 rows across 20 maps. The 394 distinct selectable models retained their names, stats, order and IDs. Another 19 named models have descriptions but did not appear in these runs. No offer repeated a description. The largest compressed test list grew from 8,258 to 12,482 bytes for 262 props, within the 60,000-byte limit.
+
+### Regression checks
+
+All 60 standalone Lua suites, both selector variants and six Python tests passed. Run `lua tests/client_bootstrap.lua`, `lua tests/map_rotation.lua`, `lua tests/server_think.lua` and `lua tests/selector_features.lua` from the repository root for focused coverage of load order, timers, inheritance and selector precedence.
+
+On an isolated GMod client, all nine F1 pages opened individually. Switching from Player Model to Controls hid the model. The [7.5 menu and load checks](#75-server-work-and-network-traffic) passed with one local client and a separate 32-bot server. The [two-bot selector test](../tests/selector.lua) exercised 95 models on `gm_flatgrass`, including bans, stale choices and the next round's quota. Removing one bot afterward added exactly one entry to `GAMEMODE.ReconnectedPlayers`. Run the listen and dedicated servers in sequence to avoid a shared SourceTV port.

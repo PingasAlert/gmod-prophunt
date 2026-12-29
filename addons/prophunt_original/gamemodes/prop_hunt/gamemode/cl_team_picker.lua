@@ -8,10 +8,7 @@ local function label(parent, bold, align)
     return text
 end
 
-local function place(panel, x, y, w, h)
-    panel:SetPos(x, y)
-    panel:SetSize(w, h)
-end
+local place = GM.PHDerma.Place
 
 local function preview(parent, hunter)
     local model = vgui.Create("DModelPanel", parent)

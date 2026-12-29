@@ -201,34 +201,14 @@ net.Receive("PH_PlayerModels", function()
     show(panel, ticket.entries)
 end)
 
-local function label(parent, text, bold)
-    local item = vgui.Create("DLabel", parent)
-    item:SetDark(true)
-    item:SetText(text)
-    if bold then item:SetFont("DermaDefaultBold") end
-    return item
-end
-
-local function button(parent, icon, tip, action)
-    local item = vgui.Create("DButton", parent)
-    item:SetText("")
-    item:SetIcon("icon16/" .. icon .. ".png")
-    item:SetTooltip(tip)
-    item.DoClick = action
-    return item
-end
-
-local function place(item, x, y, w, h)
-    item:SetPos(x, y)
-    item:SetSize(w, h)
-end
+local label, button, place = GM.PHDerma.Label, GM.PHDerma.ButtonWithTip, GM.PHDerma.Place
 
 function GM:AddPlayerModelsTab(frame)
     if not self:FeatureEnabled("models") then return end
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.models = panel
-    panel.title = label(panel, "Hunter model", true)
+    panel.title = label(panel, "Hunter model", "DermaDefaultBold")
     panel.status = label(panel, "")
     panel.status:SetContentAlignment(6)
     status(panel)
@@ -237,17 +217,17 @@ function GM:AddPlayerModelsTab(frame)
     panel.preview:SetKeyboardInputEnabled(false)
     panel.preview:SetFOV(32)
     function panel.preview:LayoutEntity() end
-    panel.caption = label(panel, "", true)
+    panel.caption = label(panel, "", "DermaDefaultBold")
     panel.caption:SetContentAlignment(5)
     panel.search = vgui.Create("DTextEntry", panel)
     panel.search:SetPlaceholderText("Search by model name or path")
     panel.search:SetUpdateOnType(true)
     panel.search.OnValueChange = function() filter(panel) end
-    panel.clear = button(panel, "cross", "Clear search", function()
+    panel.clear = button(panel, "", "cross", "Clear search", function()
         panel.search:SetText("")
         filter(panel)
     end)
-    panel.reload = button(panel, "arrow_rotate_clockwise", "Reload server models", function() request(panel, true) end)
+    panel.reload = button(panel, "", "arrow_rotate_clockwise", "Reload server models", function() request(panel, true) end)
     panel.list = vgui.Create("DListView", panel)
     panel.list:SetMultiSelect(false)
     panel.list:SetSortable(false)
@@ -269,8 +249,8 @@ function GM:AddPlayerModelsTab(frame)
         status(panel)
     end
     panel.count = label(panel, "")
-    panel.prev = button(panel, "arrow_left", "Previous page", function() display(panel, panel.page-1) end)
-    panel.next = button(panel, "arrow_right", "Next page", function() display(panel, panel.page+1) end)
+    panel.prev = button(panel, "", "arrow_left", "Previous page", function() display(panel, panel.page-1) end)
+    panel.next = button(panel, "", "arrow_right", "Next page", function() display(panel, panel.page+1) end)
     panel.prev:SetEnabled(false)
     panel.next:SetEnabled(false)
     panel.prop = vgui.Create("DCheckBoxLabel", panel)

@@ -98,7 +98,9 @@ local env=setmetatable({
         SetFont=noop,GetTextSize=function(t) return #t*6,14 end}, draw={SimpleText=noop},
     notification={AddLegacy=function() notices=notices+1 end}
 },{__index=_G})
-assert(loadfile("addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_spray_menu.lua","t",env))()
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+assert(loadfile(root.."cl_derma.lua","t",env))()
+assert(loadfile(root.."cl_spray_menu.lua","t",env))()
 local function check(panel)
     for _,p in ipairs(panel.children) do
         if not p.hidden then

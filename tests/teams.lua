@@ -46,6 +46,7 @@ local function loadTeams(client)
         assert(client and name=="cl_team_picker.lua")
         return assert(loadfile(root..name,"t",env))()
     end
+    if client then assert(loadfile(root.."cl_derma.lua", "t", env))() end
     assert(loadfile(root.."sh_teams.lua", "t", env))()
     -- GM:CreateTeams sets these after the shared scripts have loaded.
     env.TEAM_HUNTERS,env.TEAM_PROPS=H,P

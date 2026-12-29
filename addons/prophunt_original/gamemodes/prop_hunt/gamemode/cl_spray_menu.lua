@@ -23,18 +23,7 @@ local function label(parent, text, bold, bright)
     return p
 end
 
-local function button(parent, text, icon, click)
-    local p = vgui.Create("DButton", parent)
-    p:SetText(text)
-    if icon then p:SetIcon("icon16/" .. icon .. ".png") end
-    p.DoClick = click
-    return p
-end
-
-local function place(p, x, y, w, h)
-    p:SetPos(x, y)
-    p:SetSize(w, h)
-end
+local button, place = GM.PHDerma.Button, GM.PHDerma.Place
 
 local function sizeGallery(f, step, reveal)
     -- Keep the same part of the strip visible on resize and catalog sync.

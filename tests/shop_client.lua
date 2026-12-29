@@ -152,6 +152,7 @@ local env = setmetatable({
     GetGlobalBool=function(name) assert(name=="InGamemodeVote") return voting end,
     timer={Simple=function(t, fn) assert(t==5) table.insert(timers, fn) end}
 }, {__index=_G})
+assert(loadfile(root.."cl_derma.lua", "t", env))()
 assert(loadfile(root.."sh_shop.lua", "t", env))()
 assert(loadfile(root.."cl_shop.lua", "t", env))()
 

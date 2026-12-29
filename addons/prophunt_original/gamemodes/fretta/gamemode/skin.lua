@@ -183,19 +183,7 @@ function SKIN:SchemeCancelButton( panel )
 
 end
 
-function SKIN:SchemeSelectButton( panel )
-
-	panel:SetFontInternal( "FRETTA_SMALL" )
-	
-	if ( panel:GetDisabled() ) then
-		panel:SetTextColor( self.colButtonTextDisabled )
-	else
-		panel:SetTextColor( self.colButtonText )
-	end
-	
-	DLabel.ApplySchemeSettings( panel )
-
-end
+SKIN.SchemeSelectButton = SKIN.SchemeCancelButton
 
 /*---------------------------------------------------------
 	ListViewLine

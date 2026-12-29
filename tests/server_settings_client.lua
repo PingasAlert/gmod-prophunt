@@ -65,6 +65,7 @@ local env=setmetatable({
 },{__index=_G})
 function env.include(path) return assert(loadfile(root.."lua/"..path,"t",env))() end
 local rules=env.include("prop_hunt/settings.lua")
+assert(loadfile(root.."gamemodes/prop_hunt/gamemode/cl_derma.lua","t",env))()
 assert(loadfile(root.."gamemodes/prop_hunt/gamemode/cl_server_settings.lua","t",env))()
 
 local frame=create("DFrame")

@@ -55,18 +55,7 @@ local function status(gm, pl)
     return "Ready to roll.", true
 end
 
-local function label(parent, text, bold)
-    local item = vgui.Create("DLabel", parent)
-    item:SetFont(bold and "DermaDefaultBold" or "DermaDefault")
-    item:SetDark(true)
-    item:SetText(text)
-    return item
-end
-
-local function place(item, x, y, w, h)
-    item:SetPos(x, y)
-    item:SetSize(w, h)
-end
+local label, place = GM.PHDerma.DefaultLabel, GM.PHDerma.Place
 
 local function choices(panel, side, dice)
     if panel.side == side and panel.penalty == HUNTER_FIRE_PENALTY and panel.catalog == dice.effects then return end

@@ -54,7 +54,7 @@ function GM:Initialize()
 	end
 end
 
--- Prop Hunt inherits this function. Its self.BaseClass is Fretta again,
+-- Prop Hunt inherits these methods. Its self.BaseClass is Fretta again,
 -- so dispatch through the parent of the class that defined the method.
 local fretta = GM
 function GM:Think()
@@ -140,7 +140,7 @@ function GM:PlayerDisconnected( pl )
 
 	table.insert( GAMEMODE.ReconnectedPlayers, pl:UniqueID() )
 
-	self.BaseClass:PlayerDisconnected( pl )
+	fretta.BaseClass:PlayerDisconnected( pl )
 
 end  
 
@@ -656,7 +656,7 @@ function GM:PlayerRequestTeam( ply, teamid )
 	
 	end
 	
-	return self.BaseClass:PlayerRequestTeam( ply, teamid )
+	return fretta.BaseClass:PlayerRequestTeam( ply, teamid )
 
 end
 

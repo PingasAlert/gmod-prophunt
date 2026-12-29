@@ -383,7 +383,7 @@ local clientEnv=setmetatable({GM=client,GAMEMODE=client,CLIENT=true,
         end,
         ReadFloat=function() return table.remove(packet,1) end
     }},{__index=env})
-for _,file in ipairs({"sh_dice.lua","cl_dice.lua"}) do assert(loadfile(root..file,"t",clientEnv))() end
+for _,file in ipairs({"sh_dice.lua","cl_derma.lua","cl_dice.lua"}) do assert(loadfile(root..file,"t",clientEnv))() end
 assert(#client.PHDice.effects==14)
 receive.PH_DiceCatalog()
 for i,entry in ipairs(custom) do

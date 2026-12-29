@@ -1,6 +1,6 @@
 -- Run with Lua 5.4. Exercise the real client selector with mocked input, VGUI and networking.
 -- Add --benchmark to count work while opening and searching a 303-item offer.
-local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_selector.lua"
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local function noop() end
 local hooks, commands, receivers, sent = {}, {}, {}, {}
 local pl = {team=2, alive=true}
@@ -17,9 +17,10 @@ function net.WriteUInt(n,bits) assert(bits==16 and not packet[2]) packet[2]=n en
 function net.SendToServer() sent[#sent+1]=packet end
 function net.ReadUInt(bits) return assert(input[bits]) end
 function net.ReadData(n) assert(n==input[16]) return "compressed" end
+local canLore=assert(dofile(root.."sv_selector_lore.lua")["models/props_junk"].popcan01a)
 local models = {
     {id=42,name="Barrel",model="models/props_c17/oildrum001.mdl",weight="12 lbs",health=40,material="Metal",lore="Oil"},
-    {id=71,name="Map Prop: Pop can",model="models/props_junk/PopCan01a.mdl",weight="1 lb",health=1,material="Aluminum",lore="Soda"},
+    {id=71,name="Map Prop: Pop can",model="models/props_junk/PopCan01a.mdl",weight="1 lb",health=1,material="Aluminum",lore=canLore},
     {id=65535,name="Anvil",model="models/anvil.mdl",weight="50 lbs",health=15,material="Metal",lore="Heavy"}
 }
 local function open(uses)
@@ -133,7 +134,8 @@ local env=setmetatable({
           Decompress=function(s) assert(s=="compressed") return "json" end,
           JSONToTable=function(s) assert(s=="json") return {table.unpack(models)} end},
 },{__index=_G})
-assert(loadfile(file,"t",env))()
+assert(loadfile(root.."cl_derma.lua","t",env))()
+assert(loadfile(root.."cl_selector.lua","t",env))()
 local function press(key)
     now=now+1
     down=key or binding hooks.Think()
@@ -231,6 +233,7 @@ local can=assert(find("DButton",71))
 can:DoRightClick()
 local details=assert(find("DFrame"))
 assert(details~=frame and details.skin=="Default" and #sent==2, "details shouldn't spend a change")
+assert(find("DLabel",canLore:lower()):GetText()==canLore, "right-click should show the complete flavor text")
 assert(find("DModelPanel").model==models[2].model)
 assert(find("DLabel","pop can"):GetParent()~=can and not find("DLabel","map prop:"),
     "details should use the card title without the map prefix")

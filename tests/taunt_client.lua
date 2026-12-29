@@ -1,5 +1,5 @@
 -- Lua 5.4. Exercise the real Taunt Menu callbacks with simulated input and Derma.
-local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_taunts.lua"
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, me = {}, {side=2}
 function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
 function me:Team() return self.side end
@@ -278,7 +278,8 @@ local env=setmetatable({
     hook={Add=function(_,name,fn) hooks[name]=fn end},
     vgui={Create=create,GetKeyboardFocus=function() return focus end,CursorVisible=function() return blocked.cursor end}
 },{__index=_G})
-assert(loadfile(path,"t",env))()
+assert(loadfile(root.."cl_derma.lua","t",env))()
+assert(loadfile(root.."cl_taunts.lua","t",env))()
 
 local function tick(delta)
     now=now+(delta or 0)
@@ -579,7 +580,7 @@ f:Close()
 -- Reload the client callbacks to prove that a different role and an empty
 -- server pack cannot erase a player's favorites.
 me.side=1
-assert(loadfile(path,"t",env))()
+assert(loadfile(root.."cl_taunts.lua","t",env))()
 before=preferenceWrites
 f=open(58,0,true)
 assert(not f.favorites:GetChecked() and preferences.tauntFavoritesOnly and preferenceWrites==before)
@@ -657,7 +658,7 @@ reset(64)
 assert(not valid(f) and #hints==2 and writes==6)
 
 saved="malformed"
-assert(loadfile(path,"t",env))()
+assert(loadfile(root.."cl_taunts.lua","t",env))()
 f=open(60,0)
 first,second=f.list.Lines[1],f.list.Lines[2]
 f.favorites:SetValue(true)

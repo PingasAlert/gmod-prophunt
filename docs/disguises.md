@@ -22,6 +22,8 @@ The native selector adapts the project's custom menu, model descriptions and fil
 
 Hover over a prop to rotate it. The map icon marks props found on the current map. Narrow the list with search and the material filter, then sort by name or maximum HP. **Catalog order** returns to the server's original order. Right-click a prop for a larger preview, weight, material, description and model path. **Choose prop** and a left-click on the grid both use one change on success. Once you run out of changes, clicking a prop only opens its details.
 
+The server looks up flavor text by model path, so a prop keeps its line whether it came from the map or the mounted catalog. To write a line for another model, use its lowercase directory and filename without `.mdl` in [sv_selector_lore.lua](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_selector_lore.lua). For example, `models/props_junk/popcan01a.mdl` uses `popcan01a` under `models/props_junk`. Unlisted models get a stable fallback. Run `lua tests/selector_features.lua` to check for duplicate or overlong lines.
+
 The server measures curated models and searches the original thirteen model folders in small batches. It checks up to 39 candidates per folder and lists up to 160 discovered models and 256 map models alongside the curated set. The selector's original size and name filters can exclude some objects that you can still copy with E. Each card shows maximum HP. Changes preserve your remaining health percentage.
 
 Each menu opening sends a compressed list with numeric IDs. The server checks the current player, offered ID, current bans, model, available space and remaining changes. Only successful changes count toward the five per round. Hunters, spectators and dead players cannot spend them.

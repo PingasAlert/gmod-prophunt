@@ -116,13 +116,7 @@ local function perform(frame)
     update(frame)
 end
 
-local function button(frame, title, icon, action)
-    local b = vgui.Create("DButton", frame)
-    b:SetText(title)
-    b:SetIcon("icon16/" .. icon .. ".png")
-    b.DoClick = action
-    return b
-end
+local button, place = GM.PHDerma.Button, GM.PHDerma.Place
 
 -- Keep the original ULX cookie keys, including subfolders, case and extension.
 -- A server's list may contain only a subset of the player's favorites.
@@ -281,11 +275,6 @@ local function preferences(frame, names)
         order = nextOrder
         GAMEMODE:SetMenuPreference("tauntSort", order)
     end
-end
-
-local function place(p, x, y, w, h)
-    p:SetPos(x, y)
-    p:SetSize(w, h)
 end
 
 local function layoutAudio(frame, w, h)

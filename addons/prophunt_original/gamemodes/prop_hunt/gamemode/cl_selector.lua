@@ -122,21 +122,7 @@ local function window(title, minW, minH)
     return frame
 end
 
-local function label(parent, text, font)
-    local lbl = vgui.Create("DLabel", parent)
-    lbl:SetDark(true)
-    lbl:SetFont(font or "DermaDefault")
-    lbl:SetText(text)
-    return lbl
-end
-
-local function button(parent, text, icon, onClick)
-    local btn = vgui.Create("DButton", parent)
-    btn:SetText(text)
-    btn:SetIcon("icon16/" .. icon .. ".png")
-    btn.DoClick = onClick
-    return btn
-end
+local label, button = GM.PHDerma.Label, GM.PHDerma.Button
 
 -- Keep the grid still until a prop is hovered. The larger preview always turns.
 local function modelPreview(parent, rotate)
@@ -213,7 +199,7 @@ local function showInfo(data, title)
     details.scrollBar = scroll:GetVBar()
     scroll:Dock(FILL)
     local function line(text, font)
-        local lbl = label(scroll, text, font)
+        local lbl = label(scroll, text, font or "DermaDefault")
         lbl:Dock(TOP)
         lbl:DockMargin(0, 0, 6, 8)
         lbl:SetWrap(true)
@@ -228,7 +214,7 @@ local function showInfo(data, title)
     keys:Dock(LEFT)
     keys:DockMargin(0, 0, 14, 0)
     stats:SetTall(keys:GetTall())
-    label(stats, data.health .. " HP\n" .. data.material .. "\n" .. data.weight):Dock(FILL)
+    label(stats, data.health .. " HP\n" .. data.material .. "\n" .. data.weight, "DermaDefault"):Dock(FILL)
     line(data.lore)
     line(data.model)
     local path = button(scroll, "Copy model path", "page_copy", function()
@@ -258,7 +244,7 @@ local function createCard(grid)
     local heart = vgui.Create("DImage", card)
     heart:SetImage("icon16/heart.png")
     heart:SetSize(16, 16)
-    local hp = label(card, "")
+    local hp = label(card, "", "DermaDefault")
     local map = vgui.Create("DImage", card)
     map:SetImage("icon16/map.png")
     map:SetSize(16, 16)
@@ -452,7 +438,7 @@ local function catalogue(frame, models, usesLeft)
     grid:Dock(TOP)
     frame.grid = grid
     grid.canChoose = usesLeft > 0
-    local empty = label(grid, #models == 0 and "No eligible props available" or "No matching props")
+    local empty = label(grid, #models == 0 and "No eligible props available" or "No matching props", "DermaDefault")
     empty:Dock(FILL)
     empty:SetContentAlignment(5)
 

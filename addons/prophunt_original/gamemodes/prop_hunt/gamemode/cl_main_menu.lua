@@ -1,21 +1,11 @@
 -- Prop Hunt's welcome screen and F1 menu share the same stock Derma controls.
-local keys = GM.PHKeys
+local keys, ui = GM.PHKeys, GM.PHDerma
+local button, place = ui.Button, ui.Place
 
 local function label(parent, text, font, alignment)
-    local lbl = vgui.Create("DLabel", parent)
-    lbl:SetDark(true)
-    lbl:SetFont(font or "DermaDefault")
+    local lbl = ui.Label(parent, text, font or "DermaDefault")
     lbl:SetContentAlignment(alignment or 4)
-    lbl:SetText(text)
     return lbl
-end
-
-local function button(frame, text, icon, action)
-    local b = vgui.Create("DButton", frame)
-    b:SetText(text)
-    b:SetIcon("icon16/" .. icon .. ".png")
-    b.DoClick = action
-    return b
 end
 
 local function page(tabs, name, icon)
@@ -308,11 +298,6 @@ local function addActions(frame, gm)
         frame:Close()
         gm:RequestTauntMenu()
     end)
-end
-
-local function place(panel, x, y, w, h)
-    panel:SetPos(x, y)
-    panel:SetSize(w, h)
 end
 
 local shortNames = {

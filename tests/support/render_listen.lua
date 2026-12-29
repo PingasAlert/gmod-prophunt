@@ -51,6 +51,8 @@ hook.Add("InitPostEntity", "PH74", function()
     local gm, pl = GAMEMODE, LocalPlayer()
     local layout, bar, round, timerLabel, getRound, getTime
     local frames, layouts, writes, beams = 0, 0, 0, 0
+    local refresh, lastFrame
+    local refreshes, hudFrames = 0, 0
     local startBeam, perform
     local setters = {}
     at(1.5, function() gm.PHMainMenu.teams:DoClick() end)
@@ -64,6 +66,16 @@ hook.Add("InitPostEntity", "PH74", function()
         round, timerLabel = labels[2], labels[3]
         check(labels[1]:GetText() == team.GetName(TEAM_PROPS) and centered(layout, bar), "team and bar position")
         getRound, getTime = round:GetValueFunction(), timerLabel:GetValueFunction()
+        refresh = gm.RefreshHUD
+        gm.RefreshHUD = function(self, ...)
+            local frame = FrameNumber()
+            if lastFrame ~= frame then
+                lastFrame = frame
+                hudFrames = hudFrames + 1
+            end
+            refreshes = refreshes + 1
+            return refresh(self, ...)
+        end
         perform = layout.PerformLayout
         layout.PerformLayout = function(self, ...)
             layouts = layouts + 1
@@ -85,6 +97,8 @@ hook.Add("InitPostEntity", "PH74", function()
     end)
     at(7.5, function()
         hook.Remove("PostRender", "PH74")
+        gm.RefreshHUD = refresh
+        print(("[PH74] refreshes=%d hudFrames=%d"):format(refreshes, hudFrames))
         layout.PerformLayout = perform
         for label, setter in pairs(setters) do label.SetText = setter end
         print(("[PH74] %dx%d frames=%d layouts=%d textWrites=%d bar=%dx%d"):format(

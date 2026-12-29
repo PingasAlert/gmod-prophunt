@@ -64,7 +64,9 @@ local env=setmetatable({
     IsValid=function(p) return p and not p.removed end,
     timer={Simple=function(seconds,fn) assert(seconds==5) table.insert(timers,fn) end}
 },{__index=_G})
-assert(loadfile("addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_taunt_access.lua","t",env))()
+local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+assert(loadfile(root.."cl_derma.lua","t",env))()
+assert(loadfile(root.."cl_taunt_access.lua","t",env))()
 
 local function reply(id,ok,message,revision,catalog,count)
     incoming={{32,id},{"bool",ok},{"string",message},{32,revision},{10,count or #catalog}}

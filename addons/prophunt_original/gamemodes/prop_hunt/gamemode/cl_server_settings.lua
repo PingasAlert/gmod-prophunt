@@ -3,27 +3,7 @@ local rules = include("prop_hunt/settings.lua")
 local fields = {}
 for _, field in ipairs(rules.fields) do fields[field.key] = field end
 
-local function label(parent, text, bold)
-    local item = vgui.Create("DLabel", parent)
-    item:SetDark(true)
-    item:SetFont(bold and "DermaDefaultBold" or "DermaDefault")
-    item:SetText(text)
-    return item
-end
-
-local function button(parent, text, icon, tip, action)
-    local item = vgui.Create("DButton", parent)
-    item:SetText(text)
-    item:SetIcon("icon16/" .. icon .. ".png")
-    item:SetTooltip(tip)
-    item.DoClick = action
-    return item
-end
-
-local function place(item, x, y, w, h)
-    item:SetPos(x, y)
-    item:SetSize(w, h)
-end
+local label, button, place = GM.PHDerma.DefaultLabel, GM.PHDerma.ButtonWithTip, GM.PHDerma.Place
 
 local function draft(panel)
     local values, changed = {}, false

@@ -19,26 +19,7 @@ local function setAllowed(item, flag, value)
     end
 end
 
-local function place(control, x, y, w, h)
-    control:SetPos(x, y)
-    control:SetSize(w, h)
-end
-
-local function label(parent, text)
-    local control = vgui.Create("DLabel", parent)
-    control:SetDark(true)
-    control:SetText(text)
-    return control
-end
-
-local function button(parent, text, icon, tip, action)
-    local control = vgui.Create("DButton", parent)
-    control:SetText(text)
-    if icon then control:SetIcon("icon16/" .. icon .. ".png") end
-    control:SetTooltip(tip)
-    control.DoClick = action
-    return control
-end
+local label, button, place = GM.PHDerma.Label, GM.PHDerma.ButtonWithTip, GM.PHDerma.Place
 
 local function update(panel, note, failed)
     local ready = panel.revision ~= nil and not panel.pending

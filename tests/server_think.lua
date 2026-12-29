@@ -41,6 +41,11 @@ loadGLua("fretta/gamemode/init.lua")
 loadGLua("fretta/gamemode/player_extension.lua")
 -- GMod copies Fretta's method onto the derived table, so self is Prop Hunt.
 registry.table.Inherit(fretta, {Think=function() base=base+1 end})
+local requestTeam, requests = fretta.PlayerRequestTeam, 0
+function fretta:PlayerRequestTeam(...)
+    requests=requests+1
+    return requestTeam(self,...)
+end
 local gm = registry.table.Inherit({},fretta)
 env.GM,env.GAMEMODE=gm,gm
 loadGLua("prop_hunt/gamemode/player_class/class_hunter.lua")
@@ -114,3 +119,28 @@ gm.IsEndOfGame,base,calls=false,0,0
 gm:Think()
 assert(calls==passes and gm.IsEndOfGame and base==1, "default override or timeout skipped")
 print("PASS stock and custom Think dispatch, inheritance and timeout")
+
+-- Older builds are used only for the Think comparison above.
+if arg and arg[1]=="--benchmark" then return end
+local engine, pl = fretta.BaseClass, players[1]
+local disconnects, spectating = 0, false
+function pl:UniqueID() return "fixture" end
+function engine:PlayerDisconnected(p)
+    assert(self==engine and p==pl)
+    disconnects=disconnects+1
+end
+gm:PlayerDisconnected(pl)
+assert(disconnects==1 and #gm.ReconnectedPlayers==1 and gm.ReconnectedPlayers[1]=="fixture",
+    "expected one reconnect record per disconnect")
+
+function engine:PlayerRequestTeam(p, id)
+    assert(self==engine and p==pl and id==2)
+    return "joined"
+end
+gm.TeamBased=true
+assert(gm:PlayerRequestTeam(pl,2)=="joined" and requests==1, "duplicated Fretta team request")
+gm.TeamBased,gm.AllowSpectating,env.TEAM_SPECTATOR=false,true,1002
+function gm:StartSpectating(p) spectating=p end
+gm:PlayerRequestTeam(pl,env.TEAM_SPECTATOR)
+assert(spectating==pl and requests==2, "spectator request escaped Fretta")
+print("PASS inherited disconnect, team request and spectator dispatch")

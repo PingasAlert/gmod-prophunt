@@ -99,6 +99,7 @@ local env=setmetatable({
         Start=function(name) assert(name=="PH_RequestModels") end,
         SendToServer=function() sent=sent+1 end}
 },{__index=_G})
+assert(loadfile(root.."cl_derma.lua","t",env))()
 assert(loadfile(root.."cl_player_models.lua","t",env))()
 local function chunk(first, final, items)
     packet={first,final,#items}

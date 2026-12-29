@@ -232,3 +232,49 @@ fire("PH_MapVoteStart",5)
 notice(nil,nil)
 print("PASS upcoming vote HUD, scoreboard position, cancellation and active ballot")
 print("PASS original map pool, zero/one map skips, early requests, quorum, grace, disabled vote and safe transition")
+
+-- The inherited hook must reach the engine base and refresh the HUD once.
+local calls={}
+client.BaseClass={HUDPaint=function() calls[#calls+1]="base" end}
+local derived=setmetatable({BaseClass=client},{__index=client})
+function derived:OnHUDPaint() calls[#calls+1]="paint" end
+function derived:RefreshHUD() calls[#calls+1]="refresh" end
+hud.GAMEMODE=derived
+derived:HUDPaint()
+assert(table.concat(calls,",")=="base,paint,refresh")
+
+-- Exercise both layouts across the start boundary without rebuilding labels.
+function hud.vgui.Create(kind)
+    local p=panel()
+    function p:SetLabel(label) self.label=label end
+    function p:SetValueFunction(read) self.read=read end
+    if kind=="DHudBar" then
+        function p:AddItem(child) self[child.label]=child end
+    end
+    return p
+end
+local starts,ends,reads=now+5,now+65,0
+function hud.GetGlobalFloat(key)
+    if key=="RoundStartTime" then reads=reads+1 return starts end
+    assert(key=="RoundEndTime")
+    return ends
+end
+local live,dead,respawn=panel(),panel(),panel()
+hud.g_FrettaHUD=live
+derived:UpdateHUD_Alive(true)
+hud.g_FrettaHUD=dead
+derived:UpdateHUD_Dead(false,true)
+hud.g_FrettaHUD=respawn
+derived:UpdateHUD_Dead(true,true)
+assert(live.pos==2 and live.item.ROUND and dead.pos==8 and dead.item.label=="TIME")
+assert(respawn.pos==8 and respawn.item.label=="SPAWN IN" and respawn.item.read()==0)
+local function clocks(deadline)
+    reads=0
+    assert(live.item.TIME.read()==deadline and dead.item.read()==deadline and reads==2)
+end
+clocks(starts)
+now=starts
+clocks(ends)
+now,ends=now+1,-1
+clocks(-1)
+print("PASS single inherited HUD dispatch, live, dead, paused and respawn timers")

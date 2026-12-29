@@ -1,5 +1,5 @@
--- Curated descriptions, material hints and lore come from the project's
--- custom Prop Selector. The original gamemode supplies eligibility and HP.
+-- Descriptions are shared by named, map and mounted versions of each model.
+local descriptions = include("sv_selector_lore.lua")
 local MAX_MAP_PROPS = 256
 local MAX_DISCOVERED_PROPS = 160
 local MAX_PER_FOLDER = 39
@@ -21,71 +21,71 @@ local discoveredPropSearchPaths = {
 }
 
 local propModels = {
-    { name = "Pop Can", model = "models/props_junk/popcan01a.mdl", weight = "0.2 lbs", material = "Aluminum", lore = "Found crushed behind a vending machine." },
-    { name = "Glass Bottle", model = "models/props_junk/garbage_glassbottle003a.mdl", weight = "1.1 lbs", material = "Glass", lore = "Used for anomalous laboratory research." },
-    { name = "Milk Carton", model = "models/props_junk/garbage_milkcarton002a.mdl", weight = "0.4 lbs", material = "Cardboard", lore = "Expired before the round started." },
-    { name = "Cardboard Box 1", model = "models/props_junk/cardboard_box001a.mdl", weight = "2 lbs", material = "Cardboard", lore = "A classic hiding vessel." },
-    { name = "Cardboard Box 2", model = "models/props_junk/cardboard_box002a.mdl", weight = "2.5 lbs", material = "Cardboard", lore = "Suspiciously box-shaped." },
-    { name = "Cardboard Box 3", model = "models/props_junk/cardboard_box003a.mdl", weight = "3 lbs", material = "Cardboard", lore = "The box nobody remembers ordering." },
-    { name = "Cardboard Box 4", model = "models/props_junk/cardboard_box004a.mdl", weight = "3.2 lbs", material = "Cardboard", lore = "A premium rectangle experience." },
-    { name = "Wood Crate", model = "models/props_junk/wood_crate001a.mdl", weight = "18 lbs", material = "Wood", lore = "Definitely contained something illegal once." },
-    { name = "Wood Crate Chunk", model = "models/props_junk/wood_crate002a.mdl", weight = "14 lbs", material = "Wood", lore = "Still trying to be a full crate." },
-    { name = "Plastic Crate", model = "models/props_junk/plasticcrate01a.mdl", weight = "6 lbs", material = "Plastic", lore = "Has witnessed too many hunters walk past it." },
-    { name = "Metal Barrel", model = "models/props_c17/oildrum001.mdl", weight = "35 lbs", material = "Metal", lore = "Still smells like industrial regret." },
-    { name = "Explosive Barrel", model = "models/props_c17/oildrum001_explosive.mdl", weight = "42 lbs", material = "Metal", lore = "Emotionally unstable storage." },
-    { name = "Traffic Cone", model = "models/props_junk/trafficcone001a.mdl", weight = "7 lbs", material = "Plastic", lore = "Stolen by unknown forces." },
-    { name = "Sawblade", model = "models/props_junk/sawblade001a.mdl", weight = "4 lbs", material = "Metal", lore = "Not recommended as a pillow." },
+    { name = "Pop Can", model = "models/props_junk/popcan01a.mdl", weight = "0.2 lbs", material = "Aluminum" },
+    { name = "Glass Bottle", model = "models/props_junk/garbage_glassbottle003a.mdl", weight = "1.1 lbs", material = "Glass" },
+    { name = "Milk Carton", model = "models/props_junk/garbage_milkcarton002a.mdl", weight = "0.4 lbs", material = "Cardboard" },
+    { name = "Cardboard Box 1", model = "models/props_junk/cardboard_box001a.mdl", weight = "2 lbs", material = "Cardboard" },
+    { name = "Cardboard Box 2", model = "models/props_junk/cardboard_box002a.mdl", weight = "2.5 lbs", material = "Cardboard" },
+    { name = "Cardboard Box 3", model = "models/props_junk/cardboard_box003a.mdl", weight = "3 lbs", material = "Cardboard" },
+    { name = "Cardboard Box 4", model = "models/props_junk/cardboard_box004a.mdl", weight = "3.2 lbs", material = "Cardboard" },
+    { name = "Wood Crate", model = "models/props_junk/wood_crate001a.mdl", weight = "18 lbs", material = "Wood" },
+    { name = "Wood Crate Chunk", model = "models/props_junk/wood_crate002a.mdl", weight = "14 lbs", material = "Wood" },
+    { name = "Plastic Crate", model = "models/props_junk/plasticcrate01a.mdl", weight = "6 lbs", material = "Plastic" },
+    { name = "Metal Barrel", model = "models/props_c17/oildrum001.mdl", weight = "35 lbs", material = "Metal" },
+    { name = "Explosive Barrel", model = "models/props_c17/oildrum001_explosive.mdl", weight = "42 lbs", material = "Metal" },
+    { name = "Traffic Cone", model = "models/props_junk/trafficcone001a.mdl", weight = "7 lbs", material = "Plastic" },
+    { name = "Sawblade", model = "models/props_junk/sawblade001a.mdl", weight = "4 lbs", material = "Metal" },
 
-    { name = "Chair", model = "models/props_c17/furniturechair001a.mdl", weight = "12 lbs", material = "Wood", lore = "A tired scientist sat here once." },
-    { name = "Chair 2", model = "models/props_c17/chair02a.mdl", weight = "10 lbs", material = "Wood", lore = "Slightly more chair than expected." },
-    { name = "Office Chair", model = "models/props_combine/breenchair.mdl", weight = "28 lbs", material = "Metal/Fabric", lore = "Authority in chair form." },
-    { name = "Table", model = "models/props_c17/furnituretable001a.mdl", weight = "25 lbs", material = "Wood", lore = "A respectable table with no criminal record." },
-    { name = "Drawer", model = "models/props_c17/furnituredrawer001a.mdl", weight = "30 lbs", material = "Wood", lore = "Contains exactly zero useful documents." },
-    { name = "Shelf", model = "models/props_c17/shelfunit01a.mdl", weight = "38 lbs", material = "Metal", lore = "Organized on the outside only." },
-    { name = "Suitcase", model = "models/props_c17/suitcase_passenger_physics.mdl", weight = "9 lbs", material = "Leather", lore = "Nobody knows where it was traveling." },
-    { name = "Lamp", model = "models/props_interiors/furniture_lamp01a.mdl", weight = "8 lbs", material = "Metal/Fabric", lore = "Illuminated absolutely nothing useful." },
-    { name = "Couch", model = "models/props_c17/furniturecouch001a.mdl", weight = "90 lbs", material = "Fabric/Wood", lore = "Too large to be innocent." },
-    { name = "Bathtub", model = "models/props_c17/furniturebathtub001a.mdl", weight = "120 lbs", material = "Porcelain", lore = "The stealthiest bathroom fixture." },
+    { name = "Chair", model = "models/props_c17/furniturechair001a.mdl", weight = "12 lbs", material = "Wood" },
+    { name = "Chair 2", model = "models/props_c17/chair02a.mdl", weight = "10 lbs", material = "Wood" },
+    { name = "Office Chair", model = "models/props_combine/breenchair.mdl", weight = "28 lbs", material = "Metal/Fabric" },
+    { name = "Table", model = "models/props_c17/furnituretable001a.mdl", weight = "25 lbs", material = "Wood" },
+    { name = "Drawer", model = "models/props_c17/furnituredrawer001a.mdl", weight = "30 lbs", material = "Wood" },
+    { name = "Shelf", model = "models/props_c17/shelfunit01a.mdl", weight = "38 lbs", material = "Metal" },
+    { name = "Suitcase", model = "models/props_c17/suitcase_passenger_physics.mdl", weight = "9 lbs", material = "Leather" },
+    { name = "Lamp", model = "models/props_interiors/furniture_lamp01a.mdl", weight = "8 lbs", material = "Metal/Fabric" },
+    { name = "Couch", model = "models/props_c17/furniturecouch001a.mdl", weight = "90 lbs", material = "Fabric/Wood" },
+    { name = "Bathtub", model = "models/props_c17/furniturebathtub001a.mdl", weight = "120 lbs", material = "Porcelain" },
 
-    { name = "Monitor", model = "models/props_lab/monitor01a.mdl", weight = "14 lbs", material = "Plastic/Glass", lore = "Once displayed forbidden Windows XP errors." },
-    { name = "Keyboard", model = "models/props_c17/computer01_keyboard.mdl", weight = "2 lbs", material = "Plastic", lore = "The W key has seen abuse." },
-    { name = "Computer Tower", model = "models/props_lab/harddrive01.mdl", weight = "18 lbs", material = "Metal/Plastic", lore = "Runs de_dust2 at nine frames." },
-    { name = "Hard Drive", model = "models/props_lab/harddrive02.mdl", weight = "3 lbs", material = "Metal", lore = "Contains 400 GB of screams." },
-    { name = "Blue Binder", model = "models/props_lab/binderblue.mdl", weight = "1 lb", material = "Paper/Plastic", lore = "Tax documents nobody wants." },
-    { name = "Red Binder", model = "models/props_lab/binderredlabel.mdl", weight = "1 lb", material = "Paper/Plastic", lore = "Marked urgent, ignored forever." },
-    { name = "Clipboard", model = "models/props_lab/clipboard.mdl", weight = "0.6 lbs", material = "Wood/Paper", lore = "A portable authority symbol." },
-    { name = "Hula Doll", model = "models/props_lab/huladoll.mdl", weight = "0.5 lbs", material = "Plastic", lore = "Vibrates with forbidden confidence." },
-    { name = "Battery", model = "models/items/car_battery01.mdl", weight = "22 lbs", material = "Lead/Plastic", lore = "Absolutely not airline safe." },
+    { name = "Monitor", model = "models/props_lab/monitor01a.mdl", weight = "14 lbs", material = "Plastic/Glass" },
+    { name = "Keyboard", model = "models/props_c17/computer01_keyboard.mdl", weight = "2 lbs", material = "Plastic" },
+    { name = "Computer Tower", model = "models/props_lab/harddrive01.mdl", weight = "18 lbs", material = "Metal/Plastic" },
+    { name = "Hard Drive", model = "models/props_lab/harddrive02.mdl", weight = "3 lbs", material = "Metal" },
+    { name = "Blue Binder", model = "models/props_lab/binderblue.mdl", weight = "1 lb", material = "Paper/Plastic" },
+    { name = "Red Binder", model = "models/props_lab/binderredlabel.mdl", weight = "1 lb", material = "Paper/Plastic" },
+    { name = "Clipboard", model = "models/props_lab/clipboard.mdl", weight = "0.6 lbs", material = "Wood/Paper" },
+    { name = "Hula Doll", model = "models/props_lab/huladoll.mdl", weight = "0.5 lbs", material = "Plastic" },
+    { name = "Battery", model = "models/items/car_battery01.mdl", weight = "22 lbs", material = "Lead/Plastic" },
 
-    { name = "Paint Can", model = "models/props_junk/metal_paintcan001a.mdl", weight = "6 lbs", material = "Metal", lore = "Definitely not full of paint anymore." },
-    { name = "Bucket", model = "models/props_junk/metalbucket01a.mdl", weight = "4 lbs", material = "Metal", lore = "A bucket with dreams." },
-    { name = "Trash Bin", model = "models/props_junk/trashbin01a.mdl", weight = "10 lbs", material = "Plastic", lore = "Emotionally available garbage storage." },
-    { name = "Watermelon", model = "models/props_junk/watermelon01.mdl", weight = "9 lbs", material = "Fruit", lore = "Round, vulnerable, suspicious." },
-    { name = "Cinder Block", model = "models/props_junk/cinderblock01a.mdl", weight = "32 lbs", material = "Concrete", lore = "The least athletic prop." },
-    { name = "Metal Can", model = "models/props_junk/garbage_metalcan001a.mdl", weight = "1 lb", material = "Metal", lore = "Loud even when standing still." },
-    { name = "Plastic Jug", model = "models/props_junk/garbage_plasticbottle003a.mdl", weight = "0.8 lbs", material = "Plastic", lore = "Probably once held suspicious juice." },
-    { name = "Takeout Carton", model = "models/props_junk/garbage_takeoutcarton001a.mdl", weight = "0.3 lbs", material = "Cardboard", lore = "The leftovers escaped first." },
-    { name = "Newspaper", model = "models/props_junk/garbage_newspaper001a.mdl", weight = "0.2 lbs", material = "Paper", lore = "Yesterday's bad news." },
+    { name = "Paint Can", model = "models/props_junk/metal_paintcan001a.mdl", weight = "6 lbs", material = "Metal" },
+    { name = "Bucket", model = "models/props_junk/metalbucket01a.mdl", weight = "4 lbs", material = "Metal" },
+    { name = "Trash Bin", model = "models/props_junk/trashbin01a.mdl", weight = "10 lbs", material = "Plastic" },
+    { name = "Watermelon", model = "models/props_junk/watermelon01.mdl", weight = "9 lbs", material = "Fruit" },
+    { name = "Cinder Block", model = "models/props_junk/cinderblock01a.mdl", weight = "32 lbs", material = "Concrete" },
+    { name = "Metal Can", model = "models/props_junk/garbage_metalcan001a.mdl", weight = "1 lb", material = "Metal" },
+    { name = "Plastic Jug", model = "models/props_junk/garbage_plasticbottle003a.mdl", weight = "0.8 lbs", material = "Plastic" },
+    { name = "Takeout Carton", model = "models/props_junk/garbage_takeoutcarton001a.mdl", weight = "0.3 lbs", material = "Cardboard" },
+    { name = "Newspaper", model = "models/props_junk/garbage_newspaper001a.mdl", weight = "0.2 lbs", material = "Paper" },
 
-    { name = "Kitchen Pot", model = "models/props_c17/metalpot001a.mdl", weight = "5 lbs", material = "Metal", lore = "Soup residue unknown." },
-    { name = "Frying Pan", model = "models/props_c17/metalpot002a.mdl", weight = "4 lbs", material = "Metal", lore = "Weaponized breakfast energy." },
-    { name = "Wood Pallet", model = "models/props_junk/wood_pallet001a.mdl", weight = "22 lbs", material = "Wood", lore = "Warehouse camouflage specialist." },
-    { name = "Gas Can", model = "models/props_junk/gascan001a.mdl", weight = "8 lbs", material = "Plastic", lore = "Concerningly flammable vibes." },
-    { name = "Tire", model = "models/props_vehicles/tire001c_car.mdl", weight = "24 lbs", material = "Rubber", lore = "Dreams of rolling away." },
-    { name = "Wheel", model = "models/props_vehicles/carparts_wheel01a.mdl", weight = "20 lbs", material = "Rubber/Metal", lore = "Retired from transportation." },
-    { name = "Car Door", model = "models/props_vehicles/carparts_door01a.mdl", weight = "45 lbs", material = "Metal", lore = "Opens only emotionally." },
-    { name = "Car Hood", model = "models/props_vehicles/carparts_hood01a.mdl", weight = "52 lbs", material = "Metal", lore = "Flat enough to be suspicious." },
+    { name = "Kitchen Pot", model = "models/props_c17/metalpot001a.mdl", weight = "5 lbs", material = "Metal" },
+    { name = "Frying Pan", model = "models/props_c17/metalpot002a.mdl", weight = "4 lbs", material = "Metal" },
+    { name = "Wood Pallet", model = "models/props_junk/wood_pallet001a.mdl", weight = "22 lbs", material = "Wood" },
+    { name = "Gas Can", model = "models/props_junk/gascan001a.mdl", weight = "8 lbs", material = "Plastic" },
+    { name = "Tire", model = "models/props_vehicles/tire001c_car.mdl", weight = "24 lbs", material = "Rubber" },
+    { name = "Wheel", model = "models/props_vehicles/carparts_wheel01a.mdl", weight = "20 lbs", material = "Rubber/Metal" },
+    { name = "Car Door", model = "models/props_vehicles/carparts_door01a.mdl", weight = "45 lbs", material = "Metal" },
+    { name = "Car Hood", model = "models/props_vehicles/carparts_hood01a.mdl", weight = "52 lbs", material = "Metal" },
 
-    { name = "Wood Board", model = "models/props_debris/wood_board04a.mdl", weight = "7 lbs", material = "Wood", lore = "Once part of a larger bad decision." },
-    { name = "Concrete Chunk", model = "models/props_debris/concrete_chunk05g.mdl", weight = "20 lbs", material = "Concrete", lore = "Hard to love, harder to move." },
-    { name = "Metal Panel", model = "models/props_debris/metal_panel01a.mdl", weight = "16 lbs", material = "Metal", lore = "A wall fragment with ambition." },
-    { name = "Wood Plank", model = "models/props_debris/wood_board06a.mdl", weight = "5 lbs", material = "Wood", lore = "Splinter enthusiast." },
-    { name = "Rock", model = "models/props_wasteland/rockgranite03a.mdl", weight = "40 lbs", material = "Stone", lore = "Geologically committed to hiding." },
-    { name = "Small Rock", model = "models/props_wasteland/rockgranite02a.mdl", weight = "18 lbs", material = "Stone", lore = "A pebble with main-character energy." },
-    { name = "Barricade", model = "models/props_wasteland/barricade001a.mdl", weight = "55 lbs", material = "Wood/Metal", lore = "Blocks suspicion poorly." },
-    { name = "Laundry Basket", model = "models/props_wasteland/laundry_basket001.mdl", weight = "3 lbs", material = "Plastic", lore = "Contains no clean getaway plans." },
-    { name = "Kitchen Sink", model = "models/props_interiors/sinkkitchen01a.mdl", weight = "44 lbs", material = "Metal", lore = "Everything including this." },
-    { name = "Toilet", model = "models/props_c17/furnituretoilet001a.mdl", weight = "70 lbs", material = "Porcelain", lore = "A bold tactical statement." }
+    { name = "Wood Board", model = "models/props_debris/wood_board04a.mdl", weight = "7 lbs", material = "Wood" },
+    { name = "Concrete Chunk", model = "models/props_debris/concrete_chunk05g.mdl", weight = "20 lbs", material = "Concrete" },
+    { name = "Metal Panel", model = "models/props_debris/metal_panel01a.mdl", weight = "16 lbs", material = "Metal" },
+    { name = "Wood Plank", model = "models/props_debris/wood_board06a.mdl", weight = "5 lbs", material = "Wood" },
+    { name = "Rock", model = "models/props_wasteland/rockgranite03a.mdl", weight = "40 lbs", material = "Stone" },
+    { name = "Small Rock", model = "models/props_wasteland/rockgranite02a.mdl", weight = "18 lbs", material = "Stone" },
+    { name = "Barricade", model = "models/props_wasteland/barricade001a.mdl", weight = "55 lbs", material = "Wood/Metal" },
+    { name = "Laundry Basket", model = "models/props_wasteland/laundry_basket001.mdl", weight = "3 lbs", material = "Plastic" },
+    { name = "Kitchen Sink", model = "models/props_interiors/sinkkitchen01a.mdl", weight = "44 lbs", material = "Metal" },
+    { name = "Toilet", model = "models/props_c17/furnituretoilet001a.mdl", weight = "70 lbs", material = "Porcelain" }
 }
 
 local function MakeModelName(model)
@@ -105,66 +105,91 @@ local function TitleCase(text)
     end)
 end
 
-local function GuessMaterial(model)
-    model = string.lower(model or "")
+-- Rules match literal substrings of the normalized model path. Order matters
+-- within each list. In generated entries, crate takes precedence over plastic.
+local materialRules = {
+    { { "wood", "crate", "pallet", "board" }, "Wood" },
+    { { "metal", "barrel", "can", "pipe", "vent" }, "Metal" },
+    { { "glass", "bottle", "window" }, "Glass" },
+    { { "plastic", "cone", "jug" }, "Plastic" },
+    { { "rock", "concrete", "brick", "stone" }, "Stone/Concrete" },
+    { { "paper", "box" }, "Paper/Cardboard" },
+    { { "rubber", "tire" }, "Rubber" },
+    { { "snow", "ice" }, "Snow/Ice" },
+    { { "plant", "tree" }, "Organic" }
+}
 
-    if string.find(model, "wood", 1, true)
-    or string.find(model, "crate", 1, true)
-    or string.find(model, "pallet", 1, true)
-    or string.find(model, "board", 1, true) then
-        return "Wood"
+-- Workshop maps can add their own models. Match whole filename words so
+-- office isn't ice, garbage isn't a bag and props_canal isn't a can.
+local customDetails = {
+    bag = "The handles have one more trip in them. Make it count.",
+    snow = "It's getting awfully warm by that radiator.",
+    ice = "If they ask about the puddle, blame the plumbing.",
+    eye = "We made eye contact. Neither of us is willing to admit it.",
+    spooky = "The haunted house called. I'm late for my shift.",
+    soda = "Quiet, please. I'm trying to keep the fizz in.",
+    can = "Made it down two steps before the whole stairwell heard me.",
+    drink = "Somebody took a sip and put me back in the wrong spot.",
+    box = "FRAGILE on every side and they still kicked me down the stairs.",
+    crate = "Some assembly required. The crowbar came free.",
+    chair = "Pull me out a little. Nobody tucks a chair in that neatly.",
+    table = "There's a whole second dinner happening under here.",
+    desk = "All the pens rolled off at once. That was a close one.",
+    barrel = "One little nudge and I'm halfway down the loading ramp.",
+    drum = "Try the lid. It's got better acoustics.",
+    bucket = "If you want to know where the leak is, look up.",
+    bottle = "I'd have gotten away with it if I hadn't clinked.",
+    glass = "The last thing I saw was a seagull coming in fast.",
+    plant = "A little sun, a little water, and please stop checking the pot.",
+    tree = "One more carving and I'm telling everybody who loves who.",
+    rock = "The kids painted a face on me. Now I have to hold the expression.",
+    paper = "Fold me twice and slide me under the door. I'll explain later.",
+    lamp = "Pull the chain again. I like the little click.",
+    clock = "Been stuck at five for years. The staff love me.",
+    toilet = "You could at least knock.",
+    fridge = "Go ahead, look again. You're the one who finished the leftovers.",
+    vending = "Keep your dollar. I just want to hear you say please.",
+}
+
+local fallback = {
+    "I was here when you checked this corner the first three times.",
+    "Somebody just said 'clear' over voice chat. Lovely word.",
+    "My old spot was perfect until the floor started going up.",
+    "One of us has to move first. I've got all round.",
+    "I heard a Hunter say my name wrong and nearly corrected him.",
+    "The room was empty when I got here. Where did all of you come from?",
+    "I moved two inches to the left and now they're arguing.",
+    "He looked straight at me and apologized for bumping into me.",
+    "The guy next to me started laughing. Please don't start a chain.",
+    "You should've seen how fast I got here during the countdown.",
+    "We agreed on a signal. I've forgotten the signal.",
+    "I can see the whole hallway through a gap in the shelves.",
+}
+
+local function modelLore(model)
+    local folder, stem = model:match("^(.*)/([^/]+)%.mdl$")
+    local entries = descriptions[folder]
+    if entries and entries[stem] then return entries[stem] end
+
+    for word in (stem or ""):gmatch("%a+") do
+        if customDetails[word] then return customDetails[word] end
     end
 
-    if string.find(model, "metal", 1, true)
-    or string.find(model, "barrel", 1, true)
-    or string.find(model, "can", 1, true)
-    or string.find(model, "pipe", 1, true)
-    or string.find(model, "vent", 1, true) then
-        return "Metal"
+    -- Each unknown model keeps the same line on every menu open.
+    local index = 0
+    for i = 1, #model do
+        index = (index * 31 + model:byte(i)) % #fallback
     end
+    return fallback[index + 1]
+end
 
-    if string.find(model, "glass", 1, true)
-    or string.find(model, "bottle", 1, true)
-    or string.find(model, "window", 1, true) then
-        return "Glass"
+local function firstMatch(model, rules)
+    for i = 1, #rules do
+        local terms = rules[i][1]
+        for j = 1, #terms do
+            if model:find(terms[j], 1, true) then return rules[i][2] end
+        end
     end
-
-    if string.find(model, "plastic", 1, true)
-    or string.find(model, "cone", 1, true)
-    or string.find(model, "jug", 1, true)
-    or string.find(model, "crate", 1, true) then
-        return "Plastic"
-    end
-
-    if string.find(model, "rock", 1, true)
-    or string.find(model, "concrete", 1, true)
-    or string.find(model, "brick", 1, true)
-    or string.find(model, "stone", 1, true) then
-        return "Stone/Concrete"
-    end
-
-    if string.find(model, "paper", 1, true)
-    or string.find(model, "cardboard", 1, true)
-    or string.find(model, "box", 1, true) then
-        return "Paper/Cardboard"
-    end
-
-    if string.find(model, "rubber", 1, true)
-    or string.find(model, "tire", 1, true) then
-        return "Rubber"
-    end
-
-    if string.find(model, "snow", 1, true)
-    or string.find(model, "ice", 1, true) then
-        return "Snow/Ice"
-    end
-
-    if string.find(model, "plant", 1, true)
-    or string.find(model, "tree", 1, true) then
-        return "Organic"
-    end
-
-    return "Map prop material"
 end
 
 local function FormatEntityWeight(ent)
@@ -177,128 +202,6 @@ local function FormatEntityWeight(ent)
     if not mass or mass <= 0 then return "Map detected" end
 
     return math.Round(mass, 1) .. " kg"
-end
-
-local function ModelLoreIndex(model, count)
-    local total = 0
-
-    for i = 1, string.len(model or "") do
-        total = total + string.byte(model, i)
-    end
-
-    return (total % count) + 1
-end
-
-local function PickModelLore(model, lines)
-    return lines[ModelLoreIndex(model, #lines)]
-end
-
-local function MakeCategoryLore(model, modelName)
-    model = string.lower(model or "")
-
-    if string.find(model, "paper", 1, true)
-    or string.find(model, "bag", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " looks like it has survived three lunches and one very suspicious getaway.",
-            "A humble " .. modelName .. " with the confidence of a full grocery aisle.",
-            modelName .. " still carries the faint aura of snacks nobody admits buying."
-        })
-    end
-
-    if string.find(model, "snow", 1, true)
-    or string.find(model, "ice", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " was clearly built for seasonal confusion and terrible hiding spots.",
-            "This chilly " .. modelName .. " looks harmless until it starts taunting.",
-            modelName .. " brings winter energy to a map that probably did not ask for it."
-        })
-    end
-
-    if string.find(model, "eye", 1, true)
-    or string.find(model, "spooky", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " watches hunters miss obvious clues and refuses to blink.",
-            "This unsettling " .. modelName .. " has seen every bad hiding spot twice.",
-            modelName .. " is less a prop and more a judgmental decoration."
-        })
-    end
-
-    if string.find(model, "soda", 1, true)
-    or string.find(model, "can", 1, true)
-    or string.find(model, "drink", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " is carbonated camouflage with a pull tab and a dream.",
-            "This " .. modelName .. " has been shaken, abandoned, and promoted to prop duty.",
-            modelName .. " contains zero refreshment and one hundred percent misdirection."
-        })
-    end
-
-    if string.find(model, "box", 1, true)
-    or string.find(model, "cardboard", 1, true)
-    or string.find(model, "crate", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " has the classic rectangular dignity hunters trust too much.",
-            "A reliable " .. modelName .. " with strong warehouse alibi energy.",
-            modelName .. " is proof that corners are a valid personality."
-        })
-    end
-
-    if string.find(model, "chair", 1, true)
-    or string.find(model, "table", 1, true)
-    or string.find(model, "desk", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " has furniture posture and absolutely no intention of helping hunters.",
-            "This " .. modelName .. " spent years being useful before choosing deception.",
-            modelName .. " blends in by looking mildly uncomfortable and extremely normal."
-        })
-    end
-
-    if string.find(model, "barrel", 1, true)
-    or string.find(model, "drum", 1, true)
-    or string.find(model, "bucket", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " sounds hollow because it is full of secrets.",
-            "This sturdy " .. modelName .. " has industrial paperwork nobody can find.",
-            modelName .. " is round enough to roll away, but proud enough not to."
-        })
-    end
-
-    if string.find(model, "bottle", 1, true)
-    or string.find(model, "glass", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " is fragile, reflective, and suspiciously calm under pressure.",
-            "This " .. modelName .. " once held something questionable and now holds a disguise.",
-            modelName .. " has a tiny footprint and a dramatic backstory."
-        })
-    end
-
-    if string.find(model, "plant", 1, true)
-    or string.find(model, "tree", 1, true)
-    or string.find(model, "grass", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " practices photosynthesis and plausible deniability.",
-            "This leafy " .. modelName .. " is rooted in lies.",
-            modelName .. " brings natural cover to an extremely unnatural situation."
-        })
-    end
-
-    if string.find(model, "rock", 1, true)
-    or string.find(model, "stone", 1, true)
-    or string.find(model, "concrete", 1, true) then
-        return PickModelLore(model, {
-            modelName .. " has been standing still since before the round started.",
-            "This dense " .. modelName .. " believes movement is overrated.",
-            modelName .. " is geologically committed to the bit."
-        })
-    end
-
-    return PickModelLore(model, {
-        modelName .. " was quietly promoted from background detail to tactical disguise.",
-        "This map-born " .. modelName .. " knows exactly where it belongs and hopes hunters agree.",
-        modelName .. " looks ordinary, which is exactly why it is dangerous.",
-        "Someone placed " .. modelName .. " here for atmosphere. You are using it for survival.",
-        modelName .. " has no official story, which makes its cover even better."
-    })
 end
 
 local blockedTerms = {
@@ -335,15 +238,11 @@ end
 
 local function generatedEntry(model, ent, volume)
     local name = TitleCase(MakeModelName(model))
-    local material = GuessMaterial(model)
-    local lore = MakeCategoryLore(model, name)
-    if not ent then
-        lore = lore .. "\nDiscovered from mounted server model files."
-    end
+    local material = firstMatch(model, materialRules) or "Map prop material"
     return {
         model = model, source = ent, name = (ent and "Map Prop: " or "Prop: ") .. name,
         weight = ent and FormatEntityWeight(ent) or "Auto detected",
-        lore = lore, material = material, health = health(volume)
+        lore = modelLore(model), material = material, health = health(volume)
     }
 end
 
@@ -403,6 +302,7 @@ local function startCatalog()
                 if info and fitsSelector(info.size) then
                     if data then
                         data.health = health(info.volume)
+                        data.lore = modelLore(model)
                         curated[#curated + 1] = data
                     else
                         discovered[#discovered + 1] = generatedEntry(model, nil, info.volume)
