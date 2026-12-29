@@ -2,6 +2,7 @@
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S, U = 1, 2, 1002, 1001
 local roster, active, localPlayer = {}, false
+local singlePlayer = false
 local function add(id, bot)
     local p = {id = id, bot = bot or false, serial = #roster + 1}
     function p:IsPlayer() return true end
@@ -35,6 +36,7 @@ local function loadTeams(client)
     function gm:FeatureEnabled(key) assert(key=="swap") return self.swap ~= false end
     local env = setmetatable({
         GM=gm, CLIENT=client, team=team, TEAM_SPECTATOR=S, TEAM_UNASSIGNED=U,
+        game={SinglePlayer=function() return singlePlayer end},
         IsValid=function(obj) return obj ~= nil end,
         LocalPlayer=function() return localPlayer end,
         GetGlobalBool=function(key)
@@ -59,7 +61,10 @@ local observer = add(S)
 local joining = add(U)
 assert(not gm:CanStartRound(), "wait in a spectator-only lobby")
 joining.id = P
-assert(gm:CanStartRound(), "allow solo testing")
+assert(not gm:CanStartRound(), "a spectator is not the second player")
+singlePlayer = true
+assert(gm:CanStartRound(), "allow single-player testing")
+singlePlayer = false
 local alive, result, announcement = {}, nil, nil
 gm.RoundBased = true
 function gm:InRound() return active end
@@ -102,6 +107,10 @@ for total=0,16 do
                 local p = add(i <= hunters and H or P)
                 initial[p] = p.id
             end
+            assert(gm:CanStartRound() == (total >= 2), "two team choices allow balancing")
+            gm.ForceJoinBalancedTeams = false
+            assert(gm:CanStartRound() == (hunters > 0 and hunters < total), "both sides needed without balancing")
+            gm.ForceJoinBalancedTeams = true
             gm:PreparePropHuntTeams(round)
             local corrected = 0
             for p, id in pairs(initial) do

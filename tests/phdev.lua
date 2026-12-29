@@ -54,6 +54,7 @@ local function realm(server, files)
     r.GetGlobalBool = function() return true end
     r.GetGlobalInt = function(_, fallback) return fallback end
     r.SetGlobalString = function(key, value) replicated[key] = value end
+    r.SetGlobalInt = function(key, value) replicated[key] = value end
     r.GetGlobalString = function(key, fallback) return replicated[key] or fallback end
     r.hook = {Add = function(_, key, fn) r.hooks[key] = fn end}
     r.concommand = {Add = function(key, fn) r.commands[key] = fn end}

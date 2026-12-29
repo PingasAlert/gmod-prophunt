@@ -12,8 +12,8 @@ rules.fields = {
     { key = "autoTaunt", convar = "ph_auto_taunt_delay", label = "Auto-taunt interval", unit = "s", min = 0, max = 600, default = 45 }
 }
 
--- Keep the nine-field F1 and developer-menu protocol stable. Feature
--- switches are managed by the server console, ULX and map profiles.
+-- Keep the nine-field F1 and developer-menu protocol stable. The server
+-- console, ULX and map profiles also manage feature switches and GPoints.
 rules.features = {
     {key="selector", convar="ph_selector_enabled", label="Prop Selector"},
     {key="shop", convar="ph_shop_enabled", label="Points Shop"},
@@ -29,11 +29,23 @@ rules.features = {
     {key="flashlight", convar="ph_hunter_flashlight_enabled", label="Hunter Flashlight"}
 }
 
+-- Store magnitudes only. The result or event determines the sign.
+rules.gpoints = {
+    {key="pointsKill", convar="ph_gpoints_kill", label="Gain per kill", default=1},
+    {key="pointsDeath", convar="ph_gpoints_death", label="Loss per death", default=1},
+    {key="pointsWin", convar="ph_gpoints_win", label="Gain per win", default=5},
+    {key="pointsLoss", convar="ph_gpoints_loss", label="Loss per defeat", default=5}
+}
+
 local defaults = {}
 rules.convars = {}
 for _, f in ipairs(rules.fields) do rules.convars[#rules.convars+1] = f end
 for _, f in ipairs(rules.features) do
     f.min, f.max, f.default, f.unit, f.toggle = 0, 1, 1, "", true
+    rules.convars[#rules.convars+1] = f
+end
+for _, f in ipairs(rules.gpoints) do
+    f.min, f.max, f.unit, f.optional = 0, 1000, "GPoints, 0 disables", true
     rules.convars[#rules.convars+1] = f
 end
 for _, f in ipairs(rules.convars) do defaults[f.key] = f.default end
@@ -47,8 +59,10 @@ function rules.validate(values)
         local n = values[f.key]
         if f.toggle then
             if n ~= nil and n ~= 0 and n ~= 1 then return false, f.label .. " must be 0 or 1." end
-        elseif type(n) ~= "number" or n % 1 ~= 0 or n < f.min or n > f.max then
-            return false, f.key .. " must be an integer from " .. f.min .. " to " .. f.max .. "."
+        elseif n ~= nil or not f.optional then
+            if type(n) ~= "number" or n % 1 ~= 0 or n < f.min or n > f.max then
+                return false, f.key .. " must be an integer from " .. f.min .. " to " .. f.max .. "."
+            end
         end
     end
     if values.duration < values.hide + 5 then return false, "Leave 5 seconds to hunt after hiding." end

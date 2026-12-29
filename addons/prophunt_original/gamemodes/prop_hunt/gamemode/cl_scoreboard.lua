@@ -1,5 +1,4 @@
--- The Fretta HUD watches g_ScoreBoard. Keep TAB read-only so the player can
--- still move and the native HUD and original round bar remain visible.
+-- TAB stays a passive HUD panel until a click requests player controls.
 local keys = GM.PHKeys
 
 -- These panels are placed manually. Keep polling live scores, but don't
@@ -34,6 +33,79 @@ local function icon(parent, name)
     local image = vgui.Create("DImage", parent)
     image:SetImage("icon16/" .. name .. ".png")
     return image
+end
+
+local function human(pl)
+    return IsValid(pl) and not pl:IsBot()
+end
+
+-- Keep the selected player independent of the row. A point or a disconnect
+-- can reorder the board between pressing and releasing the mouse.
+local function updateCard(card, pl)
+    card:SetVisible(human(pl))
+    if not human(pl) then return end
+    if card.player ~= pl then
+        card.player = pl
+        card.avatar:SetPlayer(pl, 184)
+        card.mute:SetVisible(pl ~= LocalPlayer())
+    end
+    setText(card.name, pl:Name())
+    if pl ~= LocalPlayer() then
+        local muted = pl:IsMuted()
+        if card.muted ~= muted then
+            card.muted = muted
+            card.mute:SetImage(muted and "icon16/sound_mute.png" or "icon16/sound.png")
+            setText(card.mute, muted and "Unmute voice" or "Mute voice")
+        end
+    end
+end
+
+local function newCard(parent)
+    local card = vgui.Create("DPanel", parent)
+    card:SetVisible(false)
+    card.avatar = vgui.Create("AvatarImage", card)
+    place(card.avatar, 6, 6, 72, 72)
+    card.name = label(card, "", 4, "DermaDefaultBold")
+    place(card.name, 88, 8, 242, 28)
+    card.profile = vgui.Create("DButton", card)
+    card.profile:SetImage("icon16/user.png")
+    card.profile:SetText("Steam profile")
+    place(card.profile, 88, 44, 118, 28)
+    card.profile.DoClick = function()
+        if human(card.player) then card.player:ShowProfile() end
+    end
+    card.mute = vgui.Create("DButton", card)
+    place(card.mute, 212, 44, 118, 28)
+    card.mute.DoClick = function()
+        local pl = card.player
+        if not human(pl) or pl == LocalPlayer() then return end
+        pl:SetMuted(not pl:IsMuted())
+        updateCard(card, pl)
+    end
+    return card
+end
+
+local function highlight(button, w, h)
+    if not button:IsHovered() then return end
+    surface.SetDrawColor(40, 110, 180, 45)
+    surface.DrawRect(0, 0, w, h)
+end
+
+local function playerButton(board, pl, x, y, w, h)
+    local controls = board.controls
+    if not controls or not human(pl) or w <= 0 then return end
+    local button = controls.buttons[pl]
+    if not button then
+        button = vgui.Create("DButton", controls)
+        controls.buttons[pl] = button
+        button:SetText("")
+        button.Paint = highlight
+        button.DoClick = function()
+            if human(pl) then updateCard(controls.card, pl) end
+        end
+    end
+    button.revision = controls.revision
+    place(button, board.phX+x, board.phY+y, w, h)
 end
 
 local function playerOrder(a, b)
@@ -162,32 +234,39 @@ local function updateTeam(side, x, w, players, board)
             row:SetBackgroundColor(highlight and side.highlight or color_white)
         end
         layoutRow(row, top+(i-1)*h, w, h, board, pl)
+        playerButton(board, pl, x, board.banner+row.phY, w, h)
     end
     for i = shown+1, #side.rows do side.rows[i]:SetVisible(false) end
 end
 
 -- Pack the non-playing groups into one line per group. Long lists follow
 -- the same page keys as the playing teams.
-local function groupPages(id, width)
+local function groupPages(id, width, interactive)
     local players = team.GetPlayers(id)
     if #players == 0 then return {} end
     surface.SetFont("DermaDefault")
     local prefix = team.GetName(id) .. "   "
-    local pages, names = {}, ""
+    local page = {text = prefix}
+    local pages = {page}
     for _, pl in ipairs(players) do
-        local text = names == "" and pl:Name() or names .. ", " .. pl:Name()
-        if names ~= "" and surface.GetTextSize(prefix .. text) > width then
-            pages[#pages+1] = prefix .. names
-            text = pl:Name()
+        local name = pl:Name()
+        local left = page.text == prefix and prefix or page.text .. ", "
+        if left ~= prefix and surface.GetTextSize(left .. name) > width then
+            page, left = {}, prefix
+            pages[#pages+1] = page
         end
-        names = text
+        page.text = left .. name
+        if interactive then
+            local x = surface.GetTextSize(left)
+            page[#page+1] = {player=pl, x=x, w=math.min(width-x, (surface.GetTextSize(name)))}
+        end
     end
-    pages[#pages+1] = prefix .. names
     return pages
 end
 
 local function refresh(board)
     local sw, sh = ScrW(), ScrH()
+    local controls = board.controls
     board.screenW, board.screenH = sw, sh
     local w = math.min(1024, sw-16)
     local top, pad = sh < 600 and 12 or 25, 8
@@ -205,7 +284,7 @@ local function refresh(board)
     local fixed = board.banner + (compact and 48 or 52) + pad
     local pages = 1
     for _, group in ipairs(board.groups) do
-        group.pages = groupPages(group.id, w-4*pad)
+        group.pages = groupPages(group.id, w-4*pad, controls)
         group:SetVisible(#group.pages > 0)
         if #group.pages > 0 then fixed = fixed + 24 end
         pages = math.max(pages, #group.pages)
@@ -230,10 +309,14 @@ local function refresh(board)
 
     setText(board.host, GetHostName())
     place(board.host, 14, 4, w-28, board.banner-25)
-    place(board.mode, 14, board.banner-23, half, 16)
-    local mapWidth = math.min(half-20, board.mapTextWidth)
+    local sideWidth = math.floor(w/2)-122
+    place(board.mode, 14, board.banner-23, sideWidth, 16)
+    setText(board.hint, controls and "Select a player" or "Left-click for player options")
+    place(board.hint, math.floor(w/2)-88, board.banner-23, 176, 16)
+    local mapWidth = math.min(sideWidth-8, board.mapTextWidth)
     place(board.map, w-mapWidth-14, board.banner-23, mapWidth, 16)
     place(board.mapIcon, w-mapWidth-35, board.banner-23, 16, 16)
+    if controls then controls.revision = controls.revision+1 end
     updateTeam(board.hunters, pad, half, hunters, board)
     updateTeam(board.props, w-half-pad, half, props, board)
 
@@ -241,8 +324,12 @@ local function refresh(board)
     for _, group in ipairs(board.groups) do
         if #group.pages > 0 then
             y = y-24
-            setText(group, group.pages[math.min(board.page, #group.pages)])
+            local page = group.pages[math.min(board.page, #group.pages)]
+            setText(group, page.text)
             place(group, 2*pad, y, w-4*pad, 24)
+            for _, entry in ipairs(page) do
+                playerButton(board, entry.player, group.phX+entry.x, y, entry.w, 24)
+            end
         end
     end
     board.paging:SetVisible(paginate)
@@ -251,11 +338,82 @@ local function refresh(board)
             .. "     " .. keys.Label("next"))
         place(board.paging, pad, height-pad-24, w-2*pad, 24)
     end
+    if controls then
+        local card = controls.card
+        place(controls, 0, 0, sw, sh)
+        place(card, math.floor((sw-338)/2), top+height+6, 338, 84)
+        for pl, button in pairs(controls.buttons) do
+            if button.revision ~= controls.revision then
+                controls.buttons[pl] = nil
+                button:Remove()
+            end
+        end
+        if card.player and not controls.buttons[card.player] then card.player = nil end
+        updateCard(card, card.player)
+    end
     board.nextUpdate = RealTime()+0.25
 end
 
+local function visible(panel)
+    return IsValid(panel) and panel:IsVisible()
+end
+
+local function menuOpen()
+    return gui.IsGameUIVisible() or gui.IsConsoleVisible() or (chat.IsOpen and chat.IsOpen())
+        or GetGlobalBool("InGamemodeVote", false) or visible(GAMEMODE.PHMainMenu)
+        or visible(GAMEMODE.PHTeamPicker) or (PHDevMenu and visible(PHDevMenu.frame))
+end
+
+local function closeControls(board)
+    if IsValid(board.controls) then
+        board.controls:SetVisible(false)
+        board.controls:Remove()
+    end
+    board.controls = nil
+end
+
+-- ParentToHUD disables input. A separate popup lets us take only the mouse
+-- and release it without switching off another menu's cursor.
+local function interact(board)
+    if board.controls or vgui.CursorVisible() or menuOpen() then return end
+    local controls = vgui.Create("EditablePanel")
+    board.controls = controls
+    controls:SetSkin("Default")
+    controls.buttons, controls.revision = {}, 0
+    controls.card = newCard(controls)
+    refresh(board)
+    controls:MakePopup()
+    controls:SetKeyboardInputEnabled(false)
+end
+
+-- Consume the first click before Fretta redirects it to spec_next.
+hook.Add("PlayerBindPress", "PH_Scoreboard", function(_, bind, pressed, code)
+    if not pressed or not visible(g_ScoreBoard) then return end
+    if code == MOUSE_LEFT or (not code and bind == "+attack") then
+        interact(g_ScoreBoard)
+        if g_ScoreBoard.controls then return true end
+    end
+end)
+
+-- Also filter the actual user command so clicking cannot shoot or copy.
+local held = false
+hook.Add("CreateMove", "PH_Scoreboard", function(cmd)
+    if not held and not (IsValid(g_ScoreBoard) and g_ScoreBoard.controls) then return end
+    if cmd:CommandNumber() == 0 then return end
+    held = cmd:KeyDown(IN_ATTACK)
+    if held then cmd:RemoveKey(IN_ATTACK) end
+end)
+
 local function think(board)
     if not board:IsVisible() then return end
+    if board.controls then
+        if menuOpen() then GAMEMODE:ScoreboardHide() return end
+    else
+        -- An unbound left mouse button does not send PlayerBindPress.
+        local down = input.IsMouseDown(MOUSE_LEFT)
+        if down and not board.mouseDown then interact(board) end
+        board.mouseDown = down
+    end
     local old = board.page
     if keys.Pressed("previous") then board.page = board.page-1 end
     if keys.Pressed("next") then board.page = board.page+1 end
@@ -278,6 +436,7 @@ function GM:GetScoreboard()
     board:SetKeyboardInputEnabled(false)
     board.host = label(board, "")
     board.mode = label(board, GAMEMODE.Name)
+    board.hint = label(board, "", 5)
     board.map = label(board, game.GetMap(), 6)
     board.map:SizeToContents()
     board.mapTextWidth = board.map:GetWide()
@@ -292,6 +451,7 @@ function GM:GetScoreboard()
     end
     board.paging = label(board, "", 5, "DermaDefaultBold")
     board.Think = think
+    board.OnRemove = closeControls
     board:SetVisible(false)
     return board
 end
@@ -303,10 +463,13 @@ function GM:ScoreboardShow()
     keys.Sync("previous")
     keys.Sync("next")
     board.page = 1
+    board.mouseDown = input.IsMouseDown(MOUSE_LEFT)
     refresh(board)
     board:SetVisible(true)
 end
 
 function GM:ScoreboardHide()
-    if IsValid(g_ScoreBoard) then g_ScoreBoard:SetVisible(false) end
+    if not IsValid(g_ScoreBoard) then return end
+    closeControls(g_ScoreBoard)
+    g_ScoreBoard:SetVisible(false)
 end

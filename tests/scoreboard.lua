@@ -11,6 +11,9 @@ local function add(name,id,kills,deaths,ping)
     function p:Frags() return self.kills end
     function p:Deaths() return self.deaths end
     function p:Ping() return self.ping end
+    function p:IsMuted() return self.muted == true end
+    function p:SetMuted(value) self.muted=value end
+    function p:ShowProfile() self.profiles=(self.profiles or 0)+1 end
     function p:EntIndex() return self.index end
     function p:GetNWBool(key) return key=="WantsVote" and self.vote or false end
     function p:GetNWInt(key,default)
@@ -42,7 +45,10 @@ local function create(class,parent)
     panels[#panels+1]=p
     return p
 end
-function ui:Remove() self.removed=true end
+function ui:Remove()
+    if self.OnRemove then self:OnRemove() end
+    self.removed=true
+end
 function ui:ParentToHUD() self.hud=true end
 function ui:SetSkin(s) self.skin=s end
 function ui:SetKeyboardInputEnabled(v) self.keyboard=v end
@@ -57,7 +63,8 @@ function ui:SetText(s) self.text=tostring(s) end
 function ui:SizeToContents() self:SetSize(#self.text*7,14) end
 function ui:GetWide() return self.w end
 function ui:SetImage(path) self.image=path self.loads=(self.loads or 0)+1 end
-function ui:SetPlayer(p) self.player=p end
+function ui:SetPlayer(p,size) self.player,self.avatarSize=p,size end
+function ui:MakePopup() self.popup,self.mouse,self.keyboard=true,true,true end
 local function noop() end
 function ui:SetAlpha(value) self.alpha=value end
 function ui:SetBackgroundColor(value) self.background=value end
@@ -76,12 +83,23 @@ function keys.Pressed(id)
 end
 gm.PHKeys=keys
 local me=add("Hunter Nickname",H,-3,12,125)
-local inVote=false
+local inVote,mouseDown,cursor,menu=false,false,false,false
+local hooks={}
+local function popupVisible()
+    if cursor then return true end
+    for _,p in ipairs(panels) do
+        if p.popup and valid(p) and p:IsVisible() then return true end
+    end
+    return false
+end
 local env=setmetatable({
     CLIENT=true, GM=gm, GAMEMODE=gm, TEAM_HUNTERS=H, TEAM_PROPS=P, TEAM_SPECTATOR=S,
     TEAM_UNASSIGNED=U, TEAM_CONNECTING=C, team=team, LocalPlayer=function() return me end,
     color_white={r=255,g=255,b=255}, Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end, game={GetMap=function() return "gm_construct" end},
-    vgui={Create=create}, IsValid=valid, GetHostName=function() return "LAN Test" end,
+    vgui={Create=create, CursorVisible=popupVisible}, IsValid=valid, GetHostName=function() return "LAN Test" end,
+    hook={Add=function(name,id,fn) assert(id=="PH_Scoreboard") hooks[name]=fn end},
+    gui={IsGameUIVisible=function() return menu end,IsConsoleVisible=noop},chat={},
+    MOUSE_LEFT=107,IN_ATTACK=1,input={IsMouseDown=function(code) assert(code==107) return mouseDown end},
     GetGlobalBool=function(key) assert(key=="InGamemodeVote") return inVote end,
     ScrW=function() return w end, ScrH=function() return h end,
     RealTime=function() return now end, CurTime=function() return now end,
@@ -354,3 +372,95 @@ one("Spectator "..watchers[3].name)
 one(me.name)
 gm:ScoreboardHide()
 print("PASS TAB scoreboard, shop badges, HUD clearance, narrow and wide layouts, remapped paging, live stats, ties, role swaps and observers")
+
+local board=gm:GetScoreboard()
+local function leftClick()
+    return hooks.PlayerBindPress(me,"+attack",true,env.MOUSE_LEFT)
+end
+local function shoot(down)
+    local cmd={attack=down}
+    function cmd:CommandNumber() return 12 end
+    function cmd:KeyDown(key) assert(key==env.IN_ATTACK) return self.attack end
+    function cmd:RemoveKey(key) assert(key==env.IN_ATTACK) self.attack=false end
+    hooks.CreateMove(cmd)
+    return cmd.attack
+end
+assert(not leftClick() and shoot(true), "unchanged controls with TAB closed")
+mouseDown=true
+gm:ScoreboardShow()
+refresh()
+assert(not board.controls and shoot(true), "opening TAB while firing should not take the cursor")
+mouseDown=false
+refresh()
+cursor=true
+assert(not leftClick() and not board.controls, "do not steal another menu's cursor")
+cursor=false
+assert(not hooks.PlayerBindPress(me,"+attack",true,10), "unrelated keyboard binding")
+assert(not hooks.PlayerBindPress(me,"+attack",false,env.MOUSE_LEFT), "button release")
+assert(leftClick() and popupVisible() and not shoot(true), "consume first click")
+local controls=board.controls
+local card=controls.card
+assert(controls.mouse and not controls.keyboard and not card:IsVisible())
+assert(controls.buttons[me] and controls.buttons[watchers[1]] and not controls.buttons[watchers[3]])
+controls.buttons[watchers[1]]:DoClick()
+assert(card:IsVisible() and card.avatar.player==watchers[1] and card.avatar.avatarSize==184)
+assert(card.mute:IsVisible() and card.mute.text=="Mute voice")
+card.mute:DoClick()
+assert(watchers[1]:IsMuted() and card.mute.text=="Unmute voice")
+card.mute:DoClick()
+assert(not watchers[1]:IsMuted() and card.mute.text=="Mute voice")
+card.profile:DoClick()
+assert(watchers[1].profiles==1)
+press("End")
+assert(not card:IsVisible() and not controls.buttons[watchers[1]] and controls.buttons[watchers[3]])
+controls.buttons[me]:DoClick()
+assert(card.avatar.player==me and not card.mute:IsVisible())
+card.mute:DoClick()
+assert(not me:IsMuted(), "cannot mute self")
+gm:ScoreboardHide()
+assert(not valid(controls) and not board.controls and not popupVisible())
+assert(not shoot(true) and not shoot(false) and shoot(true), "release before firing again")
+
+local bot=add("Bot",H,5,1,0)
+bot.bot=true
+local friend=add("Friend",H,4,0,30)
+gm:ScoreboardShow()
+mouseDown=true
+refresh()
+controls=board.controls
+card=controls.card
+assert(not controls.buttons[bot] and controls.buttons[friend],"no bot profile or mute")
+controls.buttons[friend]:DoClick()
+friend.kills,friend.muted=20,true
+for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
+    w,h=size[1],size[2]
+    refresh()
+    local button=controls.buttons[friend]
+    local row=board.hunters.rows[1]
+    assert(row.player==friend)
+    local x,y=origin(row)
+    assert(x==button.x and y==button.y and row.w==button.w and row.h==button.h)
+    assert(card.player==friend and card.mute.text=="Unmute voice", "track selected player across sorting")
+    assert(card.y>=board.y+board.h and card.y+card.h<=h-96 and 2*card.x+card.w<=w)
+end
+friend.removed=true
+card.mute:DoClick()
+card.profile:DoClick()
+assert(friend.muted and not friend.profiles, "ignore disconnected players")
+refresh()
+assert(not card:IsVisible() and not controls.buttons[friend])
+menu=true
+board:Think()
+assert(not board:IsVisible() and not popupVisible())
+menu,mouseDown=false,false
+gm:ScoreboardShow()
+assert(leftClick())
+inVote=true
+board:Think()
+assert(not board:IsVisible() and not popupVisible())
+inVote=false
+gm:ScoreboardShow()
+assert(leftClick())
+board:Remove()
+assert(not popupVisible(), "no cursor after Lua refresh")
+print("PASS TAB cursor, attack suppression, avatars, profiles, mute toggles, spectator pages, resize and cleanup")

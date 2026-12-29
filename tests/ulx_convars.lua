@@ -8,7 +8,7 @@ for _, field in ipairs(rules.convars) do
     assert(field.convar:match("^ph_[a-z_]+$") and not seen[field.convar])
     seen[field.convar] = field
 end
-assert(#rules.fields==9 and #rules.features==12 and #rules.convars==21)
+assert(#rules.fields==9 and #rules.features==12 and #rules.gpoints==4 and #rules.convars==25)
 
 local function choices(name)
     assert(#name.completes==#rules.convars)
@@ -107,8 +107,14 @@ local function exercise(server)
         check(console, field.convar, "1", true, "Current or queued")
         check(caller, field.convar, "2", false, "Invalid")
     end
+    for _,field in ipairs(rules.gpoints) do
+        check(caller, field.convar, nil, true, "Current or queued")
+        check(caller, field.convar, "0", true, "Disabled")
+        check(console, field.convar, "1000", true, "Current or queued")
+        check(caller, field.convar, "-1", false, "Invalid")
+    end
 end
 
 exercise(true)
 exercise(false)
-print("PASS ULX registration, 21 XGUI choices, live migration, permissions, validation and private replies")
+print("PASS ULX registration, 25 XGUI choices, live migration, permissions, validation and private replies")

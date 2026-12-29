@@ -56,13 +56,38 @@ local function trailFor(pl, viewer, hunters)
     if side == TEAM_PROPS or visibleHunter(pl, viewer) then return item, side end
 end
 
-local function drawTrail(pl, item, side, round, now)
-    local mat = materials[item.material]
-    if not mat then
-        mat = Material(item.material)
-        materials[item.material] = mat
+-- Space the owner's logo along the sampled path. A beam would stretch the
+-- image around corners. The last point is an anchor, never a stationary logo.
+local function drawLogos(trail, mat, point, distance, now)
+    local last, size = trail[#trail], trail.item.width
+    if distance >= size*size and now-last.time >= interval then
+        last.time = now
+        trail[#trail+1] = {pos=point, time=now}
     end
-    if mat:IsError() then return end
+    if #trail < 2 then return end
+    local w, h = mat:Width(), mat:Height()
+    local scale = size / math.max(1, w, h)
+    render.SetMaterial(mat)
+    for i = 1, #trail-1 do
+        local sample = trail[i]
+        local fade = 1 - (now - sample.time) / lifetime
+        trail.color.a = 220 * fade
+        render.DrawSprite(sample.pos, w*scale*fade, h*scale*fade, trail.color)
+    end
+end
+
+local function drawTrail(pl, item, side, round, now)
+    local mat
+    if item.personal then
+        if GAMEMODE:FeatureEnabled("sprays") then mat = GAMEMODE.PHSprays.PersonalMaterial(pl, now) end
+    else
+        mat = materials[item.material]
+        if not mat then
+            mat = Material(item.material)
+            materials[item.material] = mat
+        end
+    end
+    if not mat or mat:IsError() then trails[pl] = nil return end
 
     -- The local disguise uses the predicted feet too. Networked ph_prop
     -- positions lag behind them and the model's origin can be off-centre.
@@ -72,15 +97,16 @@ local function drawTrail(pl, item, side, round, now)
     local trail = trails[pl]
     local last = trail and trail[#trail]
     local distance = last and point:DistToSqr(last.pos)
-    if not last or trail.item ~= item or trail.side ~= side or trail.round ~= round
+    if not last or trail.item ~= item or trail.mat ~= mat or trail.side ~= side or trail.round ~= round
         or trail.height ~= height or now < trail.seen or now - trail.seen > 0.2 or distance > 96*96 then
         local rgb = item.rgb
-        trails[pl] = {item=item, side=side, round=round, height=height, seen=now,
+        trails[pl] = {item=item, mat=mat, side=side, round=round, height=height, seen=now,
             color=Color(rgb[1], rgb[2], rgb[3], 220), {pos=point, time=now}}
         return
     end
     trail.seen = now
     while #trail > 1 and now - trail[1].time >= lifetime do table.remove(trail, 1) end
+    if item.personal then return drawLogos(trail, mat, point, distance, now) end
     -- Sample the path at a bounded rate but attach the tip to this frame's
     -- position, including when prediction runs faster than the sample clock.
     local extra = 0
@@ -146,13 +172,21 @@ local function makeHat(item)
 end
 
 -- The engine copies both transforms. Keep the preview's cached head intact.
-local hatPos, hatYaw = Vector(0, 0, 0), Angle(0, 0, 0)
+local hatPos, hatAngles = Vector(0, 0, 0), Angle(0, 0, 0)
 local function drawHat(model, rig, head, item)
     hatPos:Set(head)
     hatPos.z = head.z + item.height
-    hatYaw.y = rig:GetAngles().y
+    local yaw = rig:GetAngles().y
+    -- The propeller pivots at one end. Center its housing over the helmet.
+    if item.forward then
+        local angle = math.rad(yaw)
+        hatPos.x = head.x + math.cos(angle)*item.forward*item.scale
+        hatPos.y = head.y + math.sin(angle)*item.forward*item.scale
+    end
+    hatAngles.y = yaw + (item.yaw or 0)
+    hatAngles.r = item.roll or 0
     model:SetPos(hatPos)
-    model:SetAngles(hatYaw)
+    model:SetAngles(hatAngles)
     model:SetupBones()
     model:DrawModel()
 end

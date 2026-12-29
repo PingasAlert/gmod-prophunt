@@ -135,7 +135,12 @@ function GM:PreRoundStart( iNum )
 		return false
 	end
 	
-	if ( !GAMEMODE:CanStartRound( iNum ) ) then
+	local waiting = !GAMEMODE:CanStartRound( iNum )
+	if ( GetGlobalBool( "PH_WaitingForPlayers", false ) != waiting ) then
+		SetGlobalBool( "PH_WaitingForPlayers", waiting )
+		if ( waiting && self.OnWaitingForPlayers ) then self:OnWaitingForPlayers() end
+	end
+	if ( waiting ) then
 		-- The break is over, even if the next round has to wait for players.
 		if ( GetGlobalInt( "RoundResult", 0 ) != 0 ) then GAMEMODE:ClearRoundResult() end
 		self:QueueRoundStart( iNum, 1 )

@@ -22,11 +22,15 @@ local function later(fn)
 end
 
 local function mirrored(cfg)
-    for _, field in ipairs(include("prop_hunt/settings.lua").fields) do
+    local rules = include("prop_hunt/settings.lua")
+    for _, field in ipairs(rules.convars) do
         local var = assert(GetConVar(field.convar), field.convar)
         assert(var:GetString() == tostring(cfg.values[field.key]), field.convar .. " out of sync")
     end
-    check(true, "all nine server ConVars match the configured values")
+    for _, field in ipairs(rules.gpoints) do
+        assert(GetGlobalInt(field.convar, -1) == cfg.active[field.key], field.convar .. " HUD out of sync")
+    end
+    check(#rules.convars == 25, "all server ConVars and active GPoints rates match the configuration")
 end
 
 local function command(ply, ...)
@@ -39,6 +43,7 @@ local function permissions(cfg, bot)
     assert(IsValid(bot) and bot:IsBot() and ULib.ucl.authed[bot:UniqueID()], "no test bot")
     local version = cfg.version
     command(bot, "ph_hunter_penalty", "30")
+    command(bot, "ph_gpoints_win", "42")
     check(not ULib.ucl.query(bot, "ulx phcvar") and cfg.version == version,
         "ordinary player cannot change a setting")
     -- Only the isolated NextBot changes group. No user record is written.
@@ -56,6 +61,17 @@ local function permissions(cfg, bot)
     command(NULL, "sv_gravity", "700")
     check(cfg.version == version+1 and gravity == GetConVar("sv_gravity"):GetString(),
         "queries, trailing words, bad ranges and unrelated ConVars cannot edit settings")
+    bot:SetUserGroup(ULib.ACCESS_SUPERADMIN, true)
+    command(bot, "ph_gpoints_kill", "3")
+    command(bot, "ph_gpoints_death", "2")
+    command(bot, "ph_gpoints_win", "8")
+    command(bot, "ph_gpoints_loss", "4")
+    bot:SetUserGroup(ULib.ACCESS_ALL, true)
+    check(cfg.version == version+5 and cfg.values.pointsKill == 3 and cfg.values.pointsDeath == 2
+        and cfg.values.pointsWin == 8 and cfg.values.pointsLoss == 4
+        and cfg.active.pointsKill == 1 and cfg.active.pointsDeath == 1
+        and cfg.active.pointsWin == 5 and cfg.active.pointsLoss == 5,
+        "superadmin can queue all four GPoints rates through ULX")
 end
 
 local function run()
@@ -84,17 +100,23 @@ local function run()
     RunConsoleCommand("ph_hide_time", "86")
     RunConsoleCommand("ph_hunter_grenades", "1.5")
     RunConsoleCommand("ph_auto_taunt_delay", "0")
+    RunConsoleCommand("ph_gpoints_loss", "0")
+    RunConsoleCommand("ph_gpoints_death", "-1")
     if withULX then
         RunConsoleCommand("ulx", "phcvar", "ph_hunter_health", "155")
+        RunConsoleCommand("ulx", "phcvar", "ph_gpoints_win", "15")
     else
         RunConsoleCommand("ph_hunter_health", "155")
+        RunConsoleCommand("ph_gpoints_win", "15")
     end
     later(function()
-        check(cfg.version == version+3 and HUNTER_FIRE_PENALTY == 12 and AUTO_TAUNT_DELAY == 0,
+        check(cfg.version == version+5 and HUNTER_FIRE_PENALTY == 12 and AUTO_TAUNT_DELAY == 0,
             "live settings apply once and allow zero")
-        check(cfg.values.hide == 20 and cfg.values.hunterGrenades == 1,
-            "invalid timing and fractional input rolled back")
+        check(cfg.values.hide == 20 and cfg.values.hunterGrenades == 1 and cfg.values.pointsDeath == 1,
+            "invalid timing, fractional input and negative rate rolled back")
         check(cfg.values.hunterHealth == 155 and HUNTER_START_HEALTH == 100
+            and cfg.values.pointsWin == 15 and cfg.values.pointsLoss == 0
+            and cfg.active.pointsWin == 5 and cfg.active.pointsLoss == 5
             and util.JSONToTable(GetGlobalString("PHConfig.Active4")).hunterHealth == 100,
             "queued loadout leaves the current round unchanged")
         mirrored(cfg)
@@ -105,7 +127,11 @@ local function run()
         mirrored(cfg)
         cfg.startRound(GAMEMODE)
         check(HUNTER_START_HEALTH == 155 and ROUND_TIME == 60 and HUNTER_BLINDLOCK_TIME == 25
-            and TAUNT_DELAY == 5, "round boundary activates reviewed settings")
+            and TAUNT_DELAY == 5 and GetGlobalInt("ph_gpoints_win") == (withULX and 8 or 15)
+            and GetGlobalInt("ph_gpoints_loss", -1) == (withULX and 4 or 0)
+            and GetGlobalInt("ph_gpoints_kill") == (withULX and 3 or 1)
+            and GetGlobalInt("ph_gpoints_death") == (withULX and 2 or 1),
+            "round boundary activates reviewed settings")
         assert(isolated())
         RunConsoleCommand("changelevel", "gm_flatgrass")
     end)

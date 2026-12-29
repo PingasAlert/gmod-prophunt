@@ -16,7 +16,7 @@ local env = setmetatable({
     IsValid=function(p) return p and not p.invalid end,
     table=setmetatable({Copy=copy}, {__index=table}),
     file={Exists=function() return false end}, -- no disk writes available
-    SetGlobalString=noop,
+    SetGlobalString=noop, SetGlobalInt=noop,
     util={TableToJSON=function() return "{}" end, AddNetworkString=function(name) channels[name]=true end},
     hook={Add=function(event,_,fn) events[event]=fn end},
     concommand={Add=function(name,fn) commands[name]=fn end}

@@ -14,7 +14,15 @@ local deathHints = {
     [22] = "Fall sideways and break into blocks.",
     [23] = "Nearby players hear a short fart when you die."
 }
-local earnings = "Earn " .. shop.complete .. " GPoints per completed round, plus " .. shop.win .. " for a win."
+local function rate(key, sign)
+    local value = GetGlobalInt("ph_gpoints_" .. key, shop[key])
+    return value == 0 and "0" or sign .. value
+end
+
+local function earnings()
+    return string.format("Prop kill %s    Death %s    Win %s    Loss %s    •    Settled at round end",
+        rate("kill", "+"), rate("death", "-"), rate("win", "+"), rate("loss", "-"))
+end
 
 local function current()
     if not GAMEMODE:FeatureEnabled("shop") then return end
@@ -31,10 +39,18 @@ local function previewWearable(panel, row)
     page.preview:SetItem(row.item)
 end
 
+local function available(item)
+    if item.personal then
+        local sprays = GAMEMODE.PHSprays
+        return GAMEMODE:FeatureEnabled("sprays") and sprays.Available(sprays.Personal)
+    end
+    return not item.missing
+end
+
 local function updateAction(panel, action, item, owned, equipped)
     action:SetText(equipped and "Remove" or owned and "Equip" or "Buy & equip")
     action:SetEnabled(panel.state and not panel.pending and not panel.selected
-        and (not item.missing or equipped) and (owned or panel.state.balance >= item.price) or false)
+        and (equipped or available(item)) and (owned or panel.state.balance >= item.price) or false)
 end
 
 local function update(panel, message)
@@ -46,7 +62,8 @@ local function update(panel, message)
     if selected then
         message = "Spend " .. selected.price .. " GPoints on " .. selected.name .. " and equip it?"
     end
-    panel.status:SetText(message and message ~= "" and message or earnings)
+    panel.showRates = not message or message == ""
+    panel.status:SetText(panel.showRates and earnings() or message)
     for _, row in ipairs(panel.rows) do
         local item = row.item
         local equipped = state and state.equipped[item.slot] == item.id
@@ -56,6 +73,9 @@ local function update(panel, message)
                 or owned and "Owned" or state and "Not owned" or "")
             if row == panel.wear then updateAction(panel, panel.page.action, item, owned, equipped) end
         else
+            -- A player who unmounted TF2 must still be able to remove an
+            -- equipped trail. Hide other missing TF2 rows on that client.
+            if item.tf2 and item.missing then row:SetVisible(equipped or false) end
             row.price:SetText(owned and (equipped and "Equipped" or "Owned") or item.price .. " GPoints")
             updateAction(panel, row.action, item, owned, equipped)
         end
@@ -114,8 +134,17 @@ end)
 
 local label, button, place = GM.PHDerma.Label, GM.PHDerma.Button, GM.PHDerma.Place
 
+-- Refract materials sample the world and appear black in Derma. Use the
+-- stock flat beam textures in the swatches only.
+local swatches = {
+    ["trails/tube"]="cable/xbeam",
+    ["effects/beam001_blu"]="effects/beam001_blu_dx80",
+    ["effects/beam001_red"]="effects/beam001_red_dx80",
+    ["effects/beam001_white"]="effects/beam001_white_dx80"
+}
+
 local function preview(row, item)
-    if item.material or item.slot == "tag" then
+    if item.slot == "trail" or item.slot == "tag" then
         row.swatch = vgui.Create("DPanel", row)
         row.swatch:SetBackgroundColor(Color(48, 52, 58))
         row.swatchWidth = item.slot == "tag" and 144 or 120
@@ -125,9 +154,25 @@ local function preview(row, item)
         sample:SetContentAlignment(5)
         sample:SetTextColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
         place(sample, 0, 0, row.swatchWidth, 24)
+    elseif item.personal then
+        function row.swatch:PaintOver(w, h)
+            local mat = row.ready and GAMEMODE.PHSprays.PersonalMaterial(LocalPlayer(), CurTime())
+            if not mat then
+                draw.SimpleText("Spray unavailable", "DermaDefault", w/2, h/2, color_white, 1, 1)
+                return
+            end
+            local wide, tall = mat:Width(), mat:Height()
+            local scale = (h-2) / math.max(1, wide, tall)
+            surface.SetMaterial(mat)
+            for i = 1, 4 do
+                local size = scale * (i+1)/5
+                surface.SetDrawColor(255, 255, 255, i*60)
+                surface.DrawTexturedRect((i-0.5)*w/4-wide*size/2, (h-tall*size)/2, wide*size, tall*size)
+            end
+        end
     elseif item.material then
         local sample = vgui.Create("DImage", row.swatch)
-        sample:SetImage(item.material)
+        sample:SetImage(swatches[item.material] or item.material)
         sample:SetImageColor(Color(item.rgb[1], item.rgb[2], item.rgb[3]))
         -- Trail textures run vertically. Rotate around the sample's center
         -- and swap the dimensions so the beam spans the whole swatch.
@@ -147,7 +192,7 @@ local function useItem(panel, item)
     local state = panel.state
     if not state or panel.pending or panel.selected or current() ~= panel
         or panel.category.slot ~= item.slot or not shop.CategoryEnabled(item.slot) then return end
-    if item.missing and state.equipped[item.slot] ~= item.id then return end
+    if state.equipped[item.slot] ~= item.id and not available(item) then return end
     if state.owned[item.id] then
         request(panel, state.equipped[item.slot] == item.id and REMOVE or EQUIP, item.id)
     elseif state.balance >= item.price then
@@ -164,7 +209,8 @@ local function itemRow(panel, item, height)
     row:SetTall(height)
     if item.missing then
         row.icon, row.iconSize = preview(row, {icon=item.icon})
-        row:SetTooltip("Install the server's content pack to use this cosmetic.")
+        row:SetTooltip(item.tf2 and "Mount Team Fortress 2 to see this trail."
+            or "Install the server's content pack to use this cosmetic.")
     else
         row.icon, row.iconSize = preview(row, item)
     end
@@ -172,7 +218,21 @@ local function itemRow(panel, item, height)
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
     row.action = button(row, "", nil, function() useItem(panel, item) end)
-    if item.slot == "death" and not item.missing then
+    if item.personal then
+        row.ready = available(item)
+        row:SetTooltip("Uses your spray from Options > Multiplayer. Requires Moving Sprays and sprays enabled locally.")
+        -- The native logo can become available after opening the shop.
+        function row:Think()
+            if panel.page ~= self.page or CurTime() < (self.nextCheck or 0) then return end
+            self.nextCheck = CurTime()+0.5
+            local ready = available(item)
+            if ready == self.ready then return end
+            self.ready = ready
+            if not ready and panel.selected == item then panel.selected = nil end
+            update(panel, panel.pending and panel.status:GetText())
+        end
+        row.page = panel.page
+    elseif item.slot == "death" and not item.missing then
         local effect = item.base or item.id
         local hint = deathHints[effect]
         row:SetTooltip(hint)
@@ -219,7 +279,8 @@ local function buildWearables(panel, page)
     list:SetMultiSelect(false)
     list:SetDataHeight(24)
     list:AddColumn("Cosmetic")
-    list:AddColumn("GPoints"):SetFixedWidth(74)
+    page.priceColumn = list:AddColumn("GPoints")
+    page.priceColumn:SetFixedWidth(74)
     list:AddColumn("Status"):SetFixedWidth(96)
     page.caption = label(page, "", "DermaDefaultBold")
     page.caption:SetContentAlignment(5)
@@ -267,6 +328,8 @@ local function showCategory(panel, tab)
         panel.list = page.list
         page.list:Clear()
         page.list.VBar:SetScroll(0)
+        -- The catalog opens cheapest first, so the first click reverses it.
+        page.priceColumn:SetDescending(true)
         for i, item in ipairs(category.items) do
             local row = page.list:AddLine(item.name, item.price, "")
             row:SetSortValue(2, item.price)
@@ -346,6 +409,13 @@ function GM:AddShopTab(frame)
     panel.hint = label(panel, "")
     panel.status = label(panel, "")
     panel.status:SetWrap(true)
+    -- The round may change while this tab stays open without an account update.
+    function panel:Think()
+        if not self.showRates or RealTime() < (self.nextRateCheck or 0) then return end
+        self.nextRateCheck = RealTime() + 1
+        local text = earnings()
+        if self.status:GetText() ~= text then self.status:SetText(text) end
+    end
     -- Purchases, equipment changes and rewards already push a full snapshot.
     -- After a timeout only retry the read, never the previous purchase.
     panel.retry = button(panel, "Retry", nil, function()
@@ -353,7 +423,7 @@ function GM:AddShopTab(frame)
     end)
     panel.retry:SetIcon("icon16/arrow_refresh.png")
     panel.confirm = button(panel, "Confirm", nil, function()
-        if panel.selected then request(panel, BUY, panel.selected.id) end
+        if panel.selected and available(panel.selected) then request(panel, BUY, panel.selected.id) end
     end)
     panel.cancel = button(panel, "Cancel", nil, function()
         panel.selected = nil

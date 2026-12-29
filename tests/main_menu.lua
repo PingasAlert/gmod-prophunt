@@ -144,7 +144,10 @@ local function newClient()
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
         CurTime=function() return now end,net={Receive=noop,Start=record,SendToServer=noop},
         concommand={Add=noop},timer={Simple=noop},
-        GetGlobalInt=function(k) assert(k=="RoundNumber") return round end,
+        GetGlobalInt=function(k, fallback)
+            if k:match("^ph_gpoints_") then return fallback end
+            assert(k=="RoundNumber") return round
+        end,
         GetGlobalFloat=function(k) assert(k=="RoundStartTime") return start end,
         GetHostName=function() return "LAN Test" end,GetGlobalBool=function(k) return flags[k] end,
         GetConVar=function(k)

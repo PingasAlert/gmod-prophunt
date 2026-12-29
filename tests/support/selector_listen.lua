@@ -1,5 +1,6 @@
 -- Disposable listen server only. Use the Phase 6 client options with this
--- script alone in lua/autorun and data/prop_hunt_selector_test.txt set to run.
+-- script in lua/autorun, hunter_listen.lua in lua/autorun/server and
+-- data/prop_hunt_selector_test.txt set to run.
 if (SERVER and game.IsDedicated()) or game.GetMap() ~= "gm_construct"
     or file.Read("prop_hunt_selector_test.txt", "DATA") ~= "run" then return end
 if SERVER then AddCSLuaFile() end

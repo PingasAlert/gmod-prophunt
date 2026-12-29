@@ -39,7 +39,7 @@ local function start(name, files)
         util={TableToJSON=encode, JSONToTable=decode},
         hook={Add=function(event,_,fn) hooks[event]=fn end},
         concommand={Add=function(key,fn) commands[key]=fn end},
-        SetGlobalString=noop
+        SetGlobalString=noop, SetGlobalInt=noop
     }, {__index=_G})
     local function read(path,area)
         assert(area=="DATA")

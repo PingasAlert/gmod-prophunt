@@ -138,21 +138,31 @@ local function save(pl, account, message)
     return true
 end
 
-function GM:CreditGPoints(pl, amount)
-    if not self:FeatureEnabled("shop") or not human(pl) or not unsigned(amount) or amount == 0 then return false end
+-- Apply the net round change in one write. Keep the existing unsigned
+-- balance and never show a larger deduction than the account can pay.
+function GM:AdjustGPoints(pl, amount, reason)
+    if not self:FeatureEnabled("shop") or not human(pl) or type(amount) ~= "number"
+        or not unsigned(math.abs(amount)) or amount == 0 then return false end
     local account, err = readAccount(pl)
     if not account or account.balance > maxValue - amount then
         pl:ChatPrint(err or "GPoints balance is full.")
         return false
     end
+    amount = math.max(-account.balance, amount)
+    if amount == 0 then return true end
     account.balance = account.balance + amount
-    local message = "Round reward  +" .. amount .. " GPoints"
+    local message = string.format("%s  %+d %s", reason or "Round result", amount,
+        math.abs(amount) == 1 and "GPoint" or "GPoints")
     if not save(pl, account, message) then
-        pl:ChatPrint("Your GPoints reward could not be saved.")
+        pl:ChatPrint("Your GPoints change could not be saved.")
         return false
     end
     pl:ChatPrint(message .. "  (" .. account.balance .. " total)")
     return true
+end
+
+function GM:CreditGPoints(pl, amount)
+    return unsigned(amount) and self:AdjustGPoints(pl, amount, "Reward")
 end
 
 local function restoreEquipment(pl)
@@ -197,6 +207,9 @@ net.Receive("PH_ShopRequest", function(bits, pl)
     if not item then return send(pl, account, "Unknown item.") end
     local slot = item.slot
     if not shop.CategoryEnabled(slot) then return send(pl, account, "This category is disabled.") end
+    if item.personal and action ~= 3 and not GAMEMODE:FeatureEnabled("sprays") then
+        return send(pl, account, "Moving Sprays are disabled.")
+    end
     if action == 1 then
         if account.owned[id] then return send(pl, account, "You already own this item.") end
         if account.balance < item.price then return send(pl, account, "Not enough GPoints.") end

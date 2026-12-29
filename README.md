@@ -37,7 +37,7 @@ The welcome screen opens when you join. Select **Choose Team** or close the wind
 - **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
-- **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects, Hunter accessories and [chat tags](#chat-tags).
+- **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects, Hunter cosmetics and [chat tags](#chat-tags).
 - **[Player Model](#player-models)** lets you preview and choose your Hunter model and decide whether to use it as an undisguised Prop.
 - **[Moving Sprays](#moving-sprays)** lets you choose artwork, preview its color and motion, and place or remove your spray.
 - **[Server settings](#server-settings-in-f1)** lets the host and superadmins adjust the current map during play.
@@ -99,7 +99,9 @@ Press **F2** to open the team picker directly. Select **Join Hunters**, **Join P
 
 The picker shows live roster counts, including eliminated players. Spectators and unassigned players do not count toward either side. When a team is locked, the text below its preview explains why. The server checks your choice again when you click.
 
-The first round waits for someone to join Hunters or Props. A single player can practice immediately. If other players are still connecting or picking sides, the server gives them up to ten seconds to join before starting solo practice. Spectators do not delay the start. Joining during a round keeps the current round running, and you spawn at the start of the next one.
+Multiplayer shows **Waiting for players to join** until at least two players have joined Hunters or Props. Players still connecting, choosing a team or spectating don't count. A bot on a team counts for practice. The round clock starts once both sides have spawned. Anyone joining during a round spawns at the start of the next one.
+
+If the server drops to one player, the current round finishes and the survivor waits on their team for another player. Single-player still allows unscored solo practice.
 
 The server checks each request against the same [team rules](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_teams.lua) as the picker. Players already on a side can switch directly to the other side only between rounds, and only if the move keeps the teams balanced or narrows an existing gap. Fretta's team-switch cooldown still applies. These choices refer to the current roster. Teams normally trade roles at the next round.
 
@@ -112,6 +114,8 @@ Run `lua tests/teams.lua` from the repository root with Lua 5.4 to check rosters
 Hold **TAB** to compare Hunters and Props while you play. Your row is highlighted in your team's color. The controller icon marks bots and the green check marks players who requested a vote. Each team lists the most kills first, then fewer deaths, then names in alphabetical order.
 
 The scoreboard leaves the original team, round and time bar visible. If the roster needs more than one page, hold **TAB** and use the keys shown at the bottom of the scoreboard. The defaults are **Page Up** and **Page Down**. Opening the scoreboard again returns to the first page.
+
+While holding **TAB**, **left-click** to enable the cursor. Select a player or spectator to see a larger avatar, open their Steam profile or mute their voice locally. Release **TAB** to return to play. Bots have no profile, and your own card has no mute button.
 
 Run `lua tests/scoreboard.lua` with Lua 5.4 to check live roster changes, sorting, small-screen column widths, paging and HUD clearance.
 
@@ -329,15 +333,30 @@ Look for 21 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.
 
 ## Points Shop
 
-The [catalog and economy review](docs/shop.md) lists all 24 built-in items and how many rounds each costs. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
+The [catalog and economy review](docs/shop.md) lists 53 standard items and nine additional trails for players with Team Fortress 2 mounted. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
 
 Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Pick a category tab, select **Buy & equip** and confirm the price. You can equip one item per category. Switching or removing an owned item is free. All rewards are cosmetic.
 
-In **Cosmetics**, select a hat to try it on before buying or equipping it. Hunters see their current model. Other players see their saved Hunter model or a classic Hunter if they use random selection. Selecting another item cancels any open purchase confirmation.
+Every category opens with the lowest prices first. In **Cosmetics**, click the **GPoints** column header to reverse the order. Select a hat to try it on before buying or equipping it. Hunters see their current model. Other players see their saved Hunter model or a classic Hunter if they use random selection. Selecting another item cancels any open purchase confirmation.
 
 The shop updates your balance and inventory automatically after purchases, equipment changes and round rewards. If the server fails to reply, **Retry** checks your account without repeating the purchase.
 
-Hunters and Props earn **10 GPoints** for completing a scored round and **5 more** for winning. A draw pays 10. You keep your reward if you die. You must start on a team and stay on it through the result. Players waiting to join, spectators and bots earn nothing. Rounds against bots count when both teams start with players. Solo practice and cancelled rounds pay nothing.
+### GPoints scoring
+
+Both teams use the same rules. At the end of a scored round, the server adds your kills, death and team result to your balance in one transaction. Your balance stops at zero. If you start with 0, die and your team wins, you finish with **4 GPoints**. Finishing a round gives no separate payout.
+
+| Event | Default change | Server ConVar |
+| --- | ---: | --- |
+| Eliminate an opposing Prop | +1 per kill | `ph_gpoints_kill` |
+| Die | −1 | `ph_gpoints_death` |
+| Team wins | +5 | `ph_gpoints_win` |
+| Team loses | −5 | `ph_gpoints_loss` |
+
+A draw counts only kills and deaths. You must start the round on a team and stay on it through the result. Switching teams, going to Spectators or disconnecting forfeits the entire adjustment. Eliminated players watching their team still qualify. Bots never receive points, but playing against bots counts when both teams start with players. Solo practice and cancelled rounds leave balances unchanged.
+
+Admins can set each amount from **0 to 1,000** in whole GPoints. Enter a positive amount for a deduction or `0` to disable that event. For example, use `ph_gpoints_death 2` in the server console or `ulx phcvar ph_gpoints_death 2` with [ULX permission](#server-convars-and-ulx). The new rates apply next round. Save them with `ph_config_save_map` or set [persistent defaults](#persistent-settings). The shop shows the active rates.
+
+### Scoreboard badges
 
 | Scoreboard badge | GPoints |
 | --- | ---: |
@@ -352,14 +371,16 @@ Hunters and Props earn **10 GPoints** for completing a scored round and **5 more
 
 | Category | Items and prices in GPoints | When you see them |
 | --- | --- | --- |
-| Trails | Smoke 30, Laser 50, Plasma 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
-| Death effects | Confetti 25, Sparks 50, Bubbles 75, Block Fall 75, Last Fart 25 | Nearby players see or hear your chosen effect where you were eliminated. |
-| Cosmetics | Traffic Cone 40, Watermelon 60, Box Hat 80 | Living Hunters wear these after release. They stay off Props and out of first-person views. |
-| [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, Trickster 60, Mastermind 100, MR HIGGLESWORTH 50 | A colored tag appears before your name in public and team chat. |
+| Trails | Smoke and Tube 30, Laser, Physics Beam, Hearts, LOL and TF2 trails 50, Plasma and My GMod spray 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
+| Death effects | Confetti and Last Fart 25, Sparks 50, Bubbles and Block Fall 75 | Nearby players see or hear your chosen effect where you were eliminated. |
+| Cosmetics | 27 hats from 10 to 80, including Pop Can, Chef Hat and Soda Machine | Living Hunters wear these after release. They stay off Props and out of first-person views. |
+| [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, MR HIGGLESWORTH 50, Trickster 60, Mastermind 100 | A colored tag appears before your name in public and team chat. |
 
 **Block Fall** turns your Hunter or current disguise red, tips it sideways through 90° and scatters blocks. **Last Fart** plays a short sound at the same spot. Click **Preview** in the shop to hear it privately before buying. These share one death effect slot, so equipping either replaces your current effect.
 
-Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally using stock assets. They have no collision and do not change hit detection.
+**My GMod spray** leaves fading copies of the logo selected in **Options → Multiplayer**. Enable Moving Sprays on the server and sprays in your game. Other players' download and spray settings still apply.
+
+Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally. They have no collision and do not change hit detection.
 
 The server saves your balance, purchases and equipped items under your Steam account in Garry's Mod player data. These persist across maps and restarts on that server. Phase 5.6 balances and badges carry over automatically. Data from the old ULX shop stays separate. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
 
@@ -563,10 +584,12 @@ With ULX and ULib installed, open **Cmds → Prop Hunt → phcvar** in XGUI. Cho
 | `ulx phcvar ph_hide_time 20` | Give Props 20 seconds to hide starting next round. |
 | `ulx phcvar ph_auto_taunt_delay 0` | Disable automatic taunts immediately. |
 | `ulx phcvar ph_hunter_grenades 2` | Give each Hunter two SMG grenades starting next round. |
+| `ulx phcvar ph_gpoints_win 8` | Give each winning player 8 GPoints starting next round. |
+| `ulx phcvar ph_gpoints_loss 0` | Disable the team loss deduction starting next round. |
 | `ulx phcvar ph_shop_enabled 0` | Close the Points Shop and pause GPoint awards. |
 | `ulx phcvar ph_shop_enabled 1` | Reopen the shop and resume awards. |
 
-The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers 21 ConVars, including the [nine numeric settings](#persistent-settings) and [twelve feature switches](#feature-toggles). It grants no general console access or permission to save profiles. Replies go to the caller.
+The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers 25 ConVars across [nine gameplay settings](#persistent-settings), [four GPoints rates](#gpoints-scoring) and [twelve feature switches](#feature-toggles). It grants no general console access or permission to save profiles. Replies go to the caller.
 
 ConVars, F1 and the LAN developer menu share the same values and [timing rules](#server-settings-in-f1). Use whole numbers and leave at least five seconds to hunt. The server restores the previous value if an edit fails validation. If you have F1 open during another admin's change, choose **Reload** to see it.
 
@@ -589,7 +612,7 @@ Each switch accepts `0` for off and `1` for on. All twelve start enabled unless 
 | Server ConVar | Profile key | What changes when turned off |
 | --- | --- | --- |
 | `ph_selector_enabled` | `selector` | Disables the Prop Selector, replacement and reset. Props can still copy with Use, including while walking. |
-| `ph_shop_enabled` | `shop` | Hides the Points Shop and stops purchases, equipment changes and GPoint awards. Players keep their balances, items and equipped rewards. |
+| `ph_shop_enabled` | `shop` | Hides the Points Shop and stops purchases, equipment changes and GPoints gains and deductions. Players keep their balances, items and equipped rewards. |
 | `ph_rtd_enabled` | `dice` | Stops new rolls and clears active effects. Existing cooldowns continue. |
 | `ph_sprays_enabled` | `sprays` | Clears placed Moving Sprays and blocks new ones. |
 | `ph_taunts_enabled` | `taunts` | Stops new audio taunts, automatic taunts and player gestures. A clip already playing can finish. |
@@ -627,7 +650,11 @@ The server uses the original defaults unless a map script or a server profile ov
   "pause": 8,
   "reward": 100,
   "hunterHealth": 100,
-  "hunterGrenades": 1
+  "hunterGrenades": 1,
+  "pointsKill": 1,
+  "pointsDeath": 1,
+  "pointsWin": 5,
+  "pointsLoss": 5
 }
 ```
 
@@ -642,6 +669,10 @@ The server uses the original defaults unless a map script or a server profile ov
 | `reward` | `ph_hunter_kill_bonus` | 0–100 | HP per Hunter elimination of a disguised Prop |
 | `hunterHealth` | `ph_hunter_health` | 1–200 | Hunter starting and maximum HP |
 | `hunterGrenades` | `ph_hunter_grenades` | 0–3 | SMG grenades per Hunter spawn |
+| `pointsKill` | `ph_gpoints_kill` | 0–1000 | GPoints earned per Prop kill |
+| `pointsDeath` | `ph_gpoints_death` | 0–1000 | GPoints lost per death |
+| `pointsWin` | `ph_gpoints_win` | 0–1000 | GPoints earned per team win |
+| `pointsLoss` | `ph_gpoints_loss` | 0–1000 | GPoints lost per team loss |
 
 Leave at least five seconds for hunting. Each profile must be a JSON object of at most 4,096 bytes. At startup the server skips invalid profiles and logs the reason. If either profile fails validation during a reload, the server keeps the current and queued settings.
 

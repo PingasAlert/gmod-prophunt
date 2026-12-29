@@ -39,21 +39,18 @@ if CLIENT then
     return
 end
 
--- Give friends arriving together time to pick sides before launching solo
--- practice. An idle picker must not hold the server indefinitely.
+-- Team members are observers until the first spawn. Only count their choices.
 function GM:CanStartRound()
-    local count = team.NumPlayers(TEAM_HUNTERS) + team.NumPlayers(TEAM_PROPS)
-    if count == 1 and (team.NumPlayers(TEAM_CONNECTING) > 0 or team.NumPlayers(TEAM_UNASSIGNED) > 0) then
-        self.PHSoloReadyAt = self.PHSoloReadyAt or CurTime() + 10
-        return CurTime() >= self.PHSoloReadyAt
-    end
-    self.PHSoloReadyAt = nil
-    return count > 0
+    local hunters, props = team.NumPlayers(TEAM_HUNTERS), team.NumPlayers(TEAM_PROPS)
+    if game.SinglePlayer() then return hunters + props > 0 end
+    -- After a disconnect, balancing can split two remaining teammates.
+    if self.ForceJoinBalancedTeams then return hunters + props >= 2 end
+    return hunters > 0 and props > 0
 end
 
 -- Take the snapshot after balancing and spawning. A player waiting for the
 -- next round cannot keep a team alive or turn solo practice into a scored game.
-function GM:RecordPropHuntRoster(expected)
+function GM:RecordPropHuntRoster()
     local roster = {[TEAM_HUNTERS]={}, [TEAM_PROPS]={}}
     for _, ply in ipairs(player.GetAll()) do
         local side = roster[ply:Team()]
@@ -63,7 +60,7 @@ function GM:RecordPropHuntRoster(expected)
         end
     end
     local hunters, props = #roster[TEAM_HUNTERS], #roster[TEAM_PROPS]
-    if hunters + props == 0 or (expected and expected > 1 and (hunters == 0 or props == 0)) then return false end
+    if hunters + props == 0 or ((hunters == 0 or props == 0) and not game.SinglePlayer()) then return false end
     self.PHRoundRoster = roster
     return true
 end
@@ -94,7 +91,7 @@ local function resolveRound(gm, timedOut, periodic)
     if not gm.RoundBased or not gm:InRound() then return end
     local alive, present, contested = roundState(gm)
     local hunters, props = alive[TEAM_HUNTERS], alive[TEAM_PROPS]
-    if not timedOut and (hunters and props or not contested and (hunters or props)) then return end
+    if not timedOut and (hunters and props or not contested and (hunters or props) and game.SinglePlayer()) then return end
     if periodic then
         -- Respect the same grace period as Fretta's death/disconnect hooks.
         local generation = gm.PHRoundGeneration
@@ -186,5 +183,4 @@ function GM:PreparePropHuntTeams(number)
             end
         end
     end
-    return #hunters + #props
 end

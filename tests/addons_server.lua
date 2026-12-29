@@ -44,7 +44,7 @@ local function settings(gm)
     for _, field in ipairs(rules.convars) do
         assert(GetConVar(field.convar):GetInt() == cfg.values[field.key], field.convar)
     end
-    check(#rules.convars == 21 and commands.ph_config_show and commands.ph_tauntmenu,
+    check(#rules.convars == 25 and commands.ph_config_show and commands.ph_tauntmenu,
         "native settings and commands")
     check((ULib ~= nil) == (expected.lib == true) and (ulx ~= nil) == (expected.ulx == true),
         "expected admin modules")

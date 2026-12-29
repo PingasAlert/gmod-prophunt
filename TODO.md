@@ -148,7 +148,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Offer private rolls through F1 and chat after Hunter release, with 60 seconds between rolls.
   - [x] Test all eight effects, the countdown and cleanup across deaths, team changes and rounds.
 - [x] 5.6 [Points Shop](README.md#points-shop).
-  - [x] Award 10 GPoints for a completed round and 5 more for a win on either team.
+  - [x] Save round earnings for both teams. The [friends playtest update](#friends-playtest-update) replaces the original completion bonus.
   - [x] Sell six scoreboard badges in F1 with purchase confirmation and free switching.
   - [x] Save balances, ownership and equipped badges by Steam account on the server.
 - [x] 5.7 [Cosmetics and trails](README.md#cosmetics-and-trails).
@@ -279,3 +279,13 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] Add Block Fall with a red tint, a 90-degree fall and a burst of blocky particles.
 - [x] Add Last Fart as a purchasable death effect with a private sound preview.
 - [x] Verify the spelling against the [*Elliot Goes to School* credits](https://www.youtube.com/watch?v=qlPnzq3wWn4) and add the `[MR HIGGLESWORTH]` chat tag.
+
+## Friends playtest update
+
+- [x] Wait for two multiplayer team choices before the first round. Leave solo practice available in single-player. Test an idle picker, a spectator, the last Hunter leaving and the next player joining.
+- [x] Add all eight stock GMod trails, nine more when TF2 is mounted and a trail using the wearer's personal spray.
+- [x] Add 24 wearable props and check all 27 Hunter previews in GMod.
+- [x] Hold TAB and left-click for an interactive scoreboard with Steam avatars, profile access and local voice mute.
+- [x] Open every shop category in price order, including chat tags. Check both sort directions on the Cosmetics GPoints header.
+- [x] [Rebalance GPoints](README.md#gpoints-scoring) with +1 per Prop kill, −1 per death, +5 per win and −5 per loss. Settle once, then clamp the balance at zero. Verify all four settings through the server console and ULX.
+- [ ] [Retest with friends](docs/phase6.md#run-with-two-people) for two-client round starts, remote profiles, voice mute, spray visibility and GPoints after swapping roles.

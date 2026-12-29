@@ -210,9 +210,13 @@ local function notice(text,pos)
 end
 start(files,"ph_box")
 notice("Waiting for round start",8)
+flags.PH_WaitingForPlayers=true
+notice("Waiting for players to join",8)
 gm:EndOfGame(true)
 notice("Map vote imminent",2)
 vars.fretta_voting_enabled=false
+notice("Waiting for players to join",8)
+flags.PH_WaitingForPlayers=false
 notice("Waiting for round start",8)
 fire("PH_MapVoteStart",5)
 assert(not ballot and not flags.PH_MapVotePending and changed=="cs_hall")

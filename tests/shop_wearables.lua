@@ -42,7 +42,7 @@ function env.ClientsideModel(name, group)
     function m:SetModelScale(s) self.scale=s end
     function m:GetModelBounds() return vector(-10,-12,-16),vector(10,12,16) end
     function m:SetPos(v) self.pos=vector(v.x,v.y,v.z) end
-    function m:SetAngles(v) self.angles=vector(v.x,v.y,v.z) end
+    function m:SetAngles(v) self.angles={x=v.x, y=v.y, r=v.r} end
     function m:SetupBones() self.ready=true end
     function m:DrawModel()
         assert(self.hidden and self.shadow==false and self.ready and not self.removed)
@@ -271,7 +271,7 @@ env.GetConVar=function(key)
 end
 env.player_manager={AllValidModels=function() return {police=police} end}
 function gm:GetMenuPreference(name) assert(name=="hunterModel") return chosen end
-function gm:FeatureEnabled(name) assert(name=="models") return not self.disabled end
+function gm:FeatureEnabled(name) assert(name=="models" or name=="cosmetics") return not self.disabled end
 function panel:SetMouseInputEnabled(b) assert(not b) end
 function panel:SetKeyboardInputEnabled(b) assert(not b) end
 function panel:SetFOV(n) assert(n>0) end
@@ -330,6 +330,39 @@ assert(preview.rig.path==combine and hint=="Classic Hunter")
 local fallback, hat2 = preview.rig, preview.hat
 preview:SetItem({slot="hat", missing=true})
 assert(fallback.removed and hat2.removed and not preview:PreDrawModel() and hint=="Preview unavailable")
+
+-- Switching from the upside-down bucket or the propeller must not rotate
+-- the next prop. Check the independent world and preview models together.
+local seen, count = {}, 0
+for _,item in ipairs(gm.PHShop.ordered) do
+    if item.slot=="hat" then
+        assert(not seen[item.model] and item.id < 100)
+        seen[item.model], count = true, count+1
+        hunter.hat=item.id
+        assert(hat(hunter))
+        local world=models[#models]
+        preview:SetItem(item)
+        tick()
+        assert(preview:PreDrawModel() and preview.hat~=world)
+        preview:PostDrawModel(preview.rig)
+        for _,model in ipairs({world,preview.hat}) do
+            assert(model.name==item.model and model.scale==item.scale and model.pos.z==62+item.height)
+            assert(model.angles.y==85+(item.yaw or 0) and model.angles.r==(item.roll or 0))
+        end
+    end
+end
+assert(count==27 and gm.PHShop.items[49].roll==180 and gm.PHShop.items[52].yaw==90)
+hooks.PreCleanupMap()
+assert(not preview.hat.removed)
+
+env.util.JSONToTable=function()
+    return {
+        {id=160,base=49,name="Tiny Bucket",price=10,scale=0.5},
+        {id=161,base=49,name="Upright",price=10,model=cone.model}
+    }
+end
+assert(gm.PHShop.InstallCustom("[]"))
+assert(gm.PHShop.items[160].roll==180 and not gm.PHShop.items[161].roll)
 preview:SetItem(cone)
 tick()
 local final, hat3 = preview.rig, preview.hat

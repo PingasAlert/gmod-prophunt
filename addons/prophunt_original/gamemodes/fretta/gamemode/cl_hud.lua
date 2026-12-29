@@ -6,6 +6,7 @@ local Class = nil
 local Team = 0
 local WaitingToRespawn = false
 local InRound = false
+local WaitingForPlayers = false
 local RoundResult = 0
 local RoundWinner = nil
 local IsObserver = false
@@ -38,6 +39,7 @@ function GM:HUDNeedsUpdate()
 	if ( Team != pl:Team() ) then return true end
 	if ( WaitingToRespawn != waitingForSpawn( pl ) ) then return true end
 	if ( InRound != GetGlobalBool( "InRound", false ) ) then return true end
+	if ( !InRound && WaitingForPlayers != GetGlobalBool( "PH_WaitingForPlayers", false ) ) then return true end
 	if ( RoundResult != GetGlobalInt( "RoundResult", 0 ) ) then return true end
 	if ( RoundWinner != GetGlobalEntity( "RoundWinner", nil ) ) then return true end
 	if ( IsObserver != pl:IsObserver() ) then return true end
@@ -60,6 +62,7 @@ function GM:OnHUDUpdated()
 	Team = pl:Team()
 	WaitingToRespawn = waitingForSpawn( pl )
 	InRound = GetGlobalBool( "InRound", false )
+	WaitingForPlayers = !InRound && GetGlobalBool( "PH_WaitingForPlayers", false )
 	RoundResult = GetGlobalInt( "RoundResult", 0 )
 	RoundWinner = GetGlobalEntity( "RoundWinner", nil )
 	IsObserver = pl:IsObserver()
@@ -71,6 +74,13 @@ end
 
 function GM:OnHUDPaint()
 
+end
+
+local function topMessage( text )
+	local message = vgui.Create( "DHudElement" )
+	message:SizeToContents()
+	message:SetText( text )
+	GAMEMODE:AddHUDItem( message, 8 )
 end
 
 function GM:RefreshHUD()
@@ -95,6 +105,8 @@ function GM:RefreshHUD()
 		GAMEMODE:UpdateHUD_RoundResult( RoundWinner, Alive )
 	elseif ( RoundResult != 0 ) then
 		GAMEMODE:UpdateHUD_RoundResult( RoundResult, Alive )
+	elseif ( WaitingForPlayers ) then
+		topMessage( "Waiting for players to join" )
 	elseif ( IsObserver ) then
 		GAMEMODE:UpdateHUD_Observer( WaitingToRespawn, InRound, ObserveMode, ObserveTarget )
 	elseif ( !Alive ) then
@@ -111,13 +123,6 @@ function GM:HUDPaint()
 	fretta.BaseClass:HUDPaint()
 	GAMEMODE:OnHUDPaint()
 	GAMEMODE:RefreshHUD()
-end
-
-local function topMessage( text )
-	local message = vgui.Create( "DHudElement" )
-	message:SizeToContents()
-	message:SetText( text )
-	GAMEMODE:AddHUDItem( message, 8 )
 end
 
 function GM:UpdateHUD_RoundResult( RoundResult, Alive )

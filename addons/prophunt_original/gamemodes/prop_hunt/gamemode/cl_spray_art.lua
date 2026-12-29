@@ -82,6 +82,14 @@ local function playerLogo(pl)
     return info.mat, info.frames
 end
 
+-- The shop preview and world trail use the same verified owner texture and
+-- local download settings as wall sprays. Never substitute the viewer's logo.
+function s.PersonalMaterial(owner, time)
+    local mat, frames = playerLogo(owner)
+    if mat and frames and frames > 1 then mat:SetInt("$frame", math.floor(time*10) % frames) end
+    return mat
+end
+
 local function material(index, owner)
     local item = s.Catalog[index]
     if not item then return end

@@ -1,7 +1,7 @@
 -- Lua 5.4. Exercise the server's real request reader, private replies and PData writes.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, hooks, channels, receivers = {}, {}, {}, {}
-local features, humans = {shop=true, tags=true, cosmetics=true}, {}
+local features, humans = {shop=true, tags=true, cosmetics=true, sprays=true}, {}
 function gm:FeatureEnabled(name) return features[name] end
 local function toggle(name, enabled)
     features[name] = enabled
@@ -114,9 +114,9 @@ hooks.PlayerInitialSpawn(a)
 state(request(a),0,0,0,"")
 state(request(a,1,1),0,0,0,"") -- cannot afford it
 assert(writes==0 and a.badge==0 and not b.reply)
-assert(shop.complete==10 and shop.win==5 and #shop.badges==6)
-assert(gm:CreditGPoints(a,shop.complete+shop.win))
-assert(gm:CreditGPoints(b,shop.complete))
+assert(shop.complete==nil and shop.win==5 and shop.loss==5 and shop.kill==1 and shop.death==1 and #shop.badges==6)
+assert(gm:CreditGPoints(a,15))
+assert(gm:CreditGPoints(b,10))
 state(a.reply,1,15,0,"")
 state(b.reply,1,10,0,"")
 state(request(a,1,1,0),1,15,0,"") -- stale after earning
@@ -190,6 +190,34 @@ for _,raw in ipairs({
     assert(not gm:CreditGPoints(b,10) and data[b.id]==raw and writes==7)
 end
 
+-- One signed change per round. A loss can empty the wallet without
+-- creating debt, invalidating equipment or hiding the true amount lost.
+local wallet=player("76561198000000009")
+data[wallet.id]=record({1},{badge=1},4)
+local savedWallet=data[wallet.id]
+assert(not gm:CreditGPoints(wallet,-1))
+for _,n in ipairs({0, 1.5, -0.1, math.huge, -math.huge, "3", 0/0}) do
+    assert(not gm:AdjustGPoints(wallet,n))
+end
+wallet.failWrite=true
+assert(not gm:AdjustGPoints(wallet,-2) and data[wallet.id]==savedWallet)
+wallet.failWrite=false
+assert(gm:AdjustGPoints(wallet,-6,"Round loss"))
+state(wallet.reply,2,0,1,"1")
+assert(wallet.chat:find("Round loss  -4 GPoints",1,true) and wallet.badge==1)
+local lastWrites=writes
+assert(gm:AdjustGPoints(wallet,-5) and writes==lastWrites)
+assert(gm:AdjustGPoints(wallet,4,"Round win"))
+state(wallet.reply,3,4,1,"1")
+assert(gm:AdjustGPoints(wallet,-1))
+assert(wallet.chat:find("-1 GPoint  (3 total)",1,true))
+wallet=player(wallet.id)
+state(request(wallet),4,3,1,"1")
+data[wallet.id]=record({},0,4294967295)
+assert(not gm:AdjustGPoints(wallet,1))
+assert(gm:AdjustGPoints(wallet,-5))
+state(wallet.reply,2,4294967290,0,"")
+
 -- Phase 5.6 records upgrade on the next successful write, not on inspection.
 local c=player("76561198000000003")
 local old=record({1,2},2,200)
@@ -199,7 +227,7 @@ hooks.PlayerInitialSpawn(c)
 state(request(c),1,200,equipped,owned)
 assert(data[c.id]==old and c.badge==2 and c.trail==0 and c.hat==0 and c.PHShopDeath==0 and c.tag==0)
 local builtins=#shop.ordered
-assert(builtins==24 and #shop.items==builtins and #shop.categories==5)
+assert(builtins==62 and #shop.items==builtins and #shop.categories==5)
 for i,item in ipairs(shop.ordered) do assert(i==item.id and item.price>0) end
 local balance,revision=200,1
 local function change(action,id)
@@ -271,6 +299,30 @@ hooks.PlayerAuthed(buyer)
 assert(buyer.PHShopDeath==23 and buyer.tag==24)
 state(request(buyer,2,22,4),5,0,{death=22,tag=24},newItems)
 assert(buyer.PHShopDeath==22 and buyer.tag==24)
+
+-- The expanded inventory includes IDs above 31. Preserve the older slots,
+-- one ownership flag per item and the same balances when reconnecting.
+local collector=player("76561198000000007")
+local price=shop.items[62].price
+data[collector.id]=record({1,24},{badge=1,tag=24},price+75)
+local collection={ [1]=true, [24]=true }
+local worn={badge=1,tag=24}
+toggle("sprays",false)
+state(request(collector,1,29,1),1,price+75,worn,collection)
+toggle("sprays",true)
+worn.trail,collection[29]=29,true
+state(request(collector,1,29,1),2,price,worn,collection)
+worn.hat,collection[62]=62,true
+state(request(collector,1,62,2),3,0,worn,collection)
+collector=player(collector.id)
+hooks.PlayerAuthed(collector)
+assert(collector.badge==1 and collector.tag==24 and collector.trail==29 and collector.hat==62)
+state(request(collector),3,0,worn,collection)
+toggle("sprays",false)
+worn.trail=nil
+state(request(collector,3,29,3),4,0,worn,collection)
+state(request(collector,2,29,4),4,0,worn,collection)
+toggle("sprays",true)
 
 -- Turning the store off stops all actions and rewards, without removing
 -- equipped items. Cosmetic and tag switches also work with a closed shop.

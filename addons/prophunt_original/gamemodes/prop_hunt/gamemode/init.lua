@@ -273,6 +273,21 @@ function GM:OnRoundEnd()
 end
 
 
+-- A survivor can still be in play after the last opponent leaves. Keep the
+-- chosen team, but use the same observer state as someone joining the lobby.
+function GM:OnWaitingForPlayers()
+	for _, pl in ipairs(player.GetAll()) do
+		local side = pl:Team()
+		if side == TEAM_HUNTERS then self:ReleaseHunter(pl) end
+		if (side == TEAM_HUNTERS or side == TEAM_PROPS) and pl:Alive() and not pl:IsObserver() then
+			pl:StripWeapons()
+			pl:RemoveProp()
+			if side == TEAM_PROPS then self:ResetPropHull(pl) end
+			self:BecomeObserver(pl)
+		end
+	end
+end
+
 -- Called before start of round
 function GM:OnPreRoundStart(num)
 	self:ResetSprays()
@@ -280,21 +295,14 @@ function GM:OnPreRoundStart(num)
 	self.PHSelectorUses = {}
 	self.PHConfig.startRound(self)
 	game.CleanUpMap()
-	local expected = self:PreparePropHuntTeams(num)
+	self:PreparePropHuntTeams(num)
 
 	UTIL_StripAllPlayers()
-	if self:SpawnPropHuntPlayers() == false or not self:RecordPropHuntRoster(expected) then
+	if self:SpawnPropHuntPlayers() == false or not self:RecordPropHuntRoster() then
 		-- A failed attempt can leave survivors on new teams or a partially
 		-- spawned roster. Keep them out of play until the retry.
 		self.PHRoundRoster = nil
-		for _, pl in ipairs(player.GetAll()) do
-			local side = pl:Team()
-			if side == TEAM_HUNTERS then self:ReleaseHunter(pl) end
-			if (side == TEAM_HUNTERS or side == TEAM_PROPS) and pl:Alive() and not pl:IsObserver() then
-				pl:RemoveProp()
-				self:BecomeObserver(pl)
-			end
-		end
+		self:OnWaitingForPlayers()
 		print("[Prop Hunt] Incomplete spawn. Retrying round " .. num .. " after the break.")
 		return false
 	end

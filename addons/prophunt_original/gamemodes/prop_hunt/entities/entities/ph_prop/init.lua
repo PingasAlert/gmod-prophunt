@@ -131,6 +131,8 @@ function ENT:ApplyPropDamage(dmg, attacker)
 	if pl:Alive() then return end
 
 	pl:AddDeaths(1)
+	-- KillSilent skips PlayerDeath. Only charge a confirmed elimination.
+	if GAMEMODE.RecordShopDeath then GAMEMODE:RecordShopDeath(pl, attacker) end
 	if not attacker then
 		GAMEMODE:AnnounceHazardDeath(pl, cause)
 		return

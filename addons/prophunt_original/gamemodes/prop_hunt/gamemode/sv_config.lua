@@ -58,6 +58,10 @@ local function publish(mode)
     for _, field in ipairs(rules.features) do
         features[field.key], legacy[field.key] = legacy[field.key], nil
     end
+    for _, field in ipairs(rules.gpoints) do
+        SetGlobalInt(field.convar, config.active[field.key])
+        legacy[field.key] = nil
+    end
     SetGlobalString("PHConfig.Features", util.TableToJSON(features))
     if legacy.autoTaunt ~= nil then
         SetGlobalString("PHConfig.Active4", util.TableToJSON(legacy))
@@ -81,7 +85,7 @@ function config.apply(values, version)
     local valid, reason = rules.validate(values)
     if not valid then return false, reason end
     -- F1 and the LAN developer menu only submit numeric gameplay settings.
-    -- Never reset an administrator's feature choices from a partial draft.
+    -- Preserve switches and queued GPoints omitted by either menu.
     local previous = config.values
     config.values = table.Copy(values)
     config.version = config.version + 1
@@ -89,6 +93,11 @@ function config.apply(values, version)
     -- Round times and Hunter loadouts stay fixed through mid-round respawns.
     active.penalty, active.taunt, active.pause = values.penalty, values.taunt, values.pause
     active.reward, active.autoTaunt = values.reward, values.autoTaunt
+    -- Keep one rate for everyone in a round, from first kill through payout.
+    for _, field in ipairs(rules.gpoints) do
+        local key = field.key
+        config.values[key] = values[key] or previous[key]
+    end
     for _, field in ipairs(rules.features) do
         local key = field.key
         config.values[key] = values[key] or previous[key]
@@ -111,6 +120,7 @@ if not config.active then
         config.base = rules.defaults()
     end
     for _, field in ipairs(rules.features) do config.base[field.key] = field.default end
+    for _, field in ipairs(rules.gpoints) do config.base[field.key] = field.default end
     if SWAP_TEAMS_EVERY_ROUND == 0 then config.base.swap = 0 end
     config.initial = loadProfiles(true)
     config.values, config.version = table.Copy(config.initial), 0
@@ -153,7 +163,7 @@ concommand.Add("ph_config_reload", function(ply)
     if not values then log("No changes made.") return end
     config.initial = values
     config.apply(values, config.version)
-    log("Reloaded. Round time, hiding time and Hunter loadouts apply next round.")
+    log("Reloaded. Round time, hiding time, Hunter loadouts and GPoints rates apply next round.")
 end)
 
 local function writeProfile(filename, backup, contents)

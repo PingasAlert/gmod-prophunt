@@ -70,13 +70,13 @@ Look for `[PH66] DONE 4 maps, 0 failures` and check the log for Lua errors.
 
 ### Repeat the client test
 
-Use a disposable local game copy with the default settings, both teams' taunts, player models and the new gamemode. Copy [performance_listen.lua](../tests/support/performance_listen.lua) to `garrysmod/lua/autorun/`. Write `run` without a newline to `garrysmod/data/prop_hunt_client_test.txt`. Start the client with these options.
+Use a disposable local game copy with the default settings, both teams' taunts, player models and the new gamemode. Copy [hunter_listen.lua](../tests/support/hunter_listen.lua) to `garrysmod/lua/autorun/server/` so the host has a Hunter bot to play against. Copy [performance_listen.lua](../tests/support/performance_listen.lua) to `garrysmod/lua/autorun/`. Write `run` without a newline to `garrysmod/data/prop_hunt_client_test.txt`. Start the client with these options.
 
 ```text
 -game garrysmod -insecure -noworkshop -condebug -ip 127.0.0.1 -port 27185 -strictportbind +sv_lan 1 +hostname PH-Client-Test +maxplayers 16 +gamemode prop_hunt +map gm_construct
 ```
 
-The script joins Props, resizes the host's disguise, opens TAB, requests taunts twice and checks the model picker before and after pressing Reload. Leave the menus alone until `[PH6QA] DONE`. Inspect the log for any `[PH6QA] FAIL` or Lua errors. Remove the test script and marker before using this copy for normal play.
+The script joins Props, resizes the host's disguise, opens TAB, requests taunts twice and checks the model picker before and after pressing Reload. Leave the menus alone until `[PH6QA] DONE`. Inspect the log for failures or Lua errors. Remove both test scripts and the marker before using this copy for normal play.
 
 ## Two-player LAN test
 
@@ -174,18 +174,37 @@ One client joined a disposable dedicated server with seven bots on `ph_office`. 
 
 Run `lua tests/shop_fall_server_packet.lua`, `lua tests/shop_death.lua` and `lua tests/shop_fall.lua` to check the model snapshot, private preview, audio generation, effect limits and cleanup.
 
+### Friends playtest checks
+
+Use disposable copies of Garry's Mod with the default settings and a fresh database. Bind to `127.0.0.1`, enable `sv_lan 1` and `sv_hibernate_think 1`, and use at least four slots. Run one fixture at a time. Write `run` without a newline to the matching file under `garrysmod/data/`. Remove the script and marker after each run.
+
+| Test | Host and map | Marker | Expected result |
+| --- | --- | --- | --- |
+| [Team selection](../tests/support/solo_join_server.lua) | Dedicated `PH-SoloJoin-Test`, port 27193, `gm_flatgrass` | `prop_hunt_solo_join_test.txt` | 11 checks for the initial wait, roster, last Hunter leaving and restart |
+| [GPoints](../tests/support/gpoints_server.lua) | Dedicated `PH-GPoints-Test`, port 27194, `gm_flatgrass` | `prop_hunt_gpoints_test.txt` | 13 checks across two Prop eliminations and a timeout |
+| [Scoreboard and shop](../tests/support/playtest_listen.lua) | Listen server `PH-Client-Test`, port 27185, `gm_construct`, 1280×720 | `prop_hunt_playtest_test.txt` | 17 checks including waiting, mouse capture, active rates, prices, trails and all 27 previews |
+
+Install dedicated tests in `garrysmod/lua/autorun/server/` with no players connected. The GPoints test observes round totals before account storage. Install the listen test in `garrysmod/lua/autorun/` with the host alone. It adds its own Hunter bot after checking the waiting message. Look for the expected PASS count and a final DONE in the console.
+
+For an account check, start a fresh listen server with two Props and two Hunters. The host starts as a Prop with 0 GPoints. Have a Hunter eliminate the host and let the other Prop survive to timeout. Check that the host has 4 GPoints and one account revision. Swap roles, let the host die as a Hunter and let the Props win again. The host should have 0 GPoints and a second revision. Both results were verified with a local host and three bots.
+
+Run the [server settings test](../README.md#server-convars-and-ulx) with and without ULX. Check that a normal player cannot edit the rates, a permitted player can queue new values, and the rates shown in the shop change at the next round. Use `lua tests/shop_trails.lua` and `lua tests/scoreboard.lua` for the local visibility and input checks.
+
 ### Run with two people
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
 
 For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server#peertopeer), share the current connection command and password privately. Start one client without a local copy or subscription to Prop Hunt. Allow server downloads and confirm the map loads, the correct F1 menu opens and both players hear a classic clip and a server-selected clip. The server sends shared and client Lua directly. Keep the gamemode's [Workshop ID](https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers) unset until this project has its own listing.
 
-1. **Join and spectate.** Player A joins Props. Player B chooses Spectate with **F2**. Have A disguise and move while B uses **Jump** to cycle chase, first person and free roam. Check that B can see past the disguise in first person and that **TAB** hides the spectator panel.
-2. **Join late.** Once the team picker allows it, B joins Hunters during A's solo round. B should wait until the next round. Confirm the solo round awards no points and each player spawns once on opposite sides.
+1. **Wait for a team choice.** A joins Props. B leaves the team picker open for at least 15 seconds, then chooses Spectate. Verify that A sees “Waiting for players to join” and that the round clock and scores stay idle.
+2. **Start together.** B joins Hunters with **F2**. Both players should spawn once in round one with the score at 0–0. If a third player is available, have them join mid-round. Verify that they spectate until the next round.
 3. **Compare both screens.** Check the role prompts, round number, timer, blindfold and Hunter release. Hold **TAB** on both clients and compare rosters and team scores. The bottom info bar should remain visible.
 4. **Test a moving disguise.** Replace an eligible object with **Alt+E**, move and turn. Compare the model and shadow from both views. After release, have the Hunter shoot the moving Prop. Compare damage, the elimination notice and the round result. Hunters should gain one team point.
 5. **Reverse roles.** Confirm one swap, then let the Prop survive until timeout. Both clients should show one point for Props and the previous point for Hunters.
 6. **Retest the reported spawns.** Die as a small Prop under a low ceiling away from the spawn area. Have the other player check the new Hunter during hiding and at release. Confirm the Hunter starts in the spawn area, stays there if clear and can move after release. Check that both teams have living players at the start of each multiplayer round.
+7. **Spectate and rejoin.** After the two-player checks, add a third player or practice bot to keep both teams playing. Have B spectate while A moves as a Prop. Use **Jump** to cycle chase, first person and free roam. Check that B can see past the disguise in first person and that **TAB** hides the spectator panel. Rejoin mid-round and verify that B spawns next round.
+8. **Check another player.** Hold **TAB**, left-click, select the other player and verify their avatar and Steam profile. Mute and unmute them while they speak. Check that releasing TAB restores normal aim.
+9. **Check cosmetics and scoring.** Compare each player's personal spray trail on both screens before and after Hunter release. Only the owner should see a Prop trail. Compare the equipped Hunter hat to the preview. Check the change in each balance against the [active GPoints rates](../README.md#gpoints-scoring) on both sides of a team swap.
 
 Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). Keep the separate stair, door, trap, selector and unstuck checks open until tested.
 

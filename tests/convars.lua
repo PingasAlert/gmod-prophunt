@@ -10,7 +10,9 @@ local names = {
     selector="ph_selector_enabled", shop="ph_shop_enabled", dice="ph_rtd_enabled",
     sprays="ph_sprays_enabled", taunts="ph_taunts_enabled", tags="ph_chat_tags_enabled",
     models="ph_player_models_enabled", cosmetics="ph_cosmetics_enabled", orbit="ph_free_camera_enabled",
-    unstuck="ph_unstuck_enabled", swap="ph_auto_swap_enabled", flashlight="ph_hunter_flashlight_enabled"
+    unstuck="ph_unstuck_enabled", swap="ph_auto_swap_enabled", flashlight="ph_hunter_flashlight_enabled",
+    pointsKill="ph_gpoints_kill", pointsDeath="ph_gpoints_death", pointsWin="ph_gpoints_win",
+    pointsLoss="ph_gpoints_loss"
 }
 local function noop() end
 local function copy(t)
@@ -83,6 +85,7 @@ local env = setmetatable({
 }, {__index=_G})
 local snapshots, events = {}, {}
 function env.SetGlobalString(name, raw) snapshots[name]=decode(raw) end
+function env.SetGlobalInt(name, value) snapshots[name]=value end
 function env.hook.Run(event, key, enabled)
     assert(event=="PHFeatureChanged" and type(enabled)=="boolean")
     local states = copy(env.GAMEMODE.PHFeatures)
@@ -122,8 +125,14 @@ local function mirrored()
             assert(snapshots["PHConfig.Active"..suffix][key]==nil, "toggle leaked into an older protocol")
         end
     end
+    for _,field in ipairs(rules.gpoints) do
+        assert(snapshots[field.convar]==config.active[field.key], "published a queued GPoints rate")
+        for _,suffix in ipairs({"Active4","Active3","Active","Features"}) do
+            assert(snapshots["PHConfig."..suffix][field.key]==nil, "rate leaked into an older protocol")
+        end
+    end
 end
-assert(#rules.fields==9 and #rules.features==12 and #rules.convars==21)
+assert(#rules.fields==9 and #rules.features==12 and #rules.gpoints==4 and #rules.convars==25)
 for _,field in ipairs(rules.convars) do assert(field.convar==names[field.key]) end
 for _,f in ipairs(rules.features) do assert(f.toggle and f.min==0 and f.max==1 and f.default==1) end
 assert(config.version==0 and config.values.duration==90 and config.values.hide==25)
@@ -274,4 +283,58 @@ mirrored()
 assert(config.version==version+1 and #events==count+3)
 local first = events[count+1].states
 assert(first.shop and first.dice and first.tags==false)
-print("PASS 21 server ConVars, switch validation, F1 edits, queued changes, feature events and profiles")
+
+-- These rates are magnitudes. ULX and direct console edits share limits.
+-- Neither a nine-field F1 edit nor a Lua refresh should activate them.
+local rates = {pointsKill=1, pointsDeath=1, pointsWin=5, pointsLoss=5}
+for _,field in ipairs(rules.gpoints) do
+    local key, name = field.key, field.convar
+    assert(config.active[key]==rates[key] and config.values[key]==rates[key])
+    local old = config.version
+    for _,bad in ipairs({"-1","1.5","1001","false","1 extra"}) do
+        command(name,bad,false)
+        edit(key,bad)
+    end
+    assert(config.version==old)
+    assert(command(name,"0",true):find("next round",1,true))
+    edit(key,"1000")
+    assert(config.values[key]==1000 and config.active[key]==rates[key] and config.version==old+2)
+end
+draft = {}
+for _,field in ipairs(rules.fields) do draft[field.key]=config.values[field.key] end
+assert(config.apply(draft,config.version) and loadMode()==config)
+mirrored()
+for key, old in pairs(rates) do assert(config.values[key]==1000 and config.active[key]==old) end
+config.startRound(env.GAMEMODE)
+mirrored()
+for key in pairs(rates) do assert(config.active[key]==1000) end
+
+-- Shared rates, map-specific overrides, and an explicit zero survive round
+-- transitions and profile saves. Bad profiles cannot apply even one field.
+files[shared] = encode({pointsWin=15, pointsLoss=7})
+files[map] = encode({pointsWin=0, pointsKill=10})
+commands.ph_config_reload(nil)
+assert(config.values.pointsWin==0 and config.values.pointsLoss==7 and config.values.pointsKill==10)
+assert(config.active.pointsWin==1000 and config.values.pointsDeath==1)
+edit("pointsDeath","0")
+assert(config.saveMap(config.version))
+local saved = decode(files[map])
+assert(saved.pointsWin==0 and saved.pointsLoss==nil and saved.pointsKill==10 and saved.pointsDeath==0)
+config.startRound(env.GAMEMODE)
+mirrored()
+assert(config.active.pointsDeath==0 and config.active.pointsWin==0)
+for _,bad in ipairs({-1,0.5,1001,"5",false}) do
+    local old = config.version
+    files[map] = encode({pointsLoss=0, pointsWin=bad})
+    commands.ph_config_reload(nil)
+    assert(config.version==old and config.values.pointsLoss==7)
+end
+-- Upgrade pre-economy snapshots in place, preserving already queued settings.
+local old = config.version
+for _,layer in ipairs({config.values,config.active,config.initial,config.base,config.profiles.inherited}) do
+    layer.pointsKill=nil
+end
+assert(loadMode()==config and config.version==old+1)
+mirrored()
+assert(config.values.pointsKill==1 and config.active.pointsKill==1 and config.profiles.inherited.pointsKill==1)
+print("PASS 25 server ConVars, switch validation, F1 edits, GPoints rates, queued changes, feature events and profiles")

@@ -8,6 +8,7 @@ function gm:FeatureEnabled(key) return features[key] ~= false end
 local H, P = 1, 2
 local now, globals, timers, hooks = 0, {}, {}, {}
 local scores, messages, roster = {}, {}, {}
+local singlePlayer = false
 local function noop() end
 local function get(key, fallback)
     if globals[key] == nil then return fallback end
@@ -86,7 +87,8 @@ local env = setmetatable({
         WriteBool=noop, Send=noop, WriteFloat=function(n) delta=n end,
         Broadcast=function() messages[#messages+1]=delta end, Receive=noop},
     PHDevMenu={original=function() return true end}, GetConVar=function() return {GetBool=function() return true end} end,
-    concommand={Add=noop}, util={AddNetworkString=noop}, game={GetMap=function() return 'gm_construct' end},
+    concommand={Add=noop}, util={AddNetworkString=noop},
+    game={GetMap=function() return 'gm_construct' end, SinglePlayer=function() return singlePlayer end},
     AddCSLuaFile=noop, include=noop, file={Exists=function() return false end},
     UTIL_StripAllPlayers=noop, UTIL_FreezeAllPlayers=noop, UTIL_UnFreezeAllPlayers=noop
 }, {__index=_G})
@@ -114,7 +116,7 @@ loadGLua("addons/ph_dev_menu/lua/phdev/server.lua")
 
 function gm:ResetSprays() self.spraysCleared = (self.spraysCleared or 0) + 1 end
 
-function gm:CreditGPoints(pl, amount)
+function gm:AdjustGPoints(pl, amount)
     assert(not self:InRound() and self.PHRoundRoster, "credit before roster cleanup")
     pl.points = (pl.points or 0) + amount
 end
@@ -129,6 +131,7 @@ local function actor(id)
     function pl:IsBot() return false end
     function pl:Alive() return self.alive end
     function pl:SetHealth(hp) self.hp=hp end
+    function pl:StripWeapons() self.stripped = true end
     function pl:SetMaxHealth(hp) self.maxHP=hp end
     function pl:IsObserver() return self.observer == true end
     function pl:CanUseFlashlight() return self.allowLight ~= false end
@@ -204,7 +207,10 @@ function gm:GetTimeLimit() return -1 end
 function gm:EndOfGame() self.IsEndOfGame=true end
 local function die(silent)
     hunter.alive=false
-    if not silent then hunterClass:OnDeath(hunter) end
+    if not silent then
+        hunterClass:OnDeath(hunter)
+        hooks.PlayerDeath.PH_ShopRewards(hunter, hunter, hunter)
+    end
     for _, fn in pairs(hooks.PostPlayerDeath) do fn(hunter) end
     assert(not hunter:FlashlightIsOn() and not gm:PlayerSwitchFlashlight(hunter,true), "dark after death")
     assert(not hunter.blind and not hunter.locked and not hunter.PHHunterHiding, "release before spectating")
@@ -227,10 +233,20 @@ end
 gm:StartRoundBasedGame()
 fire("Fretta.NextRound")
 assert(not gm:InRound() and timer.TimeLeft("Fretta.NextRound")==1)
+roster = {prop}
+fire("Fretta.NextRound")
+roster = {prop, unassigned, spectator}
+for _=1,15 do
+    fire("Fretta.NextRound")
+    assert(globals.PH_WaitingForPlayers and not gm:InRound() and not gm.PHRoundRoster)
+    assert(get("RoundNumber",0)==0 and not timers["Fretta.RoundStart"] and not timers.RoundEndTimer)
+    assert(not scores[H] and not scores[P] and cleanups==0)
+end
 roster = {hunter,prop}
 -- A beam left over from another role must not reveal the next hiding spot.
 hunter.light, prop.light = true, true
 start(1)
+assert(globals.PH_WaitingForPlayers == false, "clear the notice when both teams start")
 assert(hunter.hp==100 and hunter.maxHP==100, "Hunter health before settings refresh")
 assert(not hunter:FlashlightIsOn() and not prop:FlashlightIsOn(), "spawn resets both lights")
 assert(not gm:PlayerSwitchFlashlight(hunter,true) and gm:PlayerSwitchFlashlight(prop,true), "hiding")
@@ -256,7 +272,7 @@ advance(0.2)
 assert(not prop:FlashlightIsOn() and not gm:PlayerSwitchFlashlight(prop,true), "dark between rounds")
 assert(not gm:InRound() and scores[P]==1 and not timers.RoundEndTimer and not timers.CheckRoundEnd)
 assert(not gm:RoundEndWithResult(H,"duplicate") and globals.RoundResult==P and not scores[H])
-assert(hunter.points==10 and prop.points==15 and not gm.PHRoundRoster, "pay each starter once")
+assert(hunter.points==-6 and prop.points==5 and not gm.PHRoundRoster, "one death and one result per starter")
 assert(near(timer.TimeLeft("Fretta.NextRound"),3))
 
 env.HUNTER_START_HEALTH=1
@@ -267,7 +283,7 @@ assert(gm:InRound() and scores[P]==1, "old timeout ignored")
 local spraysBeforeEnd = assert(gm.spraysCleared, "sprays not reset during round setup")
 assert(gm:RoundEnd() and not hunter.blind and not hunter.locked, "living hunter released at early end")
 assert(gm.spraysCleared == spraysBeforeEnd+1, "sprays not cleared at round end")
-assert(hunter.points==10 and prop.points==15, "no credit for aborted round")
+assert(hunter.points==-6 and prop.points==5, "no changes for aborted round")
 hunterClass:OnSpawn(hunter)
 assert(not hunter.locked and not hunter.PHHunterHiding, "a between-round spawn cannot inherit the last hiding period")
 env.HUNTER_START_HEALTH=200
@@ -320,25 +336,22 @@ die(false)
 fire("RoundEndTimer")
 advance(0.25)
 assert(scores[P]==3 and globals.RoundResult==P, "timeout and delayed death score only once")
-assert(hunter.points==30 and prop.points==45, "timeout and delayed death pay once")
+assert(hunter.points==-17 and prop.points==15, "timeout and delayed death settle once")
 assert(not gm:AddRoundTime(30) and not clock(4,true))
 fire("Fretta.NextRound")
 assert(gm.IsEndOfGame and not gm:InRound() and not timers["Fretta.NextRound"])
 
--- A friend choosing their side must have time to join the opening round.
--- Someone idle in the picker cannot hold solo practice indefinitely.
+-- Only a second team choice can end the multiplayer wait.
 gm.IsEndOfGame, gm.RoundLimit = false, 6
 roster = {hunter, spectator}
-assert(gm:CanStartRound(), "spectators do not block solo practice")
+assert(not gm:CanStartRound(), "spectators do not count")
 roster = {hunter, connecting}
 assert(not gm:CanStartRound(), "wait for a connecting friend")
 roster = {hunter, unassigned}
-advance(9)
-assert(not gm:CanStartRound(), "still waiting for team selection")
-advance(1)
-assert(gm:CanStartRound(), "bounded wait for an idle player")
+advance(30)
+assert(not gm:CanStartRound(), "no timeout for team selection")
 roster = {}
-assert(not gm:CanStartRound(), "empty lobby resets the wait")
+assert(not gm:CanStartRound(), "empty lobby")
 roster = {hunter, unassigned}
 assert(not gm:PreRoundStart(5) and not gm:InRound(), "wait for the second team")
 roster = {hunter, prop}
@@ -361,7 +374,7 @@ for expected=1,5 do
     assert((not prop.alive or prop.observer) and (not hunter.alive or hunter.observer), "wait as observers")
     assert(globals.RoundNumber==4 and globals.RoundResult==0 and globals.RoundEndTime==-1)
     assert(not timers["Fretta.RoundStart"] and not timers.RoundEndTimer and not timers.CheckRoundEnd)
-    assert(scores[P]==3 and not scores[H] and hunter.points==30 and prop.points==45)
+    assert(scores[P]==3 and not scores[H] and hunter.points==-17 and prop.points==15)
 end
 fire("Fretta.NextRound")
 fire("Fretta.RoundStart")
@@ -376,7 +389,16 @@ advance(0.21)
 assert(not gm:InRound() and scores[H]==1 and scores[P]==3 and not prop.blind)
 roster = {prop}
 features.swap = false
-function gm:SpawnPropHuntPlayers() hunterClass:OnSpawn(prop) end
+function gm:SpawnPropHuntPlayers()
+    prop.observer = false
+    hunterClass:OnSpawn(prop)
+end
+prop.stripped = false
+fire("Fretta.NextRound")
+assert(globals.PH_WaitingForPlayers and not gm:InRound() and globals.RoundNumber==5)
+assert(prop.stripped and prop:IsObserver() and prop:Team()==H, "survivor waits on the same team")
+assert(globals.RoundResult==0 and not timers.RoundEndTimer and not gm:RecordPropHuntRoster())
+singlePlayer = true
 fire("Fretta.NextRound")
 fire("Fretta.RoundStart")
 timers.CheckRoundEnd.fn()

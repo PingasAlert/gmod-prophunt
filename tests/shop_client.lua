@@ -3,10 +3,12 @@ local gm, ui, handlers, commands, timers = {}, {}, {}, {}, {}
 local voting, pending, replies, sent = false, nil, nil, {}
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local savedCategory, writes = nil, 0
+local rates = {}
 local listens = 0
 function gm:PreviewShopSound() listens=listens+1 end
-local features, hooks = {shop=true, cosmetics=true, tags=true}, {}
+local features, hooks = {shop=true, cosmetics=true, tags=true, sprays=true}, {}
 function gm:FeatureEnabled(name) return features[name] end
+gm.PHSprays={Personal=1, Available=function(id) return id==1 end}
 local function toggle(name, enabled)
     features[name] = enabled
     hooks.PHFeatureChanged(name, enabled)
@@ -84,6 +86,7 @@ function ui:AddColumn(name)
     return column
 end
 function ui:SetFixedWidth(w) self.w=w end
+function ui:SetDescending(value) self.descending=value end
 function ui:AddLine(...)
     local line=create("DListView_Line", self)
     line.id, line.columns, line.sort = #self.Lines+1, {...}, {}
@@ -150,6 +153,8 @@ local env = setmetatable({
     IsValid=function(p) return p and not p.removed end,
     concommand={Add=function(name, fn) commands[name] = fn end},
     GetGlobalBool=function(name) assert(name=="InGamemodeVote") return voting end,
+    GetGlobalInt=function(name, fallback) return rates[name] or fallback end,
+    RealTime=function() return 1 end,
     timer={Simple=function(t, fn) assert(t==5) table.insert(timers, fn) end}
 }, {__index=_G})
 assert(loadfile(root.."cl_derma.lua", "t", env))()
@@ -209,12 +214,17 @@ local function checkRow(row, item, width)
         end
         if item.id==22 then assert(row.tooltip:find("blocks")) end
         if item.id==23 then assert(row.tooltip:find("hear")) end
+    elseif item.personal then
+        assert(row.ready and row.swatch.PaintOver, "missing personal spray preview")
     elseif item.material then
         bounds(row.swatch)
         local sample = row.swatch.children[1]
         surface.drawn = false
         sample:Paint(sample.w, sample.h)
-        assert(surface.drawn and surface.material==item.material and table.concat(surface.color)==table.concat(item.rgb))
+        local material = item.material
+        if item.id==25 then material="cable/xbeam" end
+        if item.id>=30 and item.id<=32 then material=material.."_dx80" end
+        assert(surface.drawn and surface.material==material and table.concat(surface.color)==table.concat(item.rgb))
     end
 end
 local function checkLayout(p)
@@ -245,6 +255,10 @@ local function checkLayout(p)
         for i, row in ipairs(p.rows) do
             local item = p.category.items[i]
             assert(item==row.item)
+            if i>1 then
+                local previous = p.rows[i-1].item
+                assert(previous.price < item.price or previous.price == item.price and previous.id < item.id)
+            end
             if item.model then
                 assert(p.list.class=="DListView" and not p.list.multi and p.list:GetLine(i)==row)
                 assert(row:GetColumnText(1)==item.name and (row.selected==true)==(p.wear==row))
@@ -258,7 +272,11 @@ local function checkLayout(p)
                 total = total + row.h + 1
             end
         end
-        assert(total<=p.list.h, "bottom row cut off")
+        if p.category.slot=="hat" or p.category.slot=="trail" then
+            assert(total>p.list.h and (p.list.VBar or p.list:GetVBar()), "expanded catalog must scroll")
+        else
+            assert(total<=p.list.h, "bottom row cut off")
+        end
     end
 end
 
@@ -277,11 +295,18 @@ assert(p.retry.hidden)
 local box, star = p.rows[1], p.rows[6]
 reply("", 0, 10, {}, {})
 assert(#replies==0 and p.balance.text=="10 GPoints" and box.action.enabled and not star.action.enabled and p.retry.hidden)
+assert(p.status.text:find("Prop kill +1    Death -1    Win +5    Loss -5",1,true))
+rates = {ph_gpoints_kill=3, ph_gpoints_death=0, ph_gpoints_win=25, ph_gpoints_loss=7}
+p:Think()
+assert(p.status.text:find("Prop kill +3    Death 0    Win +25    Loss -7",1,true))
+rates = {}
 checkLayout(p)
 star.action:DoClick()
 assert(not p.selected)
 box.action:DoClick()
 box.action:DoClick()
+p.nextRateCheck = 0
+p:Think()
 assert(#sent==1 and p.selected.id==1 and not p.confirm.hidden and p.status.text:find("10 GPoints"))
 checkLayout(p)
 p.cancel:DoClick()
@@ -342,7 +367,13 @@ local stale = p.rows[1].action
 stale:DoClick()
 assert(p.selected.id==1)
 local count = #sent
-assert(#p.categories==5 and #gm.PHShop.items==24)
+assert(#p.categories==5 and #gm.PHShop.items==62)
+local function rowByID(panel, id)
+    for i, row in ipairs(panel.rows) do
+        if row.item.id==id then return row,i end
+    end
+    error("missing shop item "..id)
+end
 assert(writes==0,"opening and buying items must not store a category")
 local function selectWear(panel, index)
     panel.list:ClearSelection()
@@ -363,7 +394,7 @@ for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
         assert(not p.selected and #sent==count)
         checkLayout(p)
         if slot=="death" then
-            local preview,outer=p.rows[5].preview,gm.PHMainMenu.tabs
+            local preview,outer=rowByID(p,23).preview,gm.PHMainMenu.tabs
             preview:DoClick()
             assert(listens==1 and not p.selected and #sent==count and p.state.balance==balance)
             outer:SetActiveTab(create("DTab"))
@@ -372,6 +403,7 @@ for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
             assert(listens==1 and #sent==count)
         elseif slot=="hat" then
             local preview=p.page.preview
+            assert(p.page.priceColumn.descending and p.rows[1].item.id==39)
             assert(preview.active() and p.wear==p.rows[1] and status(p.wear)=="Not owned")
             p.page.action:DoClick()
             assert(p.selected==item)
@@ -479,7 +511,7 @@ assert(not p.selected and #sent==count and not hiddenPreview.active())
 toggle("cosmetics",true)
 p.categories[4]:DoClick()
 p.page.action:DoClick()
-assert(p.selected.id==14)
+assert(p.selected.id==39)
 toggle("shop",false)
 p.confirm:DoClick()
 p.retry:DoClick()
@@ -508,12 +540,13 @@ p=gm.PHMainMenu.shop
 local beforeCatalog=p.rows[3]
 replies={{"string","[catalog]"}}
 handlers.PH_ShopCatalog()
-assert(p.rows[4].item.id==165 and p.rows[4].item.missing and p.rows[4].tooltip)
+local customHat, customIndex = rowByID(p,165)
+assert(customHat.item.missing and customHat.tooltip)
 p.list:OnRowSelected(3, beforeCatalog)
 reply("",13,80,{hat=15}, {[15]=true})
-assert(p.wear==p.rows[2] and p.page.preview.item.id==15 and p.page.action.text=="Remove")
+assert(p.wear==rowByID(p,15) and p.page.preview.item.id==15 and p.page.action.text=="Remove")
 count=#sent
-selectWear(p,4)
+selectWear(p,customIndex)
 assert(not p.page.preview.item and p.page.caption.text=="Preview unavailable")
 p.page.action:DoClick()
 assert(status(p.wear)=="Unavailable" and not p.page.action.enabled and #sent==count and not p.selected)
@@ -523,11 +556,13 @@ p.page.action:DoClick()
 assert(sent[#sent]=="3,165,14")
 reply("",15,80,{},{[165]=true})
 p.categories[5]:DoClick()
-assert(p.rows[6].item.id==24 and p.rows[6].swatch.children[1].text=="[MR HIGGLESWORTH]")
-p.rows[6].action:DoClick()
+for i,price in ipairs({10,25,35,40,50,60,100}) do assert(p.rows[i].item.price==price) end
+local tag=rowByID(p,24)
+assert(tag.swatch.children[1].text=="[MR HIGGLESWORTH]")
+tag.action:DoClick()
 assert(p.selected.id==24 and p.status.text:find("MR HIGGLESWORTH"))
 p.cancel:DoClick()
-local tracker=p.rows[7]
+local tracker=rowByID(p,190)
 assert(tracker.item.id==190 and tracker.swatch.children[1].text=="[Tracker]")
 tracker.action:DoClick()
 assert(p.selected.id==190 and p.status.text:find("35 GPoints"))
@@ -536,8 +571,8 @@ assert(sent[#sent]=="1,190,15")
 reply("",16,45,{tag=190},{[165]=true,[190]=true})
 assert(tracker.price.text=="Equipped")
 p.categories[1]:DoClick()
-assert(p.rows[7].item.id==101 and p.rows[7].icon.image=="icon16/bug.png")
-assert(gm.PHShop.badges[101]==p.rows[7].item and not gm.PHShop.badges[7])
+assert(p.rows[2].item.id==101 and p.rows[2].icon.image=="icon16/bug.png")
+assert(gm.PHShop.badges[101]==p.rows[2].item and not gm.PHShop.badges[7])
 p.categories[3]:DoClick()
 local sound=p.rows[6]
 count=#sent

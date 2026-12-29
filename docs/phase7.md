@@ -1,5 +1,7 @@
 # Phase 7 performance checks
 
+For the multiplayer listen tests below, install [hunter_listen.lua](../tests/support/hunter_listen.lua) in `garrysmod/lua/autorun/server/`. It adds one Hunter bot after the host picks Props. Use one client fixture at a time in `garrysmod/lua/autorun/` with its matching marker. Remove the helper with the other test files when finished.
+
 ## 7.1 Baseline
 
 The comparison uses the movement files from `423fe74` and the same local release candidate on both sides. Only [sh_hulls.lua](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_hulls.lua) and [rotation_lock.lua](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/rotation_lock.lua) change between runs. The game copies use the 19 stock sounds, no Workshop mounts and no LAN data.
