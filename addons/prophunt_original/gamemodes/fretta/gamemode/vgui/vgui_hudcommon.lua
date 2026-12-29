@@ -68,9 +68,18 @@ function PANEL:GetColorFromFunction()
 	return self:m_ColorFunction()
 end
 
+local function updateColor( label )
+	local col = label:GetColorFromFunction()
+	-- Team colors can change in place.
+	if label.lastR == col.r and label.lastG == col.g and label.lastB == col.b and label.lastA == col.a then return end
+	label.lastR, label.lastG, label.lastB, label.lastA = col.r, col.g, col.b, col.a
+	label:SetTextColor( col )
+end
+
 function PANEL:Think()
-	self:SetTextColor( self:GetColorFromFunction() )
-	self:SetText( self:GetTextValueFromFunction() )
+	updateColor( self )
+	local text = self:GetTextValueFromFunction()
+	if self:GetText() ~= text then self:SetText( text ) end
 end
 
 derma.DefineControl( "DHudUpdater", "A HUD Element", PANEL, "DHudElement" )
@@ -90,18 +99,13 @@ function PANEL:Think()
 
 	if ( !self.m_ValueFunction ) then return end
 	
-	self:SetTextColor( self:GetColorFromFunction() )
-	
-	local EndTime = self:m_ValueFunction()
-	if ( EndTime == -1 ) then return end
-	
-	if ( !EndTime || EndTime < CurTime() ) then 
-		self:SetText( "00:00" )
-		return
-	end
-	
-	local Time = util.ToMinutesSeconds( EndTime - CurTime() )
-	self:SetText( Time )
+	updateColor( self )
+	local deadline = self:m_ValueFunction()
+	if deadline == -1 then return end
+	local seconds = deadline and math.max( 0, math.floor( deadline - CurTime() ) ) or 0
+	if self.lastSeconds == seconds then return end
+	self.lastSeconds = seconds
+	self:SetText( util.ToMinutesSeconds( seconds ) )
 
 end
 

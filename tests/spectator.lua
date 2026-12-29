@@ -66,7 +66,10 @@ do
     code=code:gsub("!=","~="):gsub("!([%a_(])","not %1"):gsub("&&"," and "):gsub("||"," or ")
     assert(load(code,"@"..path,"t",env))()
     function me:GetNWString(_,default) return default end
-    function me:GetNWFloat(_,default) return default end
+    function me:GetNWFloat(key,default)
+        assert(key=="RespawnTime" and not self.alive and self.id~=S,"unnecessary respawn lookup")
+        return self.respawn or default
+    end
 end
 assert(loadfile("addons/prophunt_original/gamemodes/fretta/gamemode/cl_deathnotice.lua","t",env))()
 assert(loadfile(file,"t",env))()
@@ -94,6 +97,23 @@ local function check(visible,elapsed)
     assert(math.abs(p.x*2+p.w-(w-64))<=1 and (p.x+32>=220 or p.y+32>=52),"off center or covers release notice")
     return table.concat({p.title.text,p.team.text,p.mode.text,p.status.text,p.controls.text}," "):lower()
 end
+
+-- Only dead players outside the spectator team track a respawn deadline.
+me.respawn=now+1
+me.id=H
+gm:OnHUDUpdated()
+assert(not gm:HUDNeedsUpdate())
+me.id,me.alive=S,false
+gm:OnHUDUpdated()
+assert(not gm:HUDNeedsUpdate())
+me.id=H
+gm:OnHUDUpdated()
+assert(not gm:HUDNeedsUpdate(),"pending respawn rebuilt the HUD")
+now=me.respawn
+assert(gm:HUDNeedsUpdate(),"respawn deadline expired without updating the HUD")
+gm:OnHUDUpdated()
+assert(not gm:HUDNeedsUpdate(),"expired respawn kept rebuilding the HUD")
+me.id,me.alive,me.respawn=S,true,nil
 
 -- Spectator team observers may be alive and follow either side.
 me.mode=env.OBS_MODE_CHASE

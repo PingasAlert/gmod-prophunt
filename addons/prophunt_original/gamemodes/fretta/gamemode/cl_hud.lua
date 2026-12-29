@@ -24,23 +24,28 @@ function GM:AddHUDItem( item, pos, parent )
 	g_FrettaHUD:AddItem( item, parent, pos )
 end
 
+local function waitingForSpawn( pl )
+	return not Alive and Team ~= TEAM_SPECTATOR and pl:GetNWFloat( "RespawnTime", 0 ) > CurTime()
+end
+
 function GM:HUDNeedsUpdate()
 
-	if ( !IsValid( LocalPlayer() ) ) then return false end
+	local pl = LocalPlayer()
+	if ( !IsValid( pl ) ) then return false end
 
-	if ( Class != LocalPlayer():GetNWString( "Class", "Default" ) ) then return true end
-	if ( Alive != LocalPlayer():Alive() ) then return true end
-	if ( Team != LocalPlayer():Team() ) then return true end
-	if ( WaitingToRespawn != ( (LocalPlayer():GetNWFloat( "RespawnTime", 0 ) > CurTime()) && LocalPlayer():Team() != TEAM_SPECTATOR && !LocalPlayer():Alive()) ) then return true end
+	if ( Class != pl:GetNWString( "Class", "Default" ) ) then return true end
+	if ( Alive != pl:Alive() ) then return true end
+	if ( Team != pl:Team() ) then return true end
+	if ( WaitingToRespawn != waitingForSpawn( pl ) ) then return true end
 	if ( InRound != GetGlobalBool( "InRound", false ) ) then return true end
 	if ( RoundResult != GetGlobalInt( "RoundResult", 0 ) ) then return true end
 	if ( RoundWinner != GetGlobalEntity( "RoundWinner", nil ) ) then return true end
-	if ( IsObserver != LocalPlayer():IsObserver() ) then return true end
+	if ( IsObserver != pl:IsObserver() ) then return true end
 	-- A live observer panel follows the camera itself. Keep the round bar
 	-- and its measured labels in place while switching targets or views.
 	if ( !IsValid( g_FrettaHUD ) || !g_FrettaHUD.TracksObserverView ) then
-		if ( ObserveMode != LocalPlayer():GetObserverMode() ) then return true end
-		if ( ObserveTarget != LocalPlayer():GetObserverTarget() ) then return true end
+		if ( ObserveMode != pl:GetObserverMode() ) then return true end
+		if ( ObserveTarget != pl:GetObserverTarget() ) then return true end
 	end
 	if ( InVote != GAMEMODE:InGamemodeVote() ) then return true end
 	if ( VotePending != votePending() ) then return true end
@@ -49,16 +54,17 @@ function GM:HUDNeedsUpdate()
 end
 
 function GM:OnHUDUpdated()
-	Class = LocalPlayer():GetNWString( "Class", "Default" )
-	Alive = LocalPlayer():Alive()
-	Team = LocalPlayer():Team()
-	WaitingToRespawn = (LocalPlayer():GetNWFloat( "RespawnTime", 0 ) > CurTime()) && LocalPlayer():Team() != TEAM_SPECTATOR && !Alive
+	local pl = LocalPlayer()
+	Class = pl:GetNWString( "Class", "Default" )
+	Alive = pl:Alive()
+	Team = pl:Team()
+	WaitingToRespawn = waitingForSpawn( pl )
 	InRound = GetGlobalBool( "InRound", false )
 	RoundResult = GetGlobalInt( "RoundResult", 0 )
 	RoundWinner = GetGlobalEntity( "RoundWinner", nil )
-	IsObserver = LocalPlayer():IsObserver()
-	ObserveMode = LocalPlayer():GetObserverMode()
-	ObserveTarget = LocalPlayer():GetObserverTarget()
+	IsObserver = pl:IsObserver()
+	ObserveMode = pl:GetObserverMode()
+	ObserveTarget = pl:GetObserverTarget()
 	InVote = GAMEMODE:InGamemodeVote()
 	VotePending = votePending()
 end

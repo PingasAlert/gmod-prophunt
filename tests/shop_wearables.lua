@@ -1,14 +1,17 @@
 -- Exercise the production draw hooks without a renderer or a live server.
+-- Pass --benchmark to report operation counts for comparison with older builds.
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S, eye = 1, 2, 1002, 4
 local gm, hooks, players, models = {}, {}, {}, {}
 function gm:FeatureEnabled(name) assert(name=="cosmetics") return not self.disabled end
 local now, round, active, ended, result = 1, 1, true, false, 0
 local viewer, beam, material, draws = nil, nil, nil, 0
+local networkReads = 0
 local vec = {}
 local function vector(x,y,z) return setmetatable({x=x, y=y, z=z}, vec) end
 vec.__index = vec
 function vec.__add(a,b) return vector(a.x+b.x, a.y+b.y, a.z+b.z) end
+function vec:Set(v) self.x,self.y,self.z=v.x,v.y,v.z end
 function vec:DistToSqr(b) return (self.x-b.x)^2 + (self.y-b.y)^2 + (self.z-b.z)^2 end
 
 local env = setmetatable({
@@ -38,8 +41,8 @@ function env.ClientsideModel(name, group)
     function m:DrawShadow(b) self.shadow=b end
     function m:SetModelScale(s) self.scale=s end
     function m:GetModelBounds() return vector(-10,-12,-16),vector(10,12,16) end
-    function m:SetPos(v) self.pos=v end
-    function m:SetAngles(v) self.angles=v end
+    function m:SetPos(v) self.pos=vector(v.x,v.y,v.z) end
+    function m:SetAngles(v) self.angles=vector(v.x,v.y,v.z) end
     function m:SetupBones() self.ready=true end
     function m:DrawModel()
         assert(self.hidden and self.shadow==false and self.ready and not self.removed)
@@ -61,13 +64,14 @@ local function actor(side)
     function pl:GetObserverMode() return self.mode end
     function pl:GetObserverTarget() return self.target end
     function pl:GetNWInt(name)
+        networkReads=networkReads+1
         assert(self.side~=P or self==viewer, "sampled someone else's Prop")
         if name=="PH_ShopTrail" then return self.trail end
         assert(name=="PH_ShopHat" and self.side==H)
         return self.hat
     end
     function pl:GetPos() return vector(self.x,0,10) end
-    function pl:GetAngles() return vector(37,85,0) end
+    function pl:GetAngles() return vector(37,self.yaw or 85,0) end
     function pl:LookupBone(name) assert(name=="ValveBiped.Bip01_Head1") return 4 end
     function pl:GetBoneMatrix(id)
         assert(id==4)
@@ -210,6 +214,48 @@ for i=1,240 do
 end
 assert(scans>0 and colors==1 and lookups==0, "unexpected work for unassigned cosmetics")
 
+-- Identical released rounds, first without equipment, then with a local
+-- trail and eight Hunters sharing a hat. Count work separately from draws.
+do
+    local items, makeVector, makeAngle, add = gm.PHShop.items, env.Vector, env.Angle, vec.__add
+    local reads, teams, vectors, angles
+    gm.PHShop.items=setmetatable({}, {__index=function(_,id) reads=reads+1 return items[id] end})
+    env.Vector=function(...) vectors=vectors+1 return makeVector(...) end
+    vec.__add=function(...) vectors=vectors+1 return add(...) end
+    env.Angle=function(...) angles=angles+1 return makeAngle(...) end
+    for _,pl in ipairs(players) do
+        function pl:Team() teams=teams+1 return self.side end
+    end
+    for _,equipped in ipairs({false,true}) do
+        reads,teams,vectors,angles,networkReads=0,0,0,0,0
+        viewer.trail=equipped and 7 or 0
+        for j=9,16 do players[j].hat=equipped and 14 or 0 end
+        for i=1,240 do
+            move(viewer,2,1/120)
+            assert((beam~=nil)==(equipped and i>1))
+            if beam then assert(beam[#beam].pos.x==viewer.x and beam[#beam].pos.z==34) end
+            for j=9,16 do
+                players[j].x,players[j].yaw=j+i,j-i
+                assert(hat(players[j])==equipped)
+                if equipped then
+                    local model=models[#models]
+                    assert(model.pos.x==j+i and model.pos.z==62+cone.height and model.angles.y==j-i)
+                end
+            end
+        end
+        assert(networkReads==240*17, "missed a gear update or read a remote Prop's cosmetics")
+        if arg and arg[1]=="--benchmark" then
+            print(("Wearables (%s)  catalog reads %d  team calls %d  extra vectors %d  extra angles %d")
+                :format(equipped and "equipped" or "unequipped",reads,teams,vectors,angles))
+        else
+            assert(reads==(equipped and 240*9 or 0) and teams==240*24)
+            assert(vectors==0 and angles==0, "temporary transforms allocated while drawing")
+        end
+    end
+    gm.PHShop.items,env.Vector,env.Angle,vec.__add=items,makeVector,makeAngle,add
+    hooks.PreCleanupMap()
+end
+
 -- A static rig and a private hat share the world placement logic. Calling
 -- the shop should never call any mutator on the local player or world hat.
 local open, hint, chosen = false, nil, "police"
@@ -263,6 +309,8 @@ assert(rig~=hunter and rig.path==combine and rig.skin==2 and rig.groups[0]==2 an
 assert(rig:GetPlayerColor().x==0.2)
 assert(hint=="" and preview.focus.z>=62 and preview.camera.x>0 and preview:PreDrawModel())
 preview:PostDrawModel(rig)
+preview:PostDrawModel(rig)
+assert(preview.head.z==62, "repeated draws changed the preview's head position")
 assert(hat1.pos.z==62+cone.height and hat1.scale==cone.scale and hat1.angles.y==85)
 open=false
 assert(not preview:PreDrawModel(),"preview drew during a tab transition")

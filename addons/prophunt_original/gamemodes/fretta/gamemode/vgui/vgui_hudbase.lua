@@ -1,4 +1,6 @@
 local PANEL = {}
+local white = Color( 255, 255, 255 )
+local background = Color( 0, 0, 0, 100 )
 
 surface.CreateLegacyFont( "Trebuchet MS", 32, 800, true, false, "FHUDElement" )
 
@@ -25,7 +27,7 @@ function PANEL:GetPadding()
 end
 
 function PANEL:GetDefaultTextColor()
-	return Color( 255, 255, 255, 255 )
+	return white
 end
 
 function PANEL:GetTextLabelColor()
@@ -36,10 +38,15 @@ function PANEL:GetTextLabelFont()
 	return "HudSelectionText"
 end
 
+-- A resized label changes its bar's width. A resized bar needs recentering.
+function PANEL:OnSizeChanged()
+	if self.m_bPartOfBar or self.HUDPos then self:InvalidateParent() end
+end
+
 function PANEL:Paint()
 
 	if ( !self.m_bPartOfBar ) then
-		draw.RoundedBox( 4, 0, 0, self:GetWide(), self:GetTall(), Color( 0, 0, 0, 100 ) )
+		draw.RoundedBox( 4, 0, 0, self:GetWide(), self:GetTall(), background )
 	end
 
 end

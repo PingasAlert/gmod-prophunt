@@ -136,7 +136,7 @@ function PANEL:PositionItem( item )
 end
 
 function PANEL:Think()
-	self:InvalidateLayout()
+	if self.screenW ~= ScrW() or self.screenH ~= ScrH() then self:InvalidateLayout() end
 end
 
 /*---------------------------------------------------------
@@ -144,9 +144,9 @@ end
 ---------------------------------------------------------*/
 function PANEL:PerformLayout()
 
+	self.screenW, self.screenH = ScrW(), ScrH()
 	self:SetPos( 32, 32 )
-	self:SetWide( ScrW() - 64 )
-	self:SetTall( ScrH() - 64 )
+	self:SetSize( self.screenW - 64, self.screenH - 64 )
 
 	for k, item in pairs( self.Items ) do
 		item.Positioned = false

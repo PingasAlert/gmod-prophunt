@@ -1,4 +1,5 @@
 -- Lua 5.4. Exercise the notices without changing Fretta's info bar.
+-- Use --benchmark to compare older builds without enforcing new query limits.
 local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_round_hud.lua"
 local gm, hooks, panels = {}, {}, {}
 local flags={}
@@ -192,7 +193,11 @@ check(43.75)
 inRound=true
 
 -- Refreshing Lua can happen without InitPostEntity being called again.
+-- A Think can run on 7.3 panels with the same messages before OnReloaded.
+check(51,"K to exit orbit",auto,manual)
+for _,panel in pairs(gm.PHHUDNotices) do panel.noticeWidth=nil end
 reload()
+check(51,"K to exit orbit",auto,manual)
 hooks.OnReloaded()
 check(51,"K to exit orbit",auto,manual)
 hooks.InitPostEntity()
@@ -214,6 +219,10 @@ for _,res in ipairs(dofile("tests/support/display_sizes.lua")) do
 end
 flags.dice,flags.orbit,flags.taunts=false,false,false
 check(44,ready)
+flags.orbit=true
+check(44,ready,orbit)
+flags.orbit,flags.taunts=false,true
+check(44,ready,auto,manual)
 flags={}
 gm.ScoreboardVisible=true
 check(44)
@@ -239,4 +248,62 @@ sendDice(6,0,0,114)
 check(54)
 sendDice(6,15,66,114)
 check(54)
+
+-- Measure the real Think callback over two seconds at 120 Hz. Warm up the
+-- panels before counting so layout reads reflect only changes to the labels.
+local benchmark=arg and arg[1]=="--benchmark"
+local reads={}
+local function count(obj,key,group)
+    local original=obj[key]
+    obj[key]=function(...)
+        reads[group]=(reads[group] or 0)+1
+        return original(...)
+    end
+end
+count(env,"CurTime","time")
+count(env,"GetGlobalInt","round")
+for _,key in ipairs({"Team","Alive","IsObserver"}) do count(pl,key,"player") end
+for _,key in ipairs({"ScrW","ScrH"}) do count(env,key,"screen") end
+count(ui,"GetWide","width")
+count(ui,"SetText","text")
+count(ui,"SetPos","position")
+local function sample(name)
+    now=54
+    hooks.Think()
+    reads={}
+    for i=1,240 do
+        now=54+i/120
+        hooks.Think()
+    end
+    if benchmark then
+        print(("%s (240 frames) time=%d player=%d round=%d screen=%d width=%d text=%d position=%d")
+            :format(name,reads.time or 0,reads.player or 0,reads.round or 0,reads.screen or 0,
+                reads.width or 0,reads.text or 0,reads.position or 0))
+    else
+        assert(reads.time==240 and not reads.position)
+    end
+end
+gm.PHDiceState=nil
+pl.team,pl.PHOrbit=2,{}
+sendClock(round,90,60)
+sample("Orbit and taunts")
+if not benchmark then
+    assert(reads.player==720 and reads.screen==480 and reads.round==240,"repeated notice state checks")
+    assert(reads.text==4 and reads.width==4,"only measure labels when their seconds change")
+end
+check(56,orbit,"Auto taunt in 00:34","Manual taunt in 00:04")
+pl.PHOrbit=nil
+sample("Taunts only")
+check(56,"Auto taunt in 00:34","Manual taunt in 00:04")
+sendClock(round,52,52)
+sample("Expired taunts")
+if not benchmark then
+    assert(not reads.player and not reads.round and not reads.screen and not reads.width and not reads.text,
+        "expired notices should skip eligibility and layout")
+end
+check(56)
+pl.team,gm.PHTauntClock=1,nil
+sample("Hunter")
+if not benchmark then assert(not reads.player and not reads.screen,"Hunter without any Prop notices") end
+check(56)
 print("PASS original info bar, Derma notices, release, TAB, orbit, taunt deadlines, dice, eligibility and reload")

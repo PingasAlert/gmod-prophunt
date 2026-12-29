@@ -117,3 +117,39 @@ The [listen-server fixture](../tests/support/selector_listen.lua) supplies a det
 Each row covers 21 repetitions on the same PC at 1280×720 after the first search. The timer covers text changes and filtering from `c` through `crate`. It excludes clearing the query, first-time sorting, preview rendering and network latency.
 
 To repeat, use the [client launch options](phase6.md#repeat-the-client-test) with a disposable `gm_construct` listen server. Install only the selector fixture in `garrysmod/lua/autorun/` and write `run` without a newline to `garrysmod/data/prop_hunt_selector_test.txt`. Leave the controls alone until `[PH73] DONE`. Check for eight passes, the timing line and no failures or Lua errors. Remove the fixture and marker when finished.
+
+## 7.4 HUD and cosmetics
+
+Fretta now lays out the HUD when the screen or a child changes size. The team, round and timer still check their values each frame. The timer formats only changed whole seconds, and the bar keeps its original fonts, padding and bottom alignment. Only dead players outside the spectator team need a respawn deadline.
+
+### In-game measurements
+
+The [render fixture](../tests/support/render_listen.lua) counted calls to the live HUD's `PerformLayout` and the three bottom labels' `SetText` methods for 2.5 seconds as an unequipped Prop. Both builds kept the bar centered at the same size for each resolution.
+
+| Build | Resolution | Bar size | Frames | Full layouts | Label writes |
+| --- | --- | --- | ---: | ---: | ---: |
+| 7.3 (`4f07d13`) | 1280×720 | 263×48 | 457 | 457 | 1,371 |
+| 7.4 | 1280×720 | 263×48 | 460 | 0 | 2 |
+| 7.3 (`4f07d13`) | 1920×1080 | 306×48 | 445 | 445 | 1,335 |
+| 7.4 | 1920×1080 | 306×48 | 457 | 0 | 2 |
+
+The two writes updated the timer. Separate checks widened the round from 9 to 10, rolled the timer from 01:00 to 00:59, paused it with `-1` and restored live values. The fixture also checked trail rendering during movement, removal on unequip and the traffic cone's height on the shop preview model.
+
+To repeat, follow the [client launch instructions](phase6.md#repeat-the-client-test) with a fresh disposable client, default cosmetics and no equipped trail. Install only `render_listen.lua` in `garrysmod/lua/autorun/` and write `run` without a newline to `garrysmod/data/prop_hunt_render_test.txt`. Leave the controls alone until `[PH74] DONE`. Expect ten passes and no Lua errors. Remove the fixture and marker when finished.
+
+### Lua operation counts
+
+Run `lua tests/round_hud.lua --benchmark` and `lua tests/shop_wearables.lua --benchmark` from the repository root. For the baseline, run the same test scripts by absolute path with the 7.3 checkout as the working directory. Each workload covers 240 frames at a simulated 120 Hz.
+
+| Workload | Operation | 7.3 | 7.4 |
+| --- | --- | ---: | ---: |
+| Orbit and both taunt clocks | Width reads | 724 | 4 |
+| Orbit and both taunt clocks | Screen dimension reads | 1,200 | 480 |
+| Expired taunts, orbit off | Team, alive and observer checks for notices | 960 | 0 |
+| All slots empty | Catalog lookups | 4,080 | 0 |
+| Local trail and eight Hunter hats | Catalog lookups | 4,080 | 2,160 |
+| Local trail and eight Hunter hats | Temporary vectors and angles | 6,240 | 0 |
+
+The cosmetic test simulates eight Props and eight released Hunters. Both cases still read 4,080 local networked values so equipment changes take effect immediately. Other Props' gear stays private. The transform count covers Lua constructors and vector additions inside the draw hooks. It excludes engine return values and two reusable hat transforms created at load.
+
+The six client files grew by 1,396 bytes in total. These measurements show work avoided in specific hooks. They do not establish an overall FPS gain or replace a multiplayer playtest.

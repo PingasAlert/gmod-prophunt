@@ -219,7 +219,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 7.1 [Record repeatable baselines](docs/phase7.md#71-baseline). Measure the package, client frame times, menu traffic, selector work and server movement hooks.
 - [x] 7.2 [Reduce redundant disguise updates](docs/phase7.md#72-prop-movement-and-rotation). Keep late movement, rotation locks, hit detection and blocked turns working.
 - [x] 7.3 [Optimize Prop Selector search and sorting](docs/phase7.md#73-prop-selector). Reuse titles and sort order within an offer. Verify filtered IDs and recycled previews in Garry's Mod.
-- [ ] 7.4 Profile HUD and cosmetic rendering, including unequipped players.
+- [x] 7.4 [Profile HUD and cosmetic rendering](docs/phase7.md#74-hud-and-cosmetics). Skip unchanged layouts and empty cosmetic slots. Verify the round bar, trails and hat placement in Garry's Mod.
 - [ ] 7.5 Review remaining server work and network traffic under load.
 - [ ] 7.6 Consolidate duplicated Lua where it simplifies maintenance or reduces measured cost.
 - [ ] 7.7 Compare package sizes and image quality while retaining all 32 backgrounds.

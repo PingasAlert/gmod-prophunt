@@ -49,12 +49,14 @@ local function trailFor(pl, viewer, hunters)
     elseif not hunters or side ~= TEAM_HUNTERS then
         return
     end
-    local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopTrail", 0)]
+    local id = pl:GetNWInt("PH_ShopTrail", 0)
+    if id == 0 then return end
+    local item = GAMEMODE.PHShop.items[id]
     if not item or item.missing or item.slot ~= "trail" or not alive(pl) then return end
-    if side == TEAM_PROPS or visibleHunter(pl, viewer) then return item end
+    if side == TEAM_PROPS or visibleHunter(pl, viewer) then return item, side end
 end
 
-local function drawTrail(pl, item, round, now)
+local function drawTrail(pl, item, side, round, now)
     local mat = materials[item.material]
     if not mat then
         mat = Material(item.material)
@@ -65,14 +67,15 @@ local function drawTrail(pl, item, round, now)
     -- The local disguise uses the predicted feet too. Networked ph_prop
     -- positions lag behind them and the model's origin can be off-centre.
     local height = math.Clamp((pl.PHHullHeight or 72) * 0.4, 2, 24)
-    local point = pl:GetPos() + Vector(0, 0, height)
+    local point = pl:GetPos()
+    point.z = point.z + height
     local trail = trails[pl]
     local last = trail and trail[#trail]
     local distance = last and point:DistToSqr(last.pos)
-    if not last or trail.item ~= item or trail.side ~= pl:Team() or trail.round ~= round
+    if not last or trail.item ~= item or trail.side ~= side or trail.round ~= round
         or trail.height ~= height or now < trail.seen or now - trail.seen > 0.2 or distance > 96*96 then
         local rgb = item.rgb
-        trails[pl] = {item=item, side=pl:Team(), round=round, height=height, seen=now,
+        trails[pl] = {item=item, side=side, round=round, height=height, seen=now,
             color=Color(rgb[1], rgb[2], rgb[3], 220), {pos=point, time=now}}
         return
     end
@@ -117,13 +120,13 @@ hook.Add("PostDrawTranslucentRenderables", "PH_ShopTrails", function(depth, skyb
     -- During hiding only the viewer's own Prop can have a visible trail.
     if not hunters then
         for pl in pairs(trails) do if pl ~= viewer then trails[pl] = nil end end
-        local item = trailFor(viewer, viewer, false)
-        if item then drawTrail(viewer, item, round, now) else trails[viewer] = nil end
+        local item, side = trailFor(viewer, viewer, false)
+        if item then drawTrail(viewer, item, side, round, now) else trails[viewer] = nil end
         return
     end
     for _, pl in player.Iterator() do
-        local item = trailFor(pl, viewer, hunters)
-        if item then drawTrail(pl, item, round, now) else trails[pl] = nil end
+        local item, side = trailFor(pl, viewer, hunters)
+        if item then drawTrail(pl, item, side, round, now) else trails[pl] = nil end
     end
 end)
 
@@ -142,9 +145,14 @@ local function makeHat(item)
     return model
 end
 
+-- The engine copies both transforms. Keep the preview's cached head intact.
+local hatPos, hatYaw = Vector(0, 0, 0), Angle(0, 0, 0)
 local function drawHat(model, rig, head, item)
-    model:SetPos(head + Vector(0, 0, item.height))
-    model:SetAngles(Angle(0, rig:GetAngles().y, 0))
+    hatPos:Set(head)
+    hatPos.z = head.z + item.height
+    hatYaw.y = rig:GetAngles().y
+    model:SetPos(hatPos)
+    model:SetAngles(hatYaw)
     model:SetupBones()
     model:DrawModel()
 end
@@ -153,7 +161,9 @@ end
 hook.Add("PostPlayerDraw", "PH_ShopHats", function(pl, flags)
     if flags and bit.band(flags, STUDIO_SHADOWDEPTHTEXTURE + STUDIO_SSAODEPTHTEXTURE) ~= 0 then return end
     if not IsValid(pl) or pl:Team() ~= TEAM_HUNTERS then return end
-    local item = GAMEMODE.PHShop.items[pl:GetNWInt("PH_ShopHat", 0)]
+    local id = pl:GetNWInt("PH_ShopHat", 0)
+    if id == 0 then return end
+    local item = GAMEMODE.PHShop.items[id]
     if not item or item.missing or item.slot ~= "hat" then return end
     local viewer = LocalPlayer()
     if not IsValid(viewer) or not alive(pl) or not visibleHunter(pl, viewer)

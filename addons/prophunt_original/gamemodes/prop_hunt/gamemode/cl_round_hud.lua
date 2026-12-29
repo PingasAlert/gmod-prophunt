@@ -44,20 +44,22 @@ end
 hook.Add("InitPostEntity", "PH_HUDNotices", setup)
 hook.Add("OnReloaded", "PH_HUDNotices", setup)
 
-local function show(panel, image, message, x, y)
+local function show(panel, image, message, x, y, align)
     if panel.image ~= image then
         panel.icon:SetImage(image)
         panel.image = image
     end
-    if panel.message ~= message then
+    -- A Lua refresh can leave a live notice from before widths were cached.
+    if panel.message ~= message or not panel.noticeWidth then
         panel.message = message
         panel.label:SetText(message)
         panel.label:SizeToContentsX()
         panel.label:SetTall(noticeHeight)
-        panel:SetSize(panel.label:GetWide() + 48, noticeHeight)
+        panel.noticeWidth = panel.label:GetWide() + 48
+        panel:SetSize(panel.noticeWidth, noticeHeight)
     end
-    if x == "right" then x = ScrW() - panel:GetWide() - 20 end
-    x = x or math.floor((ScrW() - panel:GetWide()) / 2)
+    if align == "right" then x = x - panel.noticeWidth end
+    if align == "center" then x = math.floor(x - panel.noticeWidth / 2) end
     if panel.x ~= x or panel.y ~= y then panel:SetPos(x, y) end
     if not panel:IsVisible() then panel:SetVisible(true) end
 end
@@ -66,8 +68,8 @@ local function hide(panel)
     if panel:IsVisible() then panel:SetVisible(false) end
 end
 
-local function updateRelease(panel)
-    local remaining = GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME - CurTime()
+local function updateRelease(panel, now)
+    local remaining = GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME - now
     if remaining > 0 then
         local seconds = math.ceil(remaining)
         if panel.seconds ~= seconds then
@@ -93,22 +95,18 @@ local function updateDice(panel, pl, release)
     show(panel, effect.good and "icon16/add.png" or "icon16/delete.png", panel.countdown, 20, y)
 end
 
-local function updateOrbit(panel, pl)
-    if not GAMEMODE:FeatureEnabled("orbit") or pl:Team() ~= TEAM_PROPS or not pl.PHOrbit or not pl:Alive() or pl:IsObserver() then
-        hide(panel)
-        return
-    end
+local function showOrbit(panel, w, h)
     local key = input.LookupBinding("+attack2") or "secondary attack"
     if panel.binding ~= key then
         panel.binding = key
         local action = string.lower(key) == "mouse2" and "Right-click" or string.upper(key)
         panel.hint = action .. " to exit orbit"
     end
-    show(panel, "icon16/arrow_rotate_clockwise.png", panel.hint, nil, ScrH() - 106 - noticeHeight / 2)
+    show(panel, "icon16/arrow_rotate_clockwise.png", panel.hint, w / 2, h - 106 - noticeHeight / 2, "center")
 end
 
-local function tauntCountdown(panel, deadline, icon, prefix, y)
-    local seconds = math.ceil(deadline - CurTime())
+local function tauntCountdown(panel, remaining, icon, prefix, x, y)
+    local seconds = math.ceil(remaining)
     if seconds <= 0 then
         hide(panel)
         return y
@@ -117,21 +115,35 @@ local function tauntCountdown(panel, deadline, icon, prefix, y)
         panel.seconds = seconds
         panel.countdown = prefix .. util.ToMinutesSeconds(seconds)
     end
-    show(panel, icon, panel.countdown, "right", y)
+    show(panel, icon, panel.countdown, x, y, "right")
     return y - noticeHeight - 6
 end
 
-local function updateTaunts(notices, pl)
+local function updatePropNotices(notices, pl, now)
+    local orbit = pl.PHOrbit and GAMEMODE:FeatureEnabled("orbit")
     local clock = GAMEMODE.PHTauntClock
-    if not GAMEMODE:FeatureEnabled("taunts") or not clock or clock.round ~= GetGlobalInt("RoundNumber", 0)
+    -- Skip expired clocks without discarding packets for a future round.
+    if clock and ((clock.auto <= now and clock.manual <= now)
+        or not GAMEMODE:FeatureEnabled("taunts") or clock.round ~= GetGlobalInt("RoundNumber", 0)) then
+        clock = nil
+    end
+    if (not orbit and not clock)
         or pl:Team() ~= TEAM_PROPS or not pl:Alive() or pl:IsObserver() then
+        hide(notices.orbit)
+        hide(notices.auto)
+        hide(notices.manual)
+        return
+    end
+    local w, h = ScrW(), ScrH()
+    if orbit then showOrbit(notices.orbit, w, h) else hide(notices.orbit) end
+    if not clock then
         hide(notices.auto)
         hide(notices.manual)
         return
     end
     -- Keep both rows above the orbit hint even at 640x480.
-    local y = tauntCountdown(notices.manual, clock.manual, "icon16/sound.png", "Manual taunt in ", ScrH() - 160)
-    tauntCountdown(notices.auto, clock.auto, "icon16/time.png", "Auto taunt in ", y)
+    local y = tauntCountdown(notices.manual, clock.manual - now, "icon16/sound.png", "Manual taunt in ", w - 20, h - 160)
+    tauntCountdown(notices.auto, clock.auto - now, "icon16/time.png", "Auto taunt in ", w - 20, y)
 end
 
 hook.Add("Think", "PH_HUDNotices", function()
@@ -148,8 +160,8 @@ hook.Add("Think", "PH_HUDNotices", function()
         hide(notices.dice)
         return
     end
-    updateRelease(notices.release)
+    local now = CurTime()
+    updateRelease(notices.release, now)
     updateDice(notices.dice, pl, notices.release)
-    updateOrbit(notices.orbit, pl)
-    updateTaunts(notices, pl)
+    updatePropNotices(notices, pl, now)
 end)
