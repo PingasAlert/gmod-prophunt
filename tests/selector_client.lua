@@ -402,6 +402,37 @@ round=round+1 hooks.Think()
 assert(not find("DFrame") and #sent==before,"new round invalidates the previous offer")
 print("PASS remapped selector shortcut, focus, filters, sorting, details, IDs, zero uses and role/round changes")
 
+-- Name/HP ties use the original ID, including after the 16-bit rollover.
+-- A new offer can reuse the same ID and model with a different name.
+do
+    local previous=models
+    local function entry(id,name,hp,material)
+        return {id=id,name=name,model="models/box.mdl",health=hp,
+            material=material,weight="1 lb",lore="Storage"}
+    end
+    models={entry(65535,"Map Prop: Box",10,"Wood"),entry(1,"Prop: BOX",10,"Metal"),
+        entry(2,"Box",15,"Wood"),entry(3,"100% Steel",10,"Metal")}
+    frame=show(2)
+    choose(frame.sort,2) order(3,1,2,65535)
+    filter(frame,"  MAP PROP:  ") order(65535)
+    filter(frame,"%") order(3)
+    filter(frame,"[") order()
+    choose(frame.sort,4)
+    filter(frame,"") order(2,3,1,65535)
+    choose(frame.material,3) order(2,65535)
+    choose(frame.sort,3) order(65535,2)
+    choose(frame.material,1) order(3,1,65535,2)
+    choose(frame.sort,1) order(65535,1,2,3)
+    assert(models[1].name=="Map Prop: Box" and models[2].name=="Prop: BOX")
+    models[1].name="Map Prop: Suitcase"
+    frame=show(2)
+    filter(frame,"suitcase") order(65535)
+    assert(find("DLabel","suitcase") and not find("DLabel","map prop:"))
+    filter(frame,"map prop: box") order()
+    models=previous
+    print("PASS selector ties, literal search, widening, source prefixes and reopened offers")
+end
+
 -- Simulate a large map and a small screen. Only the visible rows and a small
 -- buffer should need previews, regardless of how far we scroll.
 for i=1,300 do
@@ -430,13 +461,21 @@ if required["--benchmark"] then
     for _,query in ipairs({"c","cr","cra","crat","crate"}) do
         filter(frame,query)
     end
+    local typedNames,typedComparisons=names,comparisons
+    choose(frame.material,4) -- Wood
+    filter(frame,"crate 219")
+    order(1219)
+    choose(frame.material,1)
+    filter(frame,"crate")
     debug.sethook(previous,mask,count)
     env.table=nil
-    assert(#models==303 and setupNames>0,"check selector fixture and displayName instrumentation")
+    assert(#models==303 and setupComparisons>0,"check selector fixture and sort instrumentation")
+    assert(setupNames==#models,"each prop title should be formatted once")
+    assert(names==setupNames and comparisons==setupComparisons,"search or material changes repeated sort work")
     print(("303 props, open + Name sort: %d displayName calls, %d comparisons")
         :format(setupNames,setupComparisons))
     print(("Type 'crate' in 5 steps: %d displayName calls, %d comparisons")
-        :format(names-setupNames,comparisons-setupComparisons))
+        :format(typedNames-setupNames,typedComparisons-setupComparisons))
     assert(find("DButton",1001).index==1,"sorted crate results should start with Crate 001")
     filter(frame,"crate 219")
     order(1219)

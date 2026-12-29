@@ -91,3 +91,29 @@ All 58 standalone Lua scripts and six Python tests passed. The listen server pas
 | [SMG grenades](../tests/hunter_grenade_server.lua) | 13 | Blast falloff, owner and model damage, rewards and decoy penalties |
 
 The [two-player playtest](phase6.md#two-player-lan-test) remains on hold. These tests use a single local Steam client or bots.
+
+## 7.3 Prop Selector
+
+The [client selector](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_selector.lua) keeps the server's catalog order and offer IDs. It formats titles as needed and builds searchable text on the first nonempty search. The original name, including its source prefix, material and model path remain searchable. Cards and details share the full title even when a card truncates it.
+
+Sorting by name or HP orders a separate list of references. The selector keeps one such order at a time. Changing sort mode may sort the full offer even when only a few items match. Subsequent search and material changes just scan that order. Closing the selector releases the per-offer caches, so a later offer can safely reuse the same IDs. The change adds 1,000 bytes to the client Lua file and leaves the network payload unchanged.
+
+| Lua 5.4 workload with 303 props | Previous name calls | New name calls | Previous comparisons | New comparisons |
+| --- | ---: | ---: | ---: | ---: |
+| Open and sort by Name | 5,676 | 303 | 2,822 | 2,822 |
+| Type `crate` in five steps | 23,584 | 0 | 11,776 | 0 |
+
+Run `lua tests/selector_client.lua replace reset --benchmark` from the repository root. The test also checks literal search, widening a filter, equal names and HP, restored options, stale clicks, screen resizing and reused IDs across offers.
+
+### In-game check
+
+The [listen-server fixture](../tests/support/selector_listen.lua) supplies a deterministic 303-item catalog through the real server offer, Derma menu and selection code. All eight checks passed on `3992198` and the local 7.3 build. After scrolling 3,000 pixels and switching sort and material options, the recycled first card selected Crate 219 (offer ID 84). The server applied its pop-can model and consumed exactly one change.
+
+| Five consecutive search updates | Median | p95 |
+| --- | ---: | ---: |
+| 7.2 | 7.297 ms | 7.426 ms |
+| 7.3 | 0.070 ms | 0.093 ms |
+
+Each row covers 21 repetitions on the same PC at 1280×720 after the first search. The timer covers text changes and filtering from `c` through `crate`. It excludes clearing the query, first-time sorting, preview rendering and network latency.
+
+To repeat, use the [client launch options](phase6.md#repeat-the-client-test) with a disposable `gm_construct` listen server. Install only the selector fixture in `garrysmod/lua/autorun/` and write `run` without a newline to `garrysmod/data/prop_hunt_selector_test.txt`. Leave the controls alone until `[PH73] DONE`. Check for eight passes, the timing line and no failures or Lua errors. Remove the fixture and marker when finished.

@@ -176,7 +176,7 @@ local function displayName(data)
     return (data.name:gsub("^Map Prop:%s*", ""):gsub("^Prop:%s*", ""))
 end
 
-local function showInfo(data)
+local function showInfo(data, title)
     if IsValid(details) then details:Close() end
     details = window("Prop details", 300, 340)
     details.OnClose = function() details = nil end
@@ -219,7 +219,7 @@ local function showInfo(data)
         lbl:SetWrap(true)
         lbl:SetAutoStretchVertical(true)
     end
-    line(displayName(data), "DermaLarge")
+    line(title, "DermaLarge")
     local stats = vgui.Create("Panel", scroll)
     stats:Dock(TOP)
     stats:DockMargin(0, 0, 6, 8)
@@ -264,11 +264,11 @@ local function createCard(grid)
     map:SetSize(16, 16)
     map:SetPos(6, 6)
 
-    function card:Bind(data, w, h)
+    function card:Bind(data, title, w, h)
         if self.data == data and self.cardW == w and self.cardH == h then return end
         self.cardW, self.cardH = w, h
         if self.data ~= data then
-            self.data = data
+            self.data, self.title = data, title
             preview:ShowModel(data.model)
             map:SetVisible(data.name:find("^Map Prop:") ~= nil)
         end
@@ -280,7 +280,7 @@ local function createCard(grid)
         local size = math.min(w-10, h-46)
         preview:SetSize(size, size)
         preview:SetPos(math.floor((w-size)/2), math.floor((h-40-size)/2))
-        name:SetText(fitName(displayName(data), w-12))
+        name:SetText(fitName(title, w-12))
         name:SetPos(0, h-41)
         name:SetSize(w, 18)
         local left = math.floor((w-hp:GetWide()-20)/2)
@@ -293,11 +293,11 @@ local function createCard(grid)
     function card:DoClick()
         if self.Depressed and self.pressedData ~= self.data then return end
         if grid.canChoose then send("PH_SelectorChoose", self.data.id)
-        else showInfo(self.data) end
+        else showInfo(self.data, self.title) end
     end
     function card:DoRightClick()
         if self.Depressed and self.pressedData ~= self.data then return end
-        showInfo(self.data)
+        showInfo(self.data, self.title)
     end
     return card
 end
@@ -377,35 +377,64 @@ local function toolbar(frame, models, filter)
     function sort:OnSelect(_, _, value) selected("selectorSort", value) end
 end
 
--- Keep only enough DModelPanels for the visible rows. Reuse their slots
--- as rows scroll off screen, even when the catalogue has hundreds of items.
+-- Each opening has its own IDs. Keep the original model rows and catalog
+-- order intact, and build the other order only when the player asks for it.
 local function catalogue(frame, models, usesLeft)
     local cards, filtered = {}, {}
     local lastW, lastH, lastRow
     local scroll
+    local titles, searches = {}, {}
+    local function title(item)
+        if not titles[item] then titles[item] = displayName(item) end
+        return titles[item]
+    end
+
+    local sorted, nameKeys, lastSort
+    local function ordered(mode)
+        if mode == "catalog" then return models end
+        if sorted and mode == lastSort then return sorted end
+        if not sorted then
+            sorted, nameKeys = {}, {}
+            for i, item in ipairs(models) do
+                sorted[i] = item
+                nameKeys[item] = title(item):lower()
+            end
+        end
+        table.sort(sorted, function(a, b)
+            if mode ~= "name" and a.health ~= b.health then
+                if mode == "low" then return a.health < b.health end
+                return a.health > b.health
+            end
+            local x, y = nameKeys[a], nameKeys[b]
+            if x == y then return a.id < b.id end
+            return x < y
+        end)
+        lastSort = mode
+        return sorted
+    end
+
+    local function matches(item, needle)
+        if needle == "" then return true end
+        -- Keep source prefixes searchable even though cards omit them.
+        if not searches[item] then
+            searches[item] = (item.name .. " " .. item.material .. " " .. item.model):lower()
+        end
+        return searches[item]:find(needle, 1, true)
+    end
+
     local function filter()
         local needle = frame.search:GetText():lower():match("^%s*(.-)%s*$")
         local _, material = frame.material:GetSelected()
         local _, sort = frame.sort:GetSelected()
-        filtered = {}
-        for _, item in ipairs(models) do
-            local haystack = (item.name .. " " .. item.material .. " " .. item.model):lower()
-            if (material == "" or material == item.material) and haystack:find(needle, 1, true) then
-                filtered[#filtered+1] = item
+        local n = 0
+        for _, item in ipairs(ordered(sort)) do
+            if (material == "" or material == item.material) and matches(item, needle) then
+                n = n + 1
+                filtered[n] = item
             end
         end
-        if sort ~= "catalog" then
-            table.sort(filtered, function(a, b)
-                if sort ~= "name" and a.health ~= b.health then
-                    if sort == "low" then return a.health < b.health end
-                    return a.health > b.health
-                end
-                local x, y = displayName(a):lower(), displayName(b):lower()
-                if x == y then return a.id < b.id end
-                return x < y
-            end)
-        end
-        local count = #filtered == #models and #models or #filtered .. " of " .. #models
+        for i = n + 1, #filtered do filtered[i] = nil end
+        local count = n == #models and n or n .. " of " .. #models
         frame:SetTitle("Prop Selector  (" .. count .. (#models == 1 and " prop)" or " props)"))
         scroll:GetVBar():SetScroll(0)
         lastRow = nil
@@ -427,6 +456,7 @@ local function catalogue(frame, models, usesLeft)
     empty:Dock(FILL)
     empty:SetContentAlignment(5)
 
+    -- Reuse only enough DModelPanels for the visible rows and one spare row.
     function grid:Think()
         local gap = 6
         local w = self:GetWide() - (scroll:GetVBar().Enabled and gap or 0)
@@ -461,7 +491,8 @@ local function catalogue(frame, models, usesLeft)
             local width = math.floor((col+1)*pitch)-x-gap
             card:SetSize(width, stride-gap)
             card:SetPos(x, math.floor((i-1)/columns)*stride)
-            card:Bind(filtered[i], width, stride-gap)
+            local item = filtered[i]
+            card:Bind(item, title(item), width, stride-gap)
             card:SetVisible(true)
         end
     end
