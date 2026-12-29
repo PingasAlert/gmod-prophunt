@@ -280,3 +280,50 @@ These times cover the synchronous background switch on this PC. The test exclude
 1. Run `python tests/test_workshop.py` from the repository root. It checks slots 01 through 32. With FFmpeg installed it also checks that every scene decodes at full resolution and has distinct pixels.
 2. For the lossless comparison, use `jpegtran -copy all -optimize -progressive -outfile candidate.jpg original.jpg` in a temporary folder. Omit `-progressive` for sequential output. Compare `ffmpeg -v error -i original.jpg -pix_fmt rgb24 -f hash -hash sha256 -` with the same command on the candidate. FFmpeg independently confirmed all 32 progressive RGB matches.
 3. Swap only the staged background files. Create and extract each GMA with `gmad`, then compare each extracted file with its staged source. With the archive timestamp fixed to the commit time and the checksum refreshed, repeat builds of the original and progressive packages were byte-identical to their respective first builds.
+
+## 7.8 Release candidate checks
+
+The candidate uses the game files at `285883d` with the local packaging script and credits used for 7.7. Two builds produced the same **12,845,361-byte GMA**. Both extractions and both isolated GMod installations matched all 145 files by SHA-256. Restoring the previous commit timestamp and recalculating the GMA checksum reproduced the 7.7 reference hash.
+
+The package includes 32 distinct 1920×1080 backgrounds and 19 stock taunt references. It excludes the private LAN pack, Classic recordings and test fixtures. All runs used loopback with Workshop mounting disabled. The separate [two-player LAN test](phase6.md#two-player-lan-test) remains on hold.
+
+### Gameplay
+
+All **161 checks** passed in eleven fresh dedicated server runs. The [nine 7.2 suites](#regression-results) accounted for 133. The [selector](../tests/selector.lua) added 18 and [Hunter spawns](../tests/spawns_server.lua) added 10. Each ran alone on `gm_flatgrass` except the disguise suite on `gm_construct`.
+
+- Six trace sweeps recorded 3,342 model hits with zero misses, extra hits or owner interceptions. The SMG grenade checks covered direct damage, falloff, decoys and single kill rewards.
+- The pop can, barrel and vending machine finished all 15 moving-surface cases with zero pose error.
+- The selector offered 95 models in 5,016 bytes. It rejected stale and banned choices and reset the change limit next round.
+- The spawn checks covered low ceilings, trapped Hunters at release and stale death positions after switching teams. A Hunter with a clear spawn stayed put at release.
+
+### Performance
+
+The 60 standalone Lua suites, both selector variants and eight Python tests passed with FFmpeg available. The [movement](#reproduce-the-write-counts), [selector](#73-prop-selector), [HUD and cosmetics](#lua-operation-counts) and [server](#75-server-work-and-network-traffic) workloads retained their optimized operation counts. Typing `crate` took zero additional name formatting calls or sort comparisons. The five-open workload compressed the 303-row catalog once across eight Props. The vote workload used 14,944 bytes across 288 messages.
+
+| Dedicated workload | Earlier median | Candidate median | Candidate p95 |
+| --- | ---: | ---: | ---: |
+| 16 bots, stationary movement hooks | 21.594 µs | 20.967 µs | 35.118 µs |
+| 16 bots, eight moving Props | 20.803 µs | 21.036 µs | 32.169 µs |
+| 32 bots, stock `Think` | 0.156 µs | 0.156 µs | 0.441 µs |
+
+The candidate values are medians of three runs of the [pose](#dedicated-server-timing) and [load](#dedicated-load-test) fixtures. The earlier medians use the 7.2 and 7.5 results. Timing varies between runs. With 4, 16 and 32 bots, stock class reads stayed at zero. The 32-bot selector replies totaled 14,960 bytes for 16 initial opens and 48 bytes on reopen. The selector bursts took 5.668 ms initially and 3.841 ms on reopen.
+
+### Client checks
+
+All **54 checks** passed across the performance (9), selector (8), ballot and menu (8), F1 (9) and HUD (10 at each resolution) runs. The listen server used one local player on `gm_construct`. The client received the 31-bit pop-can hull change. The 19-row taunt list took 3,746 bits on first open and 48 bits on repeat. The model catalog took 28,130 bits and reopened from cache.
+
+- Five successive filter changes on 303 selector rows took 0.071 ms at the median and 0.096 ms at p95. Clicking the recycled card applied the correct choice once.
+- The map ballot stayed minimized when the tally arrived and showed the winner at the end.
+- The F1 check verified one visible page at a time, a live 3D preview on Player Model and immediate removal of that panel when switching to Controls.
+- The centered HUD refreshed once per frame over 421 frames at 1280×720 and 427 at 1920×1080. Each idle sample recorded zero layout passes and two label writes. The bar measured 263×48 and 306×48 respectively. Trail activation, removal and hat placement passed at both sizes.
+
+The historical [client samples](#client-and-menus) were faster, so the same test also ran on 7.2 (`3992198`) in the same client. The last four runs alternated candidate, 7.2, candidate, 7.2 at 1280×720. Each cell shows the median frame interval over 2.8 seconds.
+
+| View | Candidate 1 | 7.2 repeat 1 | Candidate 2 | 7.2 repeat 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Pop can | 4.281 ms | 4.371 ms | 4.527 ms | 4.540 ms |
+| Player Model | 5.818 ms | 5.737 ms | 6.025 ms | 5.754 ms |
+
+The pop-can medians were within 0.1 ms of 7.2 in both pairs. Player Model took 0.081 ms and 0.271 ms longer per frame in the two samples. Recheck that view over longer windows before drawing a conclusion about the cause.
+
+To repeat the [F1 check](../tests/support/tabs_listen.lua), use the [isolated client instructions](phase6.md#repeat-the-client-test) with only `tabs_listen.lua` in `garrysmod/lua/autorun/`. Write `run` with no newline to `garrysmod/data/prop_hunt_tabs_test.txt`. Leave all features enabled and let the fixture select Props. Expect nine `[PH78] PASS` lines and `[PH78] DONE`. Stop the client and remove the marker and fixture before running the next check.

@@ -223,7 +223,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 7.5 [Review server work and network traffic under load](docs/phase7.md#75-server-work-and-network-traffic). Check class callbacks, taunt scheduling, selector offers and map votes with up to 32 bots and a local client.
 - [x] 7.6 [Consolidate duplicated Lua](docs/phase7.md#76-lua-consolidation). Share client file registration, Derma controls, countdowns and selector rules. Verify one HUD refresh per frame and one reconnect record per disconnect.
 - [x] 7.7 [Compare package sizes and image quality](docs/phase7.md#77-package-size-and-image-quality). Keep all 32 original backgrounds after timing GMod menu changes.
-- [ ] 7.8 Repeat the benchmarks and gameplay checks on the release candidate.
+- [x] 7.8 [Repeat the benchmarks and gameplay checks on the release candidate](docs/phase7.md#78-release-candidate-checks).
 
 ## Friends playtest feedback
 
