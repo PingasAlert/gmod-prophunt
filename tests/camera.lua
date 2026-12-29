@@ -115,6 +115,35 @@ assert(view().z==start.z-34,"a large drop is not a stair")
 pl.pos=vec(0,0,0)
 print("PASS soda-can steps at 30/60/120 FPS, orbit, close obstacles, jump and drop")
 
+-- A descending brush can render several units above the predicted rider.
+do
+    local original = env.util.TraceHull
+    local floor = 8
+    local lift = {GetMoveType=function() return 7 end,
+        WorldSpaceAABB=function() return vec(-64,-64,floor-4),vec(64,64,floor) end}
+    env.MOVETYPE_PUSH,env.IsValid=7,function(ent) return ent~=nil end
+    function pl:GetGroundEntity() if not self.airborne then return lift end end
+    env.util.TraceHull=function(t)
+        if t.start.z+t.mins.z < floor then return {StartSolid=true,AllSolid=true,Entity=lift} end
+        return original(t)
+    end
+    gm.PHCamera,pl.halfWidth,pl.PHHullHeight=nil,2,7.5
+    local riding=view()
+    assert(riding.x==-80 and riding.z==11.5,"deck collapsed can camera")
+    gm.PHCamera,pl.PHOrbit=nil,angle
+    local orbit=view()
+    assert(orbit.x==-80 and orbit.z>floor+1.75,"deck collapsed orbit camera")
+    gm.PHCamera,pl.PHOrbit=nil,nil
+    wall,ceiling=-30,12
+    local tight=view()
+    assert(tight.x>=-28.25 and tight.z<=10.25,"platform bypassed wall or ceiling")
+    wall,ceiling=-200,200
+    floor,gm.PHCamera=60,nil
+    assert(view().x==0,"camera skipped a tall obstruction")
+    env.util.TraceHull,pl.halfWidth,gm.PHCamera=original,nil,nil
+    print("PASS predicted lift overlap, wall and ceiling clearance")
+end
+
 -- A small mismatch between the predicted feet and the landing can put
 -- the bottom of the upward probe in the floor for one frame.
 do

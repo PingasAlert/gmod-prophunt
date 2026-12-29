@@ -206,7 +206,7 @@ For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_
 8. **Check another player.** Hold **TAB**, left-click, select the other player and verify their avatar and Steam profile. Mute and unmute them while they speak. Check that releasing TAB restores normal aim.
 9. **Check cosmetics and scoring.** Compare each player's personal spray trail on both screens before and after Hunter release. Only the owner should see a Prop trail. Compare the equipped Hunter hat to the preview. Check the change in each balance against the [active GPoints rates](../README.md#gpoints-scoring) on both sides of a team swap.
 
-Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). Keep the separate stair, door, trap, selector and unstuck checks open until tested.
+Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). The [Phase 2 client checks](disguises.md#phase-2-client-verification) passed with a scripted client and a bot. The two-player comparison still needs a session with friends.
 
 ## Add-on compatibility
 

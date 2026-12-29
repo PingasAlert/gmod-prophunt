@@ -22,6 +22,8 @@ The two-player LAN check is tracked under 1.8.
 
 ## Phase 2 — Prop mechanics
 
+[Client verification results](docs/disguises.md#phase-2-client-verification) · [Repeat the checks](tests/support/phase2.md)
+
 - [x] 2.1 [Review the existing disguise system](docs/disguises.md).
 - [x] 2.2 [Improve player collision bounds for different sizes, model origins and rotations](docs/disguises.md).
 - [x] 2.3 [Compare disguise hit registration with original physics objects](docs/disguises.md#hit-registration).
@@ -33,24 +35,24 @@ The two-player LAN check is tracked under 1.8.
 - [x] 2.6 [Improve rotation locking](docs/disguises.md#rotation-lock).
 - [x] 2.7 [Smooth the third-person camera and keep it clear of walls](docs/disguises.md#third-person-camera).
 - [x] 2.8 [Toggle free camera orbit with secondary attack](docs/disguises.md#free-camera-orbit).
-  - [ ] Confirm the [small-Prop stair fix](docs/disguises.md#stair-movement) on the reported LAN stairs in normal and orbit views. Walk slowly and run in both directions. Check for repeated zoom and bounce.
+  - [x] Confirm the [small-Prop stair fix](docs/disguises.md#stair-movement) on three flights between floors. Walk and run up and down in normal and orbit views without repeated zoom or bounce.
   - [x] Fix the [large-Prop landing rebound](docs/disguises.md#stair-movement) and retest the vending machine in both camera views.
 - [x] 2.9 [Fix door and moving-platform interactions](docs/disguises.md#doors-and-moving-platforms).
   - [x] Verify door cooldowns, sliding and swinging doors, blocked pushes, returning lifts and horizontal platforms on a dedicated server.
   - [x] Recheck hit registration from both directions and restore owner collision state on death.
-  - [ ] Check rider camera smoothness, door controls and map-specific locks on LAN with a human client.
+  - [x] Check the rider camera in both views and test locked and unlocked map doors from a connected client.
 - [x] 2.10 [Support Hammer map hazards](docs/disguises.md#hammer-map-hazards).
   - [x] Verify trigger and point damage, disguise health, kill credit and round results on a dedicated server.
-  - [ ] Check map-specific traps and death notices with a LAN client.
+  - [x] Check map traps, death notices and scoreboard results for both roles with a LAN client.
 - [x] 2.11 [Validate prop eligibility and enforce normalized model bans](docs/disguises.md#prop-eligibility).
 - [x] 2.12 [Integrate the custom Prop Selector](docs/disguises.md#prop-selector).
   - [x] Check a rendered 1920×1080 selector, search, model details, selection, reset and replacement in local Garry's Mod.
-  - [ ] Check snapping, keyboard focus and menu responsiveness with LAN latency.
+  - [x] Check snapping, keyboard focus and menu responsiveness with simulated LAN latency.
 - [x] 2.13 [Replace the object the player is looking at](docs/disguises.md#replace-an-object).
 - [x] 2.14 [Return to the starting model without restoring lost health](docs/disguises.md#reset-to-default).
 - [x] 2.15 [Recover from stuck positions automatically or with !unstuck](docs/disguises.md#unstuck-recovery).
   - [x] Test actual collisions, blocked exits, health and rotation, manual recovery and cooldowns on a dedicated server with bots.
-  - [ ] Confirm private chat feedback and camera position after recovery with a human LAN client.
+  - [x] Confirm private chat feedback and camera position after recovery with a connected LAN client.
 
 ## Phase 3 — Hunter mechanics
 

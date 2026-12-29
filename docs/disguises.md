@@ -188,9 +188,13 @@ The camera pulls in immediately when obstructed. It waits for 32 units of level 
 
 The camera smooths vertical changes within the player's step height while grounded. The horizontal position and aim follow the current frame. The camera's collision check shrinks to fit narrow disguises so a nearby riser doesn't pull the view into the player.
 
-Run `lua tests/camera_stairs.lua` for 96 simulated soda-can runs, covering both directions, both views, six pitches and four movement patterns. It checks for repeated extension between steps and recovery on the landing. Run `lua tests/camera.lua` for 30, 60 and 120 FPS, obstacle recovery, jumps and drops.
+While the client interpolates a step, the edge of a small Prop's camera probe can briefly start inside the next riser. A zero-length camera arm would then stay pinned for the rest of the flight. The camera retries from the downhill side of the disguise using a narrower probe and sweeps toward the same target. The smoothed height offset gives the direction even when prediction briefly corrects a single frame in the opposite direction.
 
-An isolated dedicated server replayed the previous and revised camera code against the same bot positions on frozen blocks with a 20-unit tread and an 8-unit rise. At 65 units per second, the previous camera repeatedly extended and retracted on descent with a soda can, metal can and milk carton. The revised camera recorded no repeated extension in those runs. The test measured camera positions on the server. The small-Prop cases still need a client check on the original LAN staircase.
+On a descending lift the rendered deck can lag behind the predicted rider. If the camera starts inside its supporting brush, the camera retries from just above the deck within one step of the original probe. The rest of the sweep still checks for walls and ceilings.
+
+Run `lua tests/camera_stairs.lua` for 96 simulated soda-can runs and 64 more with interpolated steps, plus height corrections and a 30 FPS sprint over two risers in one frame. Run `lua tests/camera.lua` for lift overlap, obstacle recovery, jumps, drops and landings at several frame rates.
+
+Earlier server-side tests on frozen blocks with a 20-unit tread and an 8-unit rise found no repeated camera extension at 65 units per second after the distance hold was added. The [client checks](#phase-2-client-verification) reproduced a separate problem on steeper stairs between floors.
 
 For tall disguises, a vertical camera sweep that starts inside a landing gets a second try one probe radius higher, still inside the disguise. The second sweep checks for ceilings. If it also starts blocked, the camera stays retracted. On a vending machine, clean landings were smooth with both versions. Simulating a two-unit floor overlap for one frame reproduced the rebound with the old code. The revised camera recorded no upward rebound at 65 or 245 units per second in either normal or orbit view.
 
@@ -201,6 +205,18 @@ As a living Prop, **right-click once** to orbit your disguise with the mouse. Cl
 The camera stays centered on the disguise and uses the same obstacle checks as the normal view. Movement and Use (E) still follow your original aim. Exit orbit before trying to copy an object you spotted while looking around. Reload (R) controls rotation lock independently. Changing disguise keeps orbit active. Death, spectating, changing teams or starting a new life clears it.
 
 Run `lua tests/camera.lua` for the input and camera checks and `lua tests/hulls.lua` for the spawn reset. In-game, test with rotation locked and unlocked. Hold the first click while looking around, release it, walk forward, then click again. Verify the camera stays in orbit until the second press and the Prop keeps its heading.
+
+## Phase 2 client verification
+
+One rendered Garry's Mod client joined an isolated dedicated server with a copy of the LAN map and one bot. The [test harness](../tests/support/phase2.md) drove the client and recorded camera samples, server state and screenshots. The latency test added delay on the same PC. Two-player testing with friends is tracked separately.
+
+| Check | In-game result |
+| --- | --- |
+| Stair camera | A soda can walked at 65 units/s and ran at 270 units/s, up and down three flights between floors in normal and orbit views. Camera collapses fell from 20 of 24 passes to zero. Across 2,557 frames between steps, the final run recorded no repeated zoom-out or vertical reversal to 0.01 units. |
+| Doors and lift | Use left a locked map door at 0° and opened an unlocked one to 90°. A temporary brush lift carried the can 72 units up and back down in each view. The camera stayed 80 units back. |
+| Map hazards | A temporary damage volume reduced barrel health. Switching to a watermelon preserved the percentage. The map's train trap killed the last Prop and then the last Hunter. Each death produced one visible notice, one scoreboard death and one win for the opposing team, with no kill credit. |
+| Prop Selector | With a 262-entry catalog and a 71 ms median round trip, cards appeared in 206 ms and reopened in 106 ms. The grid and details panel snapped together and moved together. The shortcut respected search focus and selecting a card spent one change. |
+| Unstuck | A frozen block trapped a barrel. Both chat replies went only to the requesting player. The barrel moved about 8 units, kept its health and recovered the same camera offset at full distance. |
 
 ## Repeat the diagnostic
 
