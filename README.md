@@ -2,11 +2,62 @@
 
 [![Prop Hunt Hide'n'Seek. A Combine Elite chases a wooden crate in boots through the ph_office hallway.](docs/branding/readme.png)](docs/branding/README.md)
 
+**Prop Hunt (Hide'n'Seek) v1.0** is a hide-and-seek gamemode for Garry's Mod. Props disguise themselves as objects and try to survive until time runs out. Hunters have to find them without losing too much health shooting ordinary objects. Teams swap roles between rounds.
+
+[Play](#your-first-round) · [Features](#features) · [Private Workshop build](#private-workshop-build) · [Host from source](#host-from-source) · [Credits and license](CREDITS.md) · [Development checklist](TODO.md)
+
+## Your first round
+
+Join the host's server with downloads enabled. For LAN play, enter `connect <address>:<port>` in the game console using the address and port from the host. The server sends the gamemode scripts. You can join without installing the old Workshop release. Install the map and any required content if the host supplies them separately.
+
+Choose **Auto-assign** to join the smaller team. A late arrival spectates until the next round. Press **F1** for the current rules and [controls](#keyboard-shortcuts), **F2** to choose a team and **TAB** for the [scoreboard](#scoreboard). Hold **TAB** and left-click to open player cards and mute voice chat locally.
+
+| Role | What to try first |
+| --- | --- |
+| Props | Stand on the ground and press **E** to copy an object. You have 30 seconds to hide by default. **R** locks or unlocks rotation. Right-click to [look around](#free-camera) and again to return to your aim. **P** opens the [Prop Selector](#prop-selector). |
+| Hunters | Wait for the blindfold to lift. Check suspicious objects with a crowbar or firearm. Each ordinary prop you damage costs 5 HP by default. Listen for [automatic taunts](#automatic-taunts) to narrow down a hiding spot. |
+
+Press **C** for [taunts](#taunts) and **G** for [sprays](#moving-sprays). Open **F1** for the [Points Shop](#points-shop), [Roll the Dice](#roll-the-dice) and [player models](#player-models). If you're trapped, type **!unstuck** in chat. Hosts can change the defaults or disable features.
+
+## Features
+
+- **During a round** · [Prop collision](#disguises-and-movement) · [Prop Selector](#prop-selector) · [Free camera](#free-camera) · [Hit registration](#hunter-hit-registration) · [HUD](#in-game-hud) · [Spectating](#deaths-and-spectating)
+- **Player options** · [Taunts](#taunts) · [Moving sprays](#moving-sprays) · [Roll the Dice](#roll-the-dice) · [Player models](#player-models) · [Points Shop](#points-shop) · [GPoints](#gpoints-scoring) · [Cosmetics and trails](#cosmetics-and-trails)
+- **Maps and servers** · [Map voting](#map-voting) · [Server settings](#server-configuration) · [Manage content](#manage-content) · [ULX](#server-convars-and-ulx)
+
+## Private Workshop build
+
+The v1.0 package includes Prop Hunt, its Fretta base and 32 menu backgrounds. Its [19 audio taunts](#taunts) play from installed game content. The package contains no audio files, custom maps, private server settings or LAN developer menu.
+
+If you have access to the private Workshop item, subscribe and enable the add-on in Garry's Mod. Disable other copies of Prop Hunt and Fretta, including any loose source installation. Restart the game, select **Prop Hunt** and start on `gm_construct` or a Prop Hunt map you have installed.
+
+### Build the package locally
+
+From a Git checkout, run the [Workshop builder](tools/build_workshop.py) with Python 3 and Git on your PATH. Adjust the path to Garry's Mod's `gmad.exe` if needed.
+
+```powershell
+py -3 -B tools/build_workshop.py --gmad "C:\Program Files (x86)\Steam\steamapps\common\GarrysMod\bin\gmad.exe"
+```
+
+This command builds without a Workshop ID. The builder extracts the archive, checks every file and writes `build/workshop/prop_hunt.gma` and `build/workshop/workshop.jpg` locally. Publishing is a separate step.
+
+For an update to the existing private listing, append `--workshop-id` followed by this project's own numeric item ID. Only the packaged manifest gets that ID. The source manifest stays free of Workshop IDs so loose server installs do not direct players to the private item.
+
+The optional `--with-classic` build in `build/private/` includes 13 upstream recordings for local testing only. Their redistribution permissions remain unverified.
+
+## Host from source
+
+The source checkout includes the original Hide'n'Seek recordings. To host with only the 19 stock taunts, use the [Workshop build](#private-workshop-build) and [disable custom sound discovery](#installing-the-sound-pack) if your server already has taunt packs.
+
+1. Copy [`addons/prophunt_original`](addons/prophunt_original) into `garrysmod/addons/`. Check that `garrysmod/addons/prophunt_original/gamemodes/prop_hunt/prop_hunt.txt` exists. This one add-on includes Fretta. Disable other copies of Prop Hunt, Fretta and older custom `ulx_ph_*` scripts to avoid conflicting menus and commands.
+2. Restart Garry's Mod, select **Prop Hunt** and start a game on `gm_construct` for a first check. On a dedicated server, use `+sv_lan 1 +gamemode prop_hunt +map gm_construct` for LAN play. Install at least two eligible maps for [map voting](#map-voting). Some maps require mounted content such as Counter-Strike: Source.
+3. In multiplayer, have two players pick teams to start the first round together. For solo practice, launch single-player and pick a team. Open **F1 → Server settings** as the host or a superadmin, or run `ph_config_show` in the server console. See [persistent settings](#persistent-settings) to save changes.
+
+The [LAN developer menu](#lan-developer-menu) and [ULX integration](#server-convars-and-ulx) are optional. Keep test scripts out of a live server's autorun folder. Before upgrading, back up the server's player database and `garrysmod/data/prop_hunt/` to preserve purchases, preferences and admin settings.
+
 ## Original Hide'n'Seek
 
-Development starts from [Kowalski7cc's original release source at b4fef29](https://github.com/kowalski7cc/prophunt-hidenseek-original/commit/b4fef293ac9c83058ffe814cd1fae521630d8fd1). The [original add-on](addons/prophunt_original) contains [Prop Hunt](addons/prophunt_original/gamemodes/prop_hunt), its [Fretta base](addons/prophunt_original/gamemodes/fretta), [credits](addons/prophunt_original/README.md), and the [upstream license](addons/prophunt_original/COPYNG). The import preserves all 103 distributed files. Only the upstream Git settings were omitted.
-
-The server loads `prop_hunt` from `garrysmod/addons/prophunt_original`. The developer menu lives in a separate add-on. The standalone prototype below is archived for reference.
+This fork builds on [Kowalski7cc's original release at b4fef29](https://github.com/kowalski7cc/prophunt-hidenseek-original/commit/b4fef293ac9c83058ffe814cd1fae521630d8fd1). See [credits and asset sources](CREDITS.md) and the [upstream license](addons/prophunt_original/COPYNG). The [standalone prototype](#standalone-prototype) is archived for reference.
 
 See the [Phase 6 test report](docs/phase6.md) for performance and map checks. The [add-on compatibility table](docs/phase6.md#add-on-compatibility) covers the standalone gamemode, developer menu, ULib, ULX and mounted content.
 
@@ -21,7 +72,9 @@ py -3 tools/sync_lan.py "D:\GMod-PropHunt" --apply
 
 The script reads the working copies of tracked files in both add-ons, including uncommitted edits. It backs up files it replaces under the server's `backups` folder and verifies each copy. Server-only files stay in place. Sync runs on demand and leaves the server running.
 
-For a running LAN server, add `--live` to the `--apply` command. This spaces out Lua writes so Garry's Mod has time to reload the settings before the menu. Check the server console with `ph_config_show` and reopen `!phdev` to verify **Hunter health** and **SMG grenades**. If a connected client still has the older menu, reconnect it. A new add-on may need a server restart.
+For small edits to existing Lua files, add `--live` to the `--apply` command. This spaces out Lua writes so Garry's Mod has time to reload the settings before the menu. Check the server console with `ph_config_show` and reopen `!phdev` to verify **Hunter health** and **SMG grenades**. Restart the server and reconnect clients when adding files or changing the sound pack.
+
+### Export the original source
 
 The annotated tag `original-hidenseek-b4fef29` points to the untouched upstream commit. Its root corresponds to `addons/prophunt_original` in this project. This command exports the 103 original files with their original line endings, even on Windows. The developer menu stays separate.
 
@@ -66,6 +119,8 @@ Keybinds, search text and personal spray files stay on each computer. Choosing *
 Run `lua tests/preferences.lua` and `lua tests/preferences_client.lua` with Lua 5.4 to check account separation, first-time imports, reconnects and storage failures.
 
 ### Player models
+
+[![Player Models. Choose your Hunter model. Three Hunter models stand shoulder to shoulder.](docs/branding/features/10-player-models.png)](docs/branding/features/10-player-models.png)
 
 After joining, open **F1 → Player Model**. You can also type **!models** in chat or run `ph_models` in the console. Search by name or path and click a model to preview and select it. Changes apply on your next spawn.
 
@@ -127,21 +182,35 @@ The server records the Hunters and Props in play after each round starts. Only t
 - Props win when the last Hunter is out or at least one Prop survives until time runs out.
 - If both sides are eliminated together, the result is a draw. If everyone leaves, the round ends quietly. Solo practice also ends without a score.
 
-The team totals on **TAB** count rounds won by each role. Kills and suicides affect individual stats only. A draw awards no points. Players trade roles once at the start of the next round when rotation is enabled. The scores stay with Hunters and Props.
+The team totals on **TAB** count rounds won by each role. A draw leaves both team scores unchanged. Kills and deaths still count toward your personal [GPoints balance](#gpoints-scoring). When players trade roles at the start of the next round, the team scores stay with Hunters and Props.
+
+<a name="prop-collision"></a>
 
 ## Disguises and movement
 
-Stand on the ground and press **E** on an eligible object to copy it. The movement box follows the disguise's width, depth and full height. Turning a long object changes how much space it needs. If a wall blocks the turn, the disguise keeps its last safe angle. If a new disguise cannot fit, move into a clearer space and try again.
+[![Improved Prop Collision. Hide in tighter spaces. A Combine Elite studies the collision hull around a soda can.](docs/branding/features/01-improved-prop-collision.png)](docs/branding/features/01-improved-prop-collision.png)
+
+A soda can fits through openings that would stop a crate. Stand on the ground and press **E** on an eligible object to copy it. The movement box follows the disguise's width, depth and full height. If a new disguise cannot fit, move into a clearer space and try again.
+
+Press **R** to lock or unlock your rotation. Turning a long object changes how much space it needs. If a wall blocks the turn, the disguise keeps its last safe angle.
 
 The [disguise measurements and test instructions](docs/disguises.md) cover the movement box. Run `lua tests/hulls.lua` with Lua 5.4 to check offset models, blocked turns and simulated client/server updates.
 
 ## Prop Selector
 
-As a living Prop, press the Prop Selector key (**P** by default) or type **!propselector**. Search by name, material or model path. Filter by material or sort by name or maximum HP. Right-click a prop for a larger preview and details. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
+[![Prop Selector. Preview your next disguise. Kleiner stands in his in-game T-pose beside six disguises in the Prop Selector.](docs/branding/features/02-prop-selector.png)](docs/branding/features/02-prop-selector.png)
+
+As a living Prop, press the Prop Selector key (**P** by default) or type **!propselector**. Search by name, material or model path. Filter by material or sort by name or maximum HP. Right-click a prop for a larger preview, health, weight and material. Stand on the ground and left-click a card to change disguise. You get five successful selector changes per round. Normal **E** copies remain free. See [selector rules](docs/disguises.md#prop-selector).
 
 Aim at a nearby stationary object and use **Replace aimed prop**, **Alt+E** or **Alt+left click** to take its place. The shortcuts follow your Walk, Use and Attack bindings. Success costs one selector change and locks your rotation if supported. Press **R** to unlock.
 
 Choose **[Reset to default](docs/disguises.md#reset-to-default)** to return to your starting model. Leave enough room to stand. The reset uses one change and keeps your health percentage.
+
+## Free camera
+
+[![Free Camera. Look around without turning. A camera orbits a wooden crate.](docs/branding/features/03-free-camera.png)](docs/branding/features/03-free-camera.png)
+
+Watch a Hunter walk past without turning your disguise. As a living Prop, **right-click** once and move the mouse to orbit. **Right-click** again to return to your aim. Movement and **E** still follow your original aim, so leave orbit before trying to copy something you spotted behind you. See the [camera controls and checks](docs/disguises.md#free-camera-orbit).
 
 ## Getting unstuck
 
@@ -149,13 +218,17 @@ If a solid object traps you, stay still for two seconds or type **!unstuck** in 
 
 The server checks for a nearby safe landing. You keep your health, disguise, rotation lock and selector changes. A successful move starts a ten-second cooldown. If the server finds no safe exit, you stay in place. See [recovery limits and tests](docs/disguises.md#unstuck-recovery).
 
+<a name="spectating"></a>
+
 ## Deaths and spectating
+
+[![Spectator Mode. Switch players and views. A spectator follows a Hunter tracking a watermelon.](docs/branding/features/13-spectator-mode.png)](docs/branding/features/13-spectator-mode.png)
 
 Changing disguise preserves the percentage of health remaining, even when the new object has just one HP. The HUD rounds surviving health up to a whole number.
 
 Joining Hunters or Props during a round puts you in observer mode until the next round starts. Eliminated players also wait for the next round. Switching to Spectator removes you from play without a suicide penalty.
 
-While observing, use **Jump** to switch between chase, first person and free roam. **Primary fire** and **secondary fire** cycle through targets in either direction. Players on a team can follow living teammates. Spectators can follow either team. If a target dies or leaves, the camera picks another eligible player or returns to free roam.
+While observing, press **Space** (Jump) to switch between chase, first person and free roam. **Left-click** (primary fire) or **right-click** (secondary fire) to cycle forward or backward through players. Eliminated players can follow living teammates. Spectators can follow either team. If a target dies or leaves, the camera picks another eligible player or returns to free roam.
 
 ### Spectator HUD
 
@@ -207,7 +280,7 @@ Run `lua tests/hunter_loadout.lua` to check the grants and weapon preference. Fo
 
 ## Hunter balance
 
-Open **`!phdev` → Hunter loadout** to set **Hunter health** (1–200 HP, default 100) and **SMG grenades** (0–3, default 1). Choose **Apply** to queue the loadout for the next round. Zero grenades leaves the SMG's primary fire available.
+Open **F1 → Server settings** to set **Hunter health** (1–200 HP, default 100) and **SMG grenades** (0–3, default 1). Choose **Apply** to queue the loadout for the next round. Zero grenades leaves the SMG's primary fire available.
 
 Every Hunter starts with the same health and grenade count for the whole round, including respawns. Changing the loadout cannot refill a living Hunter's health or ammo. The health setting also caps healing from eliminations. Players switching to Props start with 100 HP and no grenades, regardless of their [player model](#player-models).
 
@@ -217,7 +290,7 @@ For the [balance test](tests/hunter_balance_server.lua), use the [multiplayer se
 
 ## Wrong-prop penalties
 
-A Hunter loses **5 HP by default** for damaging an ordinary physics prop. Change **Wrong prop penalty** in the developer menu to apply a new value immediately. Set it to zero to disable the penalty. In-game help shows the active value.
+A Hunter loses **5 HP by default** for damaging an ordinary physics prop. Change **Wrong prop penalty** in **F1 → Server settings** and choose **Apply** to change it immediately. Set it to zero to disable the penalty. In-game help shows the active value.
 
 - A shotgun blast that hits one barrel costs 5 HP, regardless of how many pellets hit it. Hitting two different barrels costs 10 HP. A second shot counts separately.
 - Explosions can damage several props. Each damaged prop counts. A lethal penalty counts as one Hunter self-kill and follows the normal round rules.
@@ -227,15 +300,21 @@ Run `lua tests/hunter_penalty.lua` to check the damage rules. For the [dedicated
 
 ## Elimination rewards
 
-Hunters regain up to **100 HP per elimination** by default. In **`!phdev`**, set **Hunter kill bonus** to an integer from **0 to 100 HP** and press **Apply**. The next elimination uses that value, even mid-round. In-game help shows the active rule. Set the bonus to **0** to disable healing and keep kill credit.
+Hunters regain up to **100 HP per elimination** by default. In **F1 → Server settings**, set **Hunter kill bonus** to an integer from **0 to 100 HP** and press **Apply**. The next elimination uses that value, even mid-round. In-game help shows the active rule. Set the bonus to **0** to disable healing and keep kill credit.
 
 Healing stops at the round's **Hunter health** setting. With the default 100 HP limit, a 17 HP bonus takes a Hunter from 20 to 37 HP or from 95 to 100 HP. A Hunter already at 125 HP keeps all 125. Nonlethal hits and map hazards give no reward.
 
 Run `lua tests/hunter_reward.lua` for damage and scoring checks. For the [dedicated reward test](tests/hunter_reward_server.lua), follow the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Reward-Test` and map `gm_flatgrass`. Six bots play two rounds. Expect 19 passes and `[PH33] DONE`.
 
+<a name="hit-registration"></a>
+
 ## Hunter hit registration
 
-The visible disguise takes Hunter damage. An SMG grenade can hit several Props, with damage falling off at a distance. Each Prop takes the explosion once. Crowbar swings can reach the visible model, and shots can hit the starting model's lower body after spawn or reset. See [hit registration and weapon tests](docs/disguises.md#hit-registration).
+[![Hit Registration. Shoot through the gaps. A crosshair finds a garden gnome under a chair.](docs/branding/features/04-hit-registration.png)](docs/branding/features/04-hit-registration.png)
+
+Aim between a chair's legs to hit the gnome hiding underneath. Shots follow the disguise's physics model, so gaps in the artwork may differ from the openings you can shoot through. Crowbar swings can reach the visible model, and shots can hit the starting model's lower body after spawn or reset.
+
+An SMG grenade can hit several Props. Each takes damage once, with less damage farther from the explosion. See [hit registration and weapon tests](docs/disguises.md#hit-registration).
 
 ## Flashlights
 
@@ -247,7 +326,13 @@ Lights switch off on death, team change, respawn and round end. Spectators, play
 
 Run `lua tests/rounds.lua` for the round and permission checks and `lua tests/hulls.lua` for local and remote rendering. For the [flashlight test](tests/hunter_flashlight_server.lua), use the [multiplayer setup](#multiplayer-test) with that file alone, hostname `PH-Flashlight-Test` and map `gm_flatgrass`. Expect 22 passes and `[PH35] DONE` over two rounds. To check the beam visually, face a wall as a vending machine and toggle the flashlight in normal and orbit views. Switch to Hunter and check that a lit Prop remains opaque.
 
+<a name="hud"></a>
+
 ## In-game HUD
+
+[![In-Game HUD. Track health, time and rounds. The HUD shows 200 health and the remaining round time.](docs/branding/features/12-in-game-hud.png)](docs/branding/features/12-in-game-hud.png)
+
+As a Prop, check the [padlock beside your health](docs/disguises.md#rotation-lock) before turning. An open gray lock means your disguise can turn. A closed lock holds your angle until you press **R** to unlock it.
 
 Fretta centers the original team, round and time bar 32 pixels above the bottom edge for both teams. Opening TAB, switching teams or equipping the SMG keeps the bar in place. The scoreboard ends 96 pixels above the bottom edge.
 
@@ -299,7 +384,7 @@ Run the [spawn](#round-spawns), [replacement](docs/disguises.md#replace-an-objec
 
 ## Multiplayer test
 
-For Phase 6.7, follow the [two-player LAN test](docs/phase6.md#two-player-lan-test) with two human players. It runs on the normal gamemode without a test script.
+To repeat the [two-player LAN test](docs/phase6.md#two-player-lan-test), have two people join the normal gamemode. No test script is required.
 
 ### Automated bot test
 
@@ -313,7 +398,9 @@ The test uses bots to check late joins, spectator targets, disguise health, elim
 
 ## Roll the Dice
 
-After the Hunters are released, open **F1 → Roll the Dice** or type **!rtd** or **!roll** in chat. The console commands are `ph_rtd` and `rtd`. Rolling is optional and available to living players on either team. Only you see your result and its countdown.
+[![Roll the Dice. Try your luck this round. Two Hunters react to a pair of dice by the fireplace.](docs/branding/features/07-roll-the-dice.png)](docs/branding/features/07-roll-the-dice.png)
+
+After the Hunters are released, living players on either team can roll for a random effect. You might recover health, slow down or get a bonus unique to your team. Open **F1 → Roll the Dice** to see your team's possible outcomes and remaining cooldown. Type **!rtd** or **!roll** in chat to roll directly. The console commands are `ph_rtd` and `rtd`. Only you see your result and its countdown.
 
 Timed effects last up to **12 seconds**. The **60-second cooldown** starts when you roll, including instant health changes. Death, respawn, switching sides and the end of the round clear timed effects but keep the cooldown. A Steam account that reconnects on the same map keeps its remaining wait. LAN players without a Steam ID get a separate cooldown for each connection. A map change starts a new game.
 
@@ -333,9 +420,11 @@ Look for 43 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.
 
 ## Points Shop
 
-The [catalog and economy review](docs/shop.md) lists 145 standard items and nine additional trails for players with Team Fortress 2 mounted. Hosts can use the [content editor](#manage-content) or [load a pack](docs/shop.md#add-server-cosmetics) from `garrysmod/data/prop_hunt/shop.json`.
+[![Points Shop. Spend GPoints on cosmetics. A Hunter wearing a traffic cone compares a melon and a box.](docs/branding/features/06-points-shop.png)](docs/branding/features/06-points-shop.png)
 
-Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Pick a category tab, select **Buy & equip** and confirm the price. You can equip one item per category. Switching or removing an owned item is free. All rewards are cosmetic.
+Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console to check your [GPoints](#gpoints-scoring) and browse the catalog. Pick a category tab, select **Buy & equip** and confirm the price. You can equip one item per category. Switching or removing an owned item is free. All rewards are cosmetic.
+
+The [catalog and economy review](docs/shop.md) lists 145 standard items and nine additional trails for players with Team Fortress 2 mounted. Hosts can use the [content editor](#manage-content) or [load a pack](docs/shop.md#add-server-cosmetics) from `garrysmod/data/prop_hunt/shop.json`.
 
 Every category opens with the lowest prices first. In **Cosmetics**, click the **GPoints** column header to reverse the order. Select a hat to try it on before buying or equipping it. Hunters see their current model. Other players see their saved Hunter model or a classic Hunter if they use random selection. Selecting another item cancels any open purchase confirmation.
 
@@ -361,6 +450,10 @@ Admins can set each amount from **0 to 1,000** in whole GPoints. Enter a positiv
 Choose from 28 badges priced from 10 to 150 GPoints. Try Lucky 8, Pirate Radio or Full Spectrum. Your badge appears beside your name on **TAB**.
 
 ### Cosmetics and trails
+
+[![Cosmetics &amp; Trails. Leave a trail as a Hunter. Two Hunters run past a staircase with plasma and electric trails.](docs/branding/features/11-cosmetics-and-trails.png)](docs/branding/features/11-cosmetics-and-trails.png)
+
+Try on a traffic cone, add a plasma trail or choose a death effect. You can preview hats on your Hunter model before buying. The prices below include all nine optional Team Fortress 2 trails.
 
 | Category | Items and prices in GPoints | When you see them |
 | --- | --- | --- |
@@ -391,6 +484,8 @@ Run `lua tests/chat_tags.lua` to check tag order, role changes, native chat mark
 
 ## Moving sprays
 
+[![Moving Sprays. Pick a color and a motion. An officer inspects three sprays on a brick wall.](docs/branding/features/05-moving-sprays.png)](docs/branding/features/05-moving-sprays.png)
+
 Choose your personal spray or one of 55 designs from Garry's Mod. The gallery includes 15 multiplayer logos, three Sandbox Paint decals, 12 game graphics, five impact marks and splatters, eight prop icons and 12 graffiti designs. All use artwork already installed with the game.
 
 Wide designs like **Flattywood** keep their proportions as they move. Prop icons use the original small spawn menu images, so they can look soft up close. The personal spray slot updates when your own file becomes available, even if the picker is already open.
@@ -419,9 +514,17 @@ Run `lua tests/sprays.lua`, `lua tests/spray_client.lua`, `lua tests/spray_art.l
 
 ## Taunts
 
-Living Hunters and Props can press the Taunt Menu key (**C** by default), type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
+[![Taunt Menu. Play a sound. Bust a move. An officer dances to a tabletop radio.](docs/branding/features/08-taunt-menu.png)](docs/branding/features/08-taunt-menu.png)
 
-The menu opens on **Audio** with **32 sounds** in the starter pack. Search for **Classic** to find 13 clips included with Hide'n'Seek and three original voice-line choices. Search for **GMod** for 16 more voice lines and effects, including a crow call and a rollermine chirp. Garry's Mod supplies the stock audio from its own game files.
+A well-timed sound can draw a Hunter away from a teammate. Living Hunters and Props can play audio and [preview gestures](#animation-taunts). Press **C** by default, type **!tauntmenu** in chat, choose **Taunts** in **F1**, or run `ph_tauntmenu` in the console during a round. The original F3 random taunt stays disabled.
+
+The menu opens on **Audio**. Search for **Classic** or **GMod** to filter by starter group. The [starter list](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_taunt_pack.lua) uses three Classic voices and 16 GMod voice lines and effects from mounted game content. The number of available sounds also depends on the server's files and [access settings](#taunt-access).
+
+| Installation | Sounds with standard access |
+| --- | --- |
+| [Private Workshop build](#private-workshop-build) | 19 stock sounds from mounted game content |
+| Source checkout | 32 sounds, including 13 additional Classic WAVs from Hide'n'Seek |
+| [Private LAN playtest](docs/phase6.md#starter-content-checks) | 79 sounds from the source checkout's 32 starters plus 47 clips the host installed separately. The custom clips and selection file stay outside the repository and Workshop build. |
 
 Select a sound and click **Play selected**, or double-click its row. Click **Length** to sort by duration. The pitch slider remembers your last value from 50 to 255. Click **Reset pitch** to return to 100. The server plays the sound from your player and enforces the cooldown, which defaults to two seconds. Reopening the menu keeps the remaining wait.
 
@@ -451,7 +554,7 @@ As the host or a superadmin, open **F1 → Taunt access** after joining. Each so
 | Props | Living Props can select it manually. |
 | Auto | The server can play it automatically for a living Prop or Prop bot. |
 
-New sounds start with all three boxes checked. For an automatic-only clip, leave just **Auto** checked. Clear all three boxes to disable playback. All installed sounds still register for download so you can enable them during a game.
+New sounds start with all three boxes checked. For an automatic-only clip, leave just **Auto** checked. Clear all three boxes to disable playback. The server still registers selected custom files for download even when playback is disabled. Use the [sound pack selection](#installing-the-sound-pack) to exclude files from downloads.
 
 Search for a filename or folder, then click a column heading to change the entire set of matches, including rows below the screen. If every match is checked, clicking the heading clears that column. Otherwise it checks them all. **Clear** removes the search. **Reload** discards edits. **Save for all maps** applies every change, including hidden rows. If another admin saves first, review the updated list before editing again.
 
@@ -469,7 +572,7 @@ Play a manual taunt to restart the countdown. Opening the menu or trying to play
 
 Props see their own timer above the bottom HUD, with a separate manual cooldown when needed. Hold **TAB** to hide both timers while the scoreboard is open. Check **F1 → Server rules** for the current settings.
 
-In **!phdev**, set **Auto-taunt interval** and click **Apply**. Use **0** to switch automatic taunts off while keeping manual taunts available. A changed interval restarts the wait for living Props. If an automatic clip is playing, the new interval starts after the clip finishes. The interval can be [saved per map or shared](#persistent-settings).
+In **F1 → Server settings**, set **Auto-taunt interval** and click **Apply**. Use **0** to switch automatic taunts off while keeping manual taunts available. A changed interval restarts the wait for living Props. If an automatic clip is playing, the new interval starts after the clip finishes. The interval can be [saved per map or shared](#persistent-settings).
 
 Run `lua tests/auto_taunts.lua`, `lua tests/round_hud.lua` and `lua tests/phdev.lua` to check the timers, HUD and settings.
 
@@ -485,7 +588,7 @@ Place custom sounds under `garrysmod/sound/prop_hunt/taunts/` or in a mounted ad
 
 The server logs skipped WAVs and MP3s. It measures MP3 frames for the automatic timer because [Garry's Mod's SoundDuration](https://wiki.facepunch.com/gmod/Global.SoundDuration) only supports constant-bitrate MP3s. The measured time includes encoder padding.
 
-Without a selection file, the server discovers compatible files in both folders and their subfolders. To offer only reviewed clips, create `garrysmod/data/prop_hunt/taunt_pack.json`. This example keeps both starter groups and adds only two custom sounds.
+Without a selection file, the server discovers compatible files in both folders and their subfolders. This also applies to the Workshop build. To limit downloads, create `garrysmod/data/prop_hunt/taunt_pack.json` before starting the server. Use `{"custom":[]}` to keep just the starter groups for your installation. The following example keeps both starter groups and adds only two custom sounds.
 
 ```json
 {
@@ -513,13 +616,15 @@ The optional [taunt importer](tools/import_taunts.py) converts **FLAC, M4A, AAC,
 In PowerShell, open the repository folder. Replace the first path with your file or folder and the second with a separate destination. Preview the batch first, then run the second command to convert it.
 
 ```powershell
-py -3 tools/import_taunts.py "C:\Taunt sources" "C:\My pack\sound\phe_taunts" --dry-run
-py -3 tools/import_taunts.py "C:\Taunt sources" "C:\My pack\sound\phe_taunts"
+py -3 tools/import_taunts.py "C:\Taunt sources" "C:\My pack\sound\prop_hunt\taunts" --dry-run
+py -3 tools/import_taunts.py "C:\Taunt sources" "C:\My pack\sound\prop_hunt\taunts"
 ```
 
 The importer preserves subfolders and leaves originals untouched. It skips existing output files and duplicate names, even if the capitalization differs. Give clips like `bell.flac` and `bell.m4a` different names if you want both in one folder. Install the converted pack as described above. Run `py -3 tests/test_import_taunts.py` to check the importer using synthetic sounds.
 
 ## Map voting
+
+[![Map Voting. Choose the next map. Two Hunters inspect pinned photos of ph_office and ph_backyard.](docs/branding/features/09-map-voting.png)](docs/branding/features/09-map-voting.png)
 
 At the end of a match, players choose the next map and stay in Prop Hunt. The server looks for installed maps with the original `ph_`, `cs_` and `de_` prefixes. With one eligible map it skips the vote and loads that map directly. With none it restarts the current map.
 
@@ -541,7 +646,13 @@ Click a map to vote. **Minimize** hides the ballot and keeps your vote. Press **
 
 Restart the server or reload the map after installing this version to clear Fretta's old gamemode chooser. Run `lua tests/map_rotation.lua`, `lua tests/map_ballot.lua` and `lua tests/map_vote_client.lua` with Lua 5.4 to check rotation, counting and the ballot. For an in-game check, finish a match with two eligible maps, switch your vote and confirm the winner loads in Prop Hunt. With one eligible map, the F1 request button and ballot should both be absent.
 
+<a name="server-tools"></a>
+
 ## Server configuration
+
+[![Server Tools. Save settings for each map. A CRT displays the server’s round settings.](docs/branding/features/14-server-tools.png)](docs/branding/features/14-server-tools.png)
+
+On a large map, give Props a longer head start. Open **F1 → Server settings**, adjust **Hiding time** and choose **Apply** to try it next round. Choose **Save for map** to keep that head start on future visits to this map.
 
 The gamemode owns the [shared settings](addons/prophunt_original/lua/prop_hunt/settings.lua). It runs with or without the developer menu. The round controller reads the active settings before spawning players. Newly connected clients receive the current round's values, including the hiding period shown in the HUD and help.
 
@@ -564,6 +675,14 @@ Edit the numbers and choose **Apply** to try them until the map changes or resta
 **Save for map** becomes available once you apply or revert your edits. It saves the server's current settings for [this map](#map-specific-settings), including changes made in the [LAN developer menu](#lan-developer-menu). Saving the shared profile still requires the server console.
 
 Run `lua tests/main_menu.lua`, `lua tests/server_settings_client.lua`, `lua tests/settings_requests.lua` and `lua tests/server_settings.lua` from the repository root with Lua 5.4. To check both menus in game, keep F1 open while another admin applies a change in `!phdev`. Try applying the older draft and verify that F1 shows the newer settings.
+
+### Manage content
+
+Open **F1 → Server settings → Manage content** as the host or a superadmin. Search by name, ID or status to manage badges, trails, death effects, Hunter cosmetics, chat tags, Moving Sprays and individual RTD outcomes. Audio stays in [Taunt access](#taunt-access).
+
+**Disable** hides an entry and preserves purchases. **Remove** lets you keep ownership or refund owners and clear the purchase. Refunds use the price paid, or the listed price at removal for older purchases. Offline owners receive the adjustment on their next account access. Restoring an item never reverses a refund.
+
+For example, run `ph_content badge list` in the server console, then `ph_content badge disable 1`. With ULX, use `ulx phcontent badge disable 1`. The [admin guide](docs/content.md) covers adding entries, restoring them, refunds and backups. See [feature toggles](#feature-toggles) to switch a whole category on or off.
 
 ### Server ConVars and ULX
 
@@ -596,14 +715,6 @@ Run `lua tests/convars.lua` and `lua tests/ulx_convars.lua` for the standalone c
 | `prop_hunt/settings.json` | `{"penalty":8,"duration":150,"hide":15}` |
 | `prop_hunt/maps/gm_construct.json` | `{"penalty":13,"duration":90,"hide":20}` |
 
-### Manage content
-
-Open **F1 → Server settings → Manage content** as the host or a superadmin. Search by name, ID or status to manage badges, trails, death effects, Hunter cosmetics, chat tags, Moving Sprays and individual RTD outcomes. Audio stays in [Taunt access](#taunt-access).
-
-**Disable** hides an entry and preserves purchases. **Remove** lets you keep ownership or refund owners and clear the purchase. Refunds use the price paid, or the listed price at removal for older purchases. Offline owners receive the adjustment on their next account access. Restoring an item never reverses a refund.
-
-For example, run `ph_content badge list` in the server console, then `ph_content badge disable 1`. With ULX, use `ulx phcontent badge disable 1`. The [admin guide](docs/content.md) covers adding entries, restoring them, refunds and backups. See [feature toggles](#feature-toggles) to switch a whole category on or off.
-
 Start on `gm_construct`. The ULX run uses a bot to check permissions. Both runs change to `gm_flatgrass` and finish with `[PH511] DONE` and the selected test mode.
 
 ### Feature toggles
@@ -620,6 +731,10 @@ Each switch accepts `0` for off and `1` for on. All sixteen start enabled unless
 | `ph_chat_tags_enabled` | `tags` | Hides staff and cosmetic chat tags and disables the tag category in the shop. |
 | `ph_player_models_enabled` | `models` | Hides the model picker. New spawns use random Hunter models and Kleiner for undisguised Props. |
 | `ph_cosmetics_enabled` | `cosmetics` | Hides trails, Hunter accessories and death effects. Scoreboard badges and chat tags are independent. |
+| `ph_badges_enabled` | `badges` | Hides scoreboard badges and the Badges category. |
+| `ph_trails_enabled` | `trails` | Hides trails and the Trails category. |
+| `ph_death_effects_enabled` | `deathEffects` | Stops death effects and hides the Death effects category. |
+| `ph_hats_enabled` | `hats` | Hides Hunter hats and the Cosmetics category. |
 | `ph_free_camera_enabled` | `orbit` | Returns orbiting Props to normal third person and disables free camera. |
 | `ph_unstuck_enabled` | `unstuck` | Stops automatic and requested unstuck checks. Spawn safety stays active. |
 | `ph_auto_swap_enabled` | `swap` | Skips automatic side swaps from the next round. Team balancing still follows the server rules. |
@@ -651,10 +766,6 @@ The server uses the original defaults unless a map script or a server profile ov
   "pause": 8,
   "reward": 100,
   "hunterHealth": 100,
-| `ph_badges_enabled` | `badges` | Hides scoreboard badges and the Badges category. |
-| `ph_trails_enabled` | `trails` | Hides trails and the Trails category. |
-| `ph_death_effects_enabled` | `deathEffects` | Stops death effects and hides the Death effects category. |
-| `ph_hats_enabled` | `hats` | Hides Hunter hats and the Cosmetics category. |
   "hunterGrenades": 1,
   "pointsKill": 1,
   "pointsDeath": 1,
@@ -690,7 +801,7 @@ Use these commands in the **dedicated server console**. The LAN and public launc
 | `ph_config_save` | Save all applied and queued values to the shared profile. The previous version goes to `settings_previous.json`. This command is blocked while a map profile is present to avoid copying local overrides to every map. |
 | `ph_config_reload` | Read both profiles from disk. Timing and loadout changes follow the same rules as **Apply**. Use **Reload** in F1 or reopen the LAN developer menu to see updated values. |
 
-Both profiles stay outside Git and LAN sync. Map limits, team rules and sound lists remain in the [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua).
+Both profiles stay outside Git and LAN sync. The [original configuration](addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_config.lua) defines the match time limit and banned models. Use [sound pack selection](#installing-the-sound-pack) to choose taunts and [Taunt access](#taunt-access) to set permissions.
 
 ### Map-specific settings
 
@@ -713,7 +824,7 @@ Run `lua tests/map_settings.lua` for profile checks. For the [dedicated test](te
 
 ## LAN developer menu
 
-The [developer add-on](addons/ph_dev_menu) uses the configuration built into this project’s version of [PropHunt (Hide'n'Seek) – Original](https://steamcommunity.com/sharedfiles/filedetails/?id=135509255).
+The optional [developer add-on](addons/ph_dev_menu) uses the configuration built into this [version of Prop Hunt](addons/prophunt_original). It is separate from the Workshop package.
 
 Install both add-ons from this checkout together and start the LAN server. Join as a superadmin or listen-server host and type **`!phdev`** in chat or **`phdev`** in the game console. To assign a key, use `bind F6 phdev` only if that key is free.
 
@@ -739,7 +850,7 @@ Run `lua tests/phdev.lua` with Lua 5.4 from the repository root for simulated cl
 
 A standalone hide-and-seek gamemode built on Garry's Mod's built-in `base` gamemode. It has no dependency on Prop Hunt: Enhanced, X2Z, Fretta, or ULX.
 
-**Development status** — The project has a menu entry and loads shared Lua on both the server and client. Teams, rounds, and disguises are still to come.
+This archived prototype has a menu entry and loads shared Lua on both the server and client. For playable teams, rounds and disguises, install [Prop Hunt v1.0](#private-workshop-build).
 
 ### Try the standalone build
 
@@ -758,4 +869,4 @@ For a dedicated server, use `+gamemode ph_standalone +map gm_construct` in the l
 | [cl_init.lua](gamemodes/ph_standalone/gamemode/cl_init.lua) | Client entry point |
 | [shared.lua](gamemodes/ph_standalone/gamemode/shared.lua) | Definitions used on both sides |
 
-The first playable milestone is a two-player round where a prop can disguise itself, a hunter can find it, and the teams swap after the result.
+For the complete v1.0 game, use [Prop Hunt (Hide'n'Seek)](#private-workshop-build). The standalone prototype is separate from the release.

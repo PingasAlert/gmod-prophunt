@@ -1,5 +1,6 @@
 {
-	"title"		:	"Prop Hunt",
+	"title"		:	"Prop Hunt (Hide'n'Seek)",
+	"description"	:	"Hide as everyday objects or hunt your friends. Teams swap roles between rounds. Press F1 for rules and controls.",
 	"type"		:	"gamemode",
 	"tags"		:	[ "fun", "roleplay" ],
 	"ignore"	:

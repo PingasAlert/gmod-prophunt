@@ -4,13 +4,13 @@ The README banner shows a Combine Elite chasing a wooden crate through `ph_offic
 
 The main menu logo pairs the title with both characters from the banner. The gamemode icon uses the running crate alone so its pose stays visible at 24 pixels.
 
-The main menu rotates through [32 scenes on eight Prop Hunt maps](#menu-backgrounds). The four screenshots from the [original Hide'n'Seek release](../../addons/prophunt_original/README.md) dated March 31, 2013 are archived in [sources](sources) for the social preview and Workshop thumbnail. See the [upstream license](../../addons/prophunt_original/COPYNG).
+The main menu rotates through [32 scenes on eight Prop Hunt maps](#menu-backgrounds). The four screenshots from the [original Hide'n'Seek release](../../addons/prophunt_original/README.md) dated March 31, 2013 are archived in [sources](sources). See the [upstream license](../../addons/prophunt_original/COPYNG).
 
 | Destination | Asset | Source |
 | --- | --- | --- |
 | Repository README | [1280 × 480 banner](readme.png) | Staged chase in the `ph_office` hallway |
 | GitHub social preview | [1280 × 640 preview](github.png) | [Picture frame chase](sources/2013-03-31_00003.jpg) |
-| Steam Workshop | [512 × 512 thumbnail](workshop.jpg) | [Doll on the barrel](sources/2013-03-31_00005.jpg) |
+| Steam Workshop | [512 × 512 thumbnail](workshop.jpg) | Combine Elite chasing the crate in [the office hallway](readme.png) |
 | Main menu | [506 × 128 logo](../../addons/prophunt_original/gamemodes/prop_hunt/logo.png) | Derma title, Combine Elite and running crate on a transparent background |
 | Gamemode picker and server browser | [32 × 32 icon](../../addons/prophunt_original/gamemodes/prop_hunt/icon24.png) | Running crate on Derma blue |
 

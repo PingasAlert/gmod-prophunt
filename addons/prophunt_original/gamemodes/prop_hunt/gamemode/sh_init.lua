@@ -18,7 +18,7 @@ IncludePlayerClasses()
 GM.Name		= "Prop Hunt (Hide'n'Seek)"
 GM.Author	= "Kowalski Dragon (kowalski7cc) - Original by AMT"
 GM.Email	= "kowalski.7cc@xspacesoft.com"
-GM.Website	= "https://github.com/kowalski7cc/prophunt-hidenseek-original"
+GM.Website	= "https://github.com/PingasAlert/gmod-prophunt"
 
 -- The client receives the same switches as the server when it joins.
 -- Older snapshots have every feature enabled.

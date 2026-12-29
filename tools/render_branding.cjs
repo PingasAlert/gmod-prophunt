@@ -49,10 +49,8 @@ async function shot(number) {
   return loadImage(path.join('docs/branding/sources', '2013-03-31_0000' + number + '.jpg'))
 }
 
-function shade(c, w, h, vertical = false) {
-  const gradient = vertical
-    ? c.createLinearGradient(0, h, 0, h * 0.46)
-    : c.createLinearGradient(0, 0, w * 0.64, 0)
+function shade(c, w, h) {
+  const gradient = c.createLinearGradient(0, 0, w * 0.64, 0)
   gradient.addColorStop(0, '#080c10cf')
   gradient.addColorStop(0.6, '#0b141d68')
   gradient.addColorStop(1, '#0000')
@@ -148,13 +146,22 @@ async function render() {
   title(github, 80, 166, 122)
   save(github, 'github.png')
 
+  // Match the square Workshop preview. Use the right side of the in-game
+  // banner so the Hunter and crate stay together, with room for a new title.
+  const office = await loadImage('docs/branding/readme.png')
   const workshop = createCanvas(512, 512).getContext('2d')
-  workshop.drawImage(await shot(5), 353, 20, 736, 736, 0, 0, 512, 512)
-  shade(workshop, 512, 512, true)
-  title(workshop, 32, 346, 85)
+  workshop.fillStyle = '#101a25'
+  workshop.fillRect(0, 0, 512, 512)
+  workshop.drawImage(office, 458, 0, 800, 480, 0, 0, 512, 307)
+  const fade = workshop.createLinearGradient(0, 235, 0, 307)
+  fade.addColorStop(0, '#101a2500')
+  fade.addColorStop(1, '#101a25')
+  workshop.fillStyle = fade
+  workshop.fillRect(0, 235, 512, 72)
+  title(workshop, 40, 321, 94)
   save(workshop, 'workshop.jpg')
 
-  menuArt(await loadImage('docs/branding/readme.png'))
+  menuArt(office)
 }
 render().catch((error) => {
   console.error(error)

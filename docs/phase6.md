@@ -80,13 +80,13 @@ The script joins Props, resizes the host's disguise, opens TAB, requests taunts 
 
 ## Two-player LAN test
 
-**Phase 6.7 is in progress.** The first [friends playtest](../TODO.md#friends-playtest-feedback) exposed problems with spawning, Hunter release and rounds without living Props. The follow-up still needs two people to compare their views and scores.
+**Phases 1.8 and 6.7 complete.** The first [friends playtest](../TODO.md#friends-playtest-feedback) exposed problems with spawning, Hunter release and rounds without living Props. The maintainer confirmed completion of the two-player comparison and both follow-ups with friends. The procedures below remain available for regression testing. Counts in the automated reports refer to separate runs.
 
 **Earlier practice run.** On build `45685cf`, all 163 files in the two project add-ons matched the LAN deployment. One Steam client joined Hunters. A practice bot joined Props mid-round and waited as an observer. We advanced the solo round early. The score stayed 0–0.
 
-**Private server join test.** A separate, hidden Steam P2P server rejected a wrong password and authenticated one local Steam client with the current invite. That client started with no mounted Workshop or folder add-ons. It requested 68 Lua files, reached the map, and downloaded 13 WAVs and 47 OGGs matching the server byte for byte. The original Workshop item was absent from the connection log. The map logged a missing wallpaper material and geometry warnings. Remote connectivity, two-player behavior and audible playback still need a check with a friend.
+**Private server join test.** A separate, hidden Steam P2P server rejected a wrong password and authenticated one local Steam client with the current invite. That client started with no mounted Workshop or folder add-ons. It requested 68 Lua files, reached the map, and downloaded 13 WAVs and 47 OGGs matching the server byte for byte. The original Workshop item was absent from the connection log. The map logged a missing wallpaper material and geometry warnings. This one-client run tested file delivery and authentication only.
 
-In round 2, the server recorded one active player on each side. The human spawned as a Prop and the bot as a Hunter. After hiding time, the Hunter was unlocked with four weapons. The second player's view and controls still need a human check.
+In round 2, the server recorded one active player on each side. The human spawned as a Prop and the bot as a Hunter. After hiding time, the Hunter was unlocked with four weapons. The bot supplied no second-client view.
 
 ### Friends playtest follow-up
 
@@ -100,7 +100,7 @@ The follow-up runs used stationary bots and logged the assigned and actual posit
 | `ph_smallhouse` | 3 | 3 | 4 |
 | `ph_office` | 16 | 16 | 24 |
 
-All 91 checks passed on the isolated dedicated server. The exact ceiling from the friends session still needs a human retest.
+All 91 checks passed on the isolated dedicated server. This run did not identify the exact ceiling from the friends session.
 
 | Test | Passed | What the test checked |
 | --- | ---: | --- |
@@ -194,7 +194,7 @@ Run the [server settings test](../README.md#server-convars-and-ulx) with and wit
 
 Use two separate game clients on the same LAN or private playtest server, with team rotation enabled and no bots. Record the build, map, both pings and any overrides shown by `ph_config_show`. Use the regular gamemode without the automated test script.
 
-For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server#peertopeer), share the current connection command and password privately. Start one client without a local copy or subscription to Prop Hunt. Allow server downloads and confirm the map loads, the correct F1 menu opens and both players hear a classic clip and a server-selected clip. The server sends shared and client Lua directly. Keep the gamemode's [Workshop ID](https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers) unset until this project has its own listing.
+For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server#peertopeer), share the current connection command and password privately. Start one client without a local copy or subscription to Prop Hunt. Allow server downloads and confirm the map loads, the correct F1 menu opens and both players hear a classic clip and a server-selected clip. The server sends shared and client Lua directly. Keep the gamemode's [Workshop ID](https://wiki.facepunch.com/gmod/Workshop_for_Dedicated_Servers) unset on loose installations. Only the packaged Workshop build points to the private listing.
 
 1. **Wait for a team choice.** A joins Props. B leaves the team picker open for at least 15 seconds, then chooses Spectate. Verify that A sees “Waiting for players to join” and that the round clock and scores stay idle.
 2. **Start together.** B joins Hunters with **F2**. Both players should spawn once in round one with the score at 0–0. If a third player is available, have them join mid-round. Verify that they spectate until the next round.
@@ -206,7 +206,7 @@ For a [Steam peer-to-peer server](https://wiki.facepunch.com/gmod/Downloading_a_
 8. **Check another player.** Hold **TAB**, left-click, select the other player and verify their avatar and Steam profile. Mute and unmute them while they speak. Check that releasing TAB restores normal aim.
 9. **Check cosmetics and scoring.** Compare each player's personal spray trail on both screens before and after Hunter release. Only the owner should see a Prop trail. Compare the equipped Hunter hat to the preview. Check the change in each balance against the [active GPoints rates](../README.md#gpoints-scoring) on both sides of a team swap.
 
-Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). The [Phase 2 client checks](disguises.md#phase-2-client-verification) passed with a scripted client and a bot. The two-player comparison still needs a session with friends.
+Record a pass or a reproduction step for each check, including the round number and affected view. Use these results for [1.8 and 6.7](../TODO.md). The [Phase 2 client checks](disguises.md#phase-2-client-verification) passed with a scripted client and a bot.
 
 ## Add-on compatibility
 
@@ -230,7 +230,7 @@ The content test registered a stock Combine model under a new name and rejected 
 
 The updated `base` profile passed 12 checks with 32 starter sounds and no custom audio. The `pack` profile passed 15 checks with both starter groups, one selected WAV, one extra spray, five extra cosmetics and three extra dice pairs. Both bots received 33 taunts. The separate [two-bot dice test](../README.md#roll-the-dice) passed 21 checks.
 
-For the private LAN profile, the gamemode's Ogg reader measured all 47 selected files and skipped the other 73. A separate dedicated server test used silent files matching all 120 filenames. All 16 checks passed. Both teams received exactly 79 entries, including the 32 starter sounds. The automatic taunt list also contained 79 entries. This test covered selection and timing metadata. Listening in a game client is still pending.
+For the private LAN profile, the gamemode's Ogg reader measured all 47 selected files and skipped the other 73. A separate dedicated server test used silent files matching all 120 filenames. All 16 checks passed. Both teams received exactly 79 entries, including the 32 starter sounds. The automatic taunt list also contained 79 entries. This test covered selection and timing metadata. It did not measure in-game audio playback.
 
 **LAN deployment.** All 164 add-on files matched build `affa4ec`. The restarted server loaded the private selection from `garrysmod/data/prop_hunt/taunt_pack.json`. Its live catalog contained all 47 reviewed filenames and 32 starter entries. The Hunter, Prop and automatic lists each contained 79 sounds. The server also reported 14 dice outcomes, 21 cosmetics and 16 spray slots. The selection file and LAN audio stay outside Git and the add-on sync.
 

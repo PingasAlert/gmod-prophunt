@@ -16,3 +16,7 @@
 *.png binary
 # Preserve the exact upstream bytes on Windows, including mixed line endings.
 addons/prophunt_original/** -text
+
+# Count the gamemode and its add-ons in GitHub language statistics.
+tools/** -linguist-detectable
+tests/** -linguist-detectable

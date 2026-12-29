@@ -92,7 +92,7 @@ All 58 standalone Lua scripts and six Python tests passed. The listen server pas
 | [Hunter weapons](../tests/hunter_shots_server.lua) | 6 | Moving targets, obstructions, misses and direct hits |
 | [SMG grenades](../tests/hunter_grenade_server.lua) | 13 | Blast falloff, owner and model damage, rewards and decoy penalties |
 
-The [two-player playtest](phase6.md#two-player-lan-test) remains on hold. These tests use a single local Steam client or bots.
+These tests use a single local Steam client or bots. The maintainer confirmed the [two-player playtest](phase6.md#two-player-lan-test) separately.
 
 ## 7.3 Prop Selector
 
@@ -213,7 +213,7 @@ To repeat, install only `load_server.lua` under `garrysmod/lua/autorun/server/`.
 
 The [menu fixture](../tests/support/menus_listen.lua) passed eight checks with one local Steam client. It exercised ID rollover, a compact reopen, applying the new choice once, a changed catalog, ballot negotiation, opening, a minimized tally and the winner reveal. It leaves the actual map unchanged.
 
-Use the [client launch instructions](phase6.md#repeat-the-client-test) with only `menus_listen.lua` in `garrysmod/lua/autorun/` and `run` without a newline in `garrysmod/data/prop_hunt_menus_test.txt`. Leave the controls alone. Both fixtures finish with `[PH75] DONE`. Check for no failures or Lua errors and remove the fixtures and markers before running other tests. The two-player playtest remains on hold.
+Use the [client launch instructions](phase6.md#repeat-the-client-test) with only `menus_listen.lua` in `garrysmod/lua/autorun/` and `run` without a newline in `garrysmod/data/prop_hunt_menus_test.txt`. Leave the controls alone. Both fixtures finish with `[PH75] DONE`. Check for no failures or Lua errors and remove the fixtures and markers before running other tests.
 
 ## 7.6 Lua consolidation
 
@@ -287,7 +287,7 @@ These times cover the synchronous background switch on this PC. The test exclude
 
 The candidate uses the game files at `285883d` with the local packaging script and credits used for 7.7. Two builds produced the same **12,845,361-byte GMA**. Both extractions and both isolated GMod installations matched all 145 files by SHA-256. Restoring the previous commit timestamp and recalculating the GMA checksum reproduced the 7.7 reference hash.
 
-The package includes 32 distinct 1920×1080 backgrounds and 19 stock taunt references. It excludes the private LAN pack, Classic recordings and test fixtures. All runs used loopback with Workshop mounting disabled. The separate [two-player LAN test](phase6.md#two-player-lan-test) remains on hold.
+The package includes 32 distinct 1920×1080 backgrounds and 19 stock taunt references. It excludes the private LAN pack, Classic recordings and test fixtures. All runs used loopback with Workshop mounting disabled. See the separate [two-player LAN test](phase6.md#two-player-lan-test) for the multiplayer results.
 
 ### Gameplay
 

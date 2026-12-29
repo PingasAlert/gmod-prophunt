@@ -1,20 +1,67 @@
-"""Check the Workshop manifest and the menu background rotation."""
+"""Check Workshop staging, the gamemode manifest and menu background rotation."""
 
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import unittest
 
 
-MODE = Path(__file__).resolve().parents[1] / "addons/prophunt_original/gamemodes/prop_hunt"
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import build_workshop as workshop
+
+MODE = workshop.ADDON / workshop.PH
+MANIFEST = MODE / "prop_hunt.txt"
 
 
 class WorkshopManifest(unittest.TestCase):
-    def test_fork_does_not_advertise_the_upstream_download(self):
-        manifest = MODE / "prop_hunt.txt"
-        # A future Workshop publication can supply its own ID.
-        self.assertNotRegex(manifest.read_text(encoding="utf-8"),
-                            r'(?im)^\s*"?workshopid"?\s+"?135509255\b')
+    def test_loose_and_first_upload_have_no_workshop_id(self):
+        source = MANIFEST.read_bytes()
+        self.assertNotIn(b"workshopid", source.lower())
+        self.assertEqual(workshop.package_manifest(source), source)
+
+    def test_item_id_is_a_single_root_setting(self):
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline):
+                source = b'"prophunt"' + newline + b'{' + newline + b'}'
+                result = workshop.package_manifest(source, 2**64 - 1)
+                self.assertEqual(result, source[:-1] + b'\t"workshopid"\t"18446744073709551615"' + newline + b'}')
+                with self.assertRaises(ValueError):
+                    workshop.package_manifest(result, "123")
+
+    def test_invalid_or_inherited_item_id(self):
+        source = MANIFEST.read_bytes()
+        for item in ("", "0", "-1", "+1", "01", "135509255", "0135509255", "1 2", "1\n", "１０", 2**64):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                workshop.package_manifest(source, item)
+        with self.assertRaises(ValueError):
+            workshop.package_manifest(b'"prophunt"\n{\nWorkshopID 135509255\n}')
+
+    def test_cli_rejects_multiple_item_ids(self):
+        result = subprocess.run([sys.executable, workshop.__file__, "--workshop-id", "123",
+                                 "--workshop-id", "456"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("at most once", result.stderr)
+
+    def test_only_the_exact_repository_section_is_omitted(self):
+        before = b"# Credits\r\n\r\n## AI assistance examples\r\nKeep this.\r\n"
+        note = b"## AI assistance\r\nRemove this.\r\n### Details\r\nRemove this too.\r\n"
+        after = b"## Playtesters\r\nKeep them.\r\n"
+        self.assertEqual(workshop.package_credits(before + note + after), before + after)
+        self.assertEqual(workshop.package_credits(before + note), before)
+        self.assertEqual(workshop.package_credits(before), before)
+
+    @unittest.skipUnless((ROOT / ".git").exists() and shutil.which("git"), "Requires a Git checkout")
+    def test_staging_keeps_the_license_and_does_not_edit_the_checkout(self):
+        manifest, credits = MANIFEST.read_bytes(), (ROOT / "CREDITS.md").read_bytes()
+        files = workshop.package_files(workshop_id="1234567890")
+        self.assertIn(b'"workshopid"\t"1234567890"', files[workshop.PH + "prop_hunt.txt"])
+        self.assertEqual(files[workshop.PH + "license.txt"], (workshop.ADDON / "COPYNG").read_bytes())
+        self.assertNotIn(b"## AI assistance", files[workshop.PH + "credits.txt"])
+        self.assertIn(b"## Original gamemode", files[workshop.PH + "credits.txt"])
+        self.assertEqual(MANIFEST.read_bytes(), manifest)
+        self.assertEqual((ROOT / "CREDITS.md").read_bytes(), credits)
 
 
 class MenuBackgrounds(unittest.TestCase):

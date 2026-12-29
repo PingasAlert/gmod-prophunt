@@ -97,7 +97,7 @@ for method in ("SetTitle SetTextInset SetBright SetImage SetBackgroundColor SetC
 
 local function clock(t) return ("%02d:%02d"):format(math.floor(t/60),math.floor(t%60)) end
 local function newClient()
-    local gm={Name="Prop Hunt",Author="AMT",TeamBased=true,RoundBased=true,RoundLength=300,
+    local gm={Name="Prop Hunt",Author="AMT",Website="https://example.org/repo",TeamBased=true,RoundBased=true,RoundLength=300,
         RoundPostLength=5,SelectClass=true,PHGuide={hunters="Lose 5 HP.",props="Hide for 30 seconds.",light="Flashlight"}}
     function gm:GetTimeLimit() return limit end
     local features, listeners = {}, {}
@@ -215,6 +215,8 @@ local function refresh(gm,dt)
     f:Think()
     assert(f.baseThink and f.w>0 and f.h>0 and f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
     assert(f.tabs.fadeTime==0, "a tab crossfade can draw the 3D model over Controls")
+    local credits=f.tabs["Server rules"].children
+    assert(credits[#credits-1].text:find(gm.Author,1,true) and credits[#credits].text:find(gm.Website,1,true))
     checkRow(f,f.mapIcon,f.map,f.vote,f.playerIcon,f.players,f.timeIcon,f.clock)
     assert(f.mapIcon:IsVisible()~=f.vote:IsVisible())
     if f.vote:IsVisible() then

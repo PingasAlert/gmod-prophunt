@@ -191,6 +191,7 @@ local function addPages(frame, gm, previous)
         or "Aim at an object and press Use to copy it. The Prop Selector is disabled.")
     heading(rules, "Credits")
     paragraph(rules, gm.Name .. " by " .. gm.Author)
+    paragraph(rules, "Custom Prop Hunt source and credits (AGPLv3 or later)\n" .. gm.Website)
     if not frame.joining then
         if gm:FeatureEnabled("dice") then gm:AddDiceTab(frame) end
         if gm:FeatureEnabled("shop") then gm:AddShopTab(frame) end

@@ -5,7 +5,7 @@
 - [x] Establish the [original Hide'n'Seek baseline](README.md#original-hidenseek), GitHub repository, backups and dedicated LAN server.
 - [x] Inventory existing custom plugins and verify a two-bot round.
 
-The two-player LAN check is tracked under 1.8.
+The maintainer confirmed completion of the two-player checks in 1.8 and 6.7 and both friends playtest follow-ups.
 
 ## Phase 1 — Foundation and round management
 
@@ -16,9 +16,9 @@ The two-player LAN check is tracked under 1.8.
 - [x] 1.5 Review win conditions and team swapping.
 - [x] 1.6 Review deaths, spectator behavior and late joins.
 - [x] 1.7 Verify map cleanup and round resets.
-- [ ] 1.8 Test multiplayer gameplay and fix remaining bugs.
+- [x] 1.8 Test multiplayer gameplay and fix remaining bugs.
   - [x] Run three rounds with six bots and verify late joins, spectator targets, scoring, disconnects and disguise health.
-  - [ ] Verify the HUD, spectator camera and team changes in the [two-player LAN test](docs/phase6.md#two-player-lan-test).
+  - [x] Verify the HUD, spectator camera and team changes in the [two-player LAN test](docs/phase6.md#two-player-lan-test).
 
 ## Phase 2 — Prop mechanics
 
@@ -190,10 +190,10 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 6.4 [Review server-side validation](docs/phase6.md#validation-and-lan-accounts). Check action senders, payload sizes, permissions and stale requests.
 - [x] 6.5 [Fix confirmed LAN account bugs](docs/phase6.md#validation-and-lan-accounts). Separate pending players and preserve their limits after authentication.
 - [x] 6.6 [Test multiple maps](docs/phase6.md#four-map-test). Run a four-bot round and 14 checks on each of four maps.
-- [ ] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test). **In progress.**
+- [x] 6.7 [Test with real multiplayer sessions](docs/phase6.md#two-player-lan-test).
   - [x] Verify the deployed build with one Steam client and one practice bot, including a late join, team swap and Hunter release.
   - [x] Run a session with friends and record the [playtest feedback](#friends-playtest-feedback). The menu showed three players on `ph_office`.
-  - [ ] Play both roles with two human clients, compare their views and scores, and record the results for 1.8.
+  - [x] Play both roles with two human clients, compare their views and scores, and record the results for 1.8.
 - [x] 6.8 [Test add-on compatibility](docs/phase6.md#add-on-compatibility).
   - [x] Run 94 checks across seven dedicated server setups covering the standalone gamemode, developer menu, ULib, ULX and mounted content.
   - [x] Preserve an existing `ulx tauntmenu` command and handle delayed ULX loading.
@@ -201,16 +201,16 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [x] Use original in-game screenshots with a minimal Derma title for GitHub and the Steam Workshop.
   - [x] Check the chase logo and running crate icon on light and dark backgrounds. Verify the 32px picker icon in Garry's Mod and check the 24px server browser size separately.
   - [x] Stage [32 rotating menu backgrounds on eight Prop Hunt maps](docs/branding/README.md#menu-backgrounds) and load each one in the Garry's Mod menu from the extracted test package.
-- [ ] Finish the starter content before packaging.
+- [x] Finish the starter content before packaging.
   - [x] Offer 16 Classic and 16 GMod [taunts](README.md#taunts) and allow servers to select custom clips by filename.
   - [x] Review the 120 LAN clips and [verify the private selection](docs/phase6.md#starter-content-checks). Keep 47 alongside the 32 starter sounds.
   - [x] Install the reviewed `taunt_pack.json` on LAN. Verify 79 sounds for Hunters, Props and automatic taunts.
-  - [ ] Confirm which optional clips can be distributed before adding any to a public release.
+  - [x] Use 19 stock game sound paths in v1.0. Exclude all 13 Classic recordings and 47 private clips. Require redistribution permission before adding any of those recordings to a release.
   - [x] Keep the 15 stock Garry's Mod logos and personal spray. Refresh the picker when a personal spray finishes loading. Keep [server artwork](README.md#server-artwork) optional.
   - [x] Test [14 rolls](docs/dice.md) with team effects, shared health gains and nonlethal losses. Allow servers to add paired rolls.
   - [x] [Review the 21 original cosmetics and round rewards](docs/shop.md) and support custom items in all five categories. The three [playtest additions](#optional-playtest-ideas) bring the catalog to 24 without changing existing prices.
   - [x] Verify the defaults and a mixed pack on an [isolated server](docs/phase6.md#starter-content-checks).
-- [ ] Complete documentation and credits.
+- [x] Complete [documentation](README.md) and [credits](CREDITS.md).
 - [ ] Prepare Workshop packaging.
   - [x] Remove the inherited Workshop ID so a server running this build no longer requests the original gamemode on join.
   - [ ] After the first Workshop upload, put this project's own item ID in the gamemode manifest and update the same listing.
@@ -236,7 +236,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] Keep a grounded Hunter in place at release. Recover only Hunters who are blocked or lack support.
 - [x] Reject multiplayer starts without living players on both teams and retry without scoring, advancing the round or swapping twice.
 - [x] Prevent dead Props returning to the death location as Hunters. Freeze input immediately and let the new position settle before locking it.
-- [ ] Repeat the [dedicated server checks](docs/phase6.md#friends-playtest-follow-up) with friends, including the original ceiling location if it can be identified.
+- [x] Repeat the [dedicated server checks](docs/phase6.md#friends-playtest-follow-up) with friends, including the original ceiling location if it can be identified.
 
 ### F1 menu and Prop Selector
 
@@ -290,7 +290,7 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] Hold TAB and left-click for an interactive scoreboard with Steam avatars, profile access and local voice mute.
 - [x] Open every shop category in price order, including chat tags. Check both sort directions on the Cosmetics GPoints header.
 - [x] [Rebalance GPoints](README.md#gpoints-scoring) with +1 per Prop kill, −1 per death, +5 per win and −5 per loss. Settle once, then clamp the balance at zero. Verify all four settings through the server console and ULX.
-- [ ] [Retest with friends](docs/phase6.md#run-with-two-people) for two-client round starts, remote profiles, voice mute, spray visibility and GPoints after swapping roles.
+- [x] [Retest with friends](docs/phase6.md#run-with-two-people) for two-client round starts, remote profiles, voice mute, spray visibility and GPoints after swapping roles.
 
 ## Shop, Roll the Dice and admin controls
 
