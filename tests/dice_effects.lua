@@ -5,10 +5,12 @@ local env = {GM=gm, IsValid=function(pl) return pl and not pl.removed end,
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_dice_effects.lua"
 assert(loadfile(path, "t", env))()
 
-local pl = {walk=230, run=250, jump=201}
+local pl = {walk=230, run=250, jump=201, crouch=0.2}
 function pl:GetWalkSpeed() return self.walk end
 function pl:GetRunSpeed() return self.run end
 function pl:GetJumpPower() return self.jump end
+function pl:GetCrouchedWalkSpeed() return self.crouch end
+function pl:SetCrouchedWalkSpeed(value) self.crouch=value end
 function pl:SetWalkSpeed(n) self.walk=n end
 function pl:SetRunSpeed(n) self.run=n end
 -- Simulate an engine that rounds writes.
@@ -31,6 +33,15 @@ local restore=gm:ApplyDiceMovement(pl,{gravity=1.15})
 pl.gravity=0.2
 restore()
 assert(pl.gravity==0.2,"an add-on's gravity change was lost")
+restore=gm:ApplyDiceMovement(pl,{crouch=1.5})
+assert(math.abs(pl.crouch-0.3)<1e-6 and pl.walk==230 and pl.run==250)
+restore()
+assert(pl.crouch==0.2)
+restore=gm:ApplyDiceMovement(pl,{crouch=0.5})
+assert(pl.crouch==0.1)
+pl.crouch=0.25
+restore()
+assert(pl.crouch==0.25,"an add-on's crouch speed was lost")
 
 pl.team,pl.hp=1,70
 assert(gm:ApplyDiceHealth(pl,15) and pl.hp==80)

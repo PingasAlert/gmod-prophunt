@@ -73,6 +73,9 @@ local tabs=create("DPropertySheet",frame)
 frame.tabs=tabs
 local guide=tabs:AddSheet("How to play",create("DPanel",tabs)).Tab
 local request,denied
+local opens=0
+function gm:CanEditServerSettings() return not denied end
+function gm:OpenContentEditor() opens=opens+1 end
 function gm:RequestServerSettings(panel,draft,version,saveMap)
     assert(panel==frame.settings and not request,"wrong panel or duplicate request")
     if denied then return false end
@@ -136,6 +139,11 @@ tabs:SetActiveTab(guide)
 layout(p,592,280)
 tabs:SetActiveTab(p.tab)
 layout(p,688,280)
+p.content:DoClick()
+denied=true
+p.content:DoClick()
+denied=false
+assert(opens==1 and p.content:GetText()=="Manage content")
 assert(not request and inputs.autoTaunt:GetText()=="0" and inputs.hide:GetValue()==25,"lost draft")
 
 p.apply:DoClick()

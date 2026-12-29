@@ -452,4 +452,36 @@ assert(f.index~=s.StockCount and f.pending and f.untilTime==deadline and not f.p
 assert(#calls==requestsBefore,"a selection change triggered a spurious request timeout")
 f:SprayStatus(1,"")
 assert(f.removed and not gm.PHSprayMenu and notices==noticesBefore+1)
+
+-- Hiding a design compacts the gallery, never its wire index or saved key.
+catalog(9)
+s.StockCount=6
+account.sprayDesign="art4"
+f=gm:OpenSprays()
+before=writes
+local editsBefore=updates
+local pressed=tile(f,4)
+pressed.Depressed=true
+pressed:OnDepressed()
+s.Catalog[1].disabled,s.Catalog[4].disabled=true,true
+f:RefreshCatalog()
+pressed:DoClick()
+pressed.Depressed=false
+assert(f.index==2 and f.tiles[1].index==2 and f.tiles[3].index==5 and f.stock==4)
+assert(writes==before and updates==editsBefore and account.sprayDesign=="art4")
+for _,item in ipairs(s.Catalog) do item.disabled=true end
+f:RefreshCatalog()
+f:Think()
+local noCalls=#calls
+f.place:DoClick()
+assert(#calls==noCalls and not f.place.enabled and not f.index and f.bar.hidden)
+assert(f.status.text:find("No spray designs") and writes==before)
+for _,b in ipairs(f.tiles) do assert(b.hidden) end
+check(f)
+s.Catalog[4].disabled,s.Catalog[7].disabled=false,false
+f:RefreshCatalog()
+assert(f.index==4 and f.tiles[1].index==4 and writes==before and updates==editsBefore)
+tile(f,7):DoClick()
+f.place:DoClick()
+assert(calls[#calls]:find("^place 7 ") and account.sprayDesign=="art7" and writes==before+1)
 print("PASS standalone and F1 spray galleries, motion previews and preferences, RGBA, resize, placement, removal, cooldown and recovery")

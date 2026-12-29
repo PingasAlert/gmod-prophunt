@@ -23,6 +23,7 @@ end
 
 -- Spectators also need badges and tags before ever opening the shop.
 local function catalog(pl)
+    if GAMEMODE.SendContent then return GAMEMODE:SendContent(pl) end
     if not shop.custom or pl.PHShopCatalogSent == shop then return end
     pl.PHShopCatalogSent = shop
     net.Start("PH_ShopCatalog")
@@ -37,12 +38,13 @@ local function unsigned(value)
     return type(value) == "number" and value >= 0 and value <= maxValue and value % 1 == 0
 end
 
+local reconcile
 local function readAccount(pl)
     if not GAMEMODE:PropHuntAccountID(pl) then
         return nil, "A Steam account is required to save GPoints."
     end
     local raw = pl:GetPData(key)
-    if raw == nil then return {revision=0, balance=0, equipped={}, owned={}} end
+    if raw == nil then return {revision=0, balance=0, equipped={}, owned={}, paid={}} end
 
     -- An unreadable record is never treated as a new account.
     local errorText = "Could not load your Points Shop data."
@@ -69,13 +71,20 @@ local function readAccount(pl)
         if not owned[itemID] or (shop.CustomSlot(itemID) or shop.items[itemID].slot) ~= slot then return nil, errorText end
     end
     account.owned = owned
+    if account.paid == nil then account.paid = {} end
+    if type(account.paid) ~= "table" or not unsigned(account.refundSerial or 0) then return nil, errorText end
+    for name, price in pairs(account.paid) do
+        local id = type(name) == "string" and tonumber(name:match("^item(%d+)$"))
+        if not owned[id] or not unsigned(price) or price > 99999 then return nil, errorText end
+    end
+    if (account.refundSerial or 0) < (shop.refundSerial or 0) then return reconcile(pl, account) end
     return account
 end
 
 -- A temporarily unmounted pack must never break a balance, delete an
 -- item or show a missing cosmetic. Preserve its ID in PData only.
 local function active(id)
-    return shop.items[id] and id or 0
+    return shop.items[id] and not shop.disabled[id] and id or 0
 end
 
 local function send(pl, account, message)
@@ -97,15 +106,18 @@ end
 
 -- Closing the store pauses purchases and rewards. The separate feature
 -- switches determine which equipped items other players can see.
+local function visible(id)
+    return shop.items[id] and shop.CategoryEnabled(shop.items[id].slot) and active(id) or 0
+end
+
 local function publishEquipment(pl)
     local slots = pl.PHShopEquipment
     if not slots then return end
-    local cosmetics = GAMEMODE:FeatureEnabled("cosmetics")
-    pl:SetNWInt("PH_ShopBadge", active(slots.badge))
-    pl:SetNWInt("PH_ShopTrail", cosmetics and active(slots.trail) or 0)
-    pl:SetNWInt("PH_ShopHat", cosmetics and active(slots.hat) or 0)
-    pl:SetNWInt("PH_ShopTag", GAMEMODE:FeatureEnabled("tags") and active(slots.tag) or 0)
-    pl.PHShopDeath = cosmetics and active(slots.death) or 0
+    pl:SetNWInt("PH_ShopBadge", visible(slots.badge))
+    pl:SetNWInt("PH_ShopTrail", visible(slots.trail))
+    pl:SetNWInt("PH_ShopHat", visible(slots.hat))
+    pl:SetNWInt("PH_ShopTag", visible(slots.tag))
+    pl.PHShopDeath = visible(slots.death)
 end
 
 local function applyEquipment(pl, account)
@@ -114,22 +126,60 @@ local function applyEquipment(pl, account)
 end
 
 hook.Add("PHFeatureChanged", "PH_ShopEquipment", function(feature)
-    if feature ~= "cosmetics" and feature ~= "tags" then return end
+    if feature ~= "cosmetics" and feature ~= "tags" and feature ~= "badges" and feature ~= "trails"
+        and feature ~= "deathEffects" and feature ~= "hats" then return end
     for _, pl in ipairs(player.GetHumans()) do
         -- A player already connected during Lua refresh can predate the cache.
         if pl.PHShopEquipment then publishEquipment(pl) else applyEquipment(pl, readAccount(pl)) end
     end
 end)
 
-local function save(pl, account, message)
+local function persist(pl, account)
     account.revision = (account.revision + 1) % (maxValue + 1)
     local ids = {}
     for id in pairs(account.owned) do ids[#ids+1] = id end
     table.sort(ids)
     local raw = util.TableToJSON({
-        revision=account.revision, balance=account.balance, equipped=account.equipped, owned=ids
+        revision=account.revision, balance=account.balance, equipped=account.equipped, owned=ids,
+        paid=account.paid, refundSerial=shop.refundSerial or 0
     })
-    if not raw or not pl:SetPData(key, raw) then
+    return raw and pl:SetPData(key, raw)
+end
+
+-- Offline owners settle on their next read. Saving the serial in the same
+-- record as the refund prevents a retry or a later repurchase paying twice.
+reconcile = function(pl, account)
+    local total, changed = 0, false
+    for id, event in pairs(shop.refunds) do
+        if event.serial > (account.refundSerial or 0) and account.owned[id] then
+            local field = "item" .. id
+            total = total + (account.paid[field] or event.price)
+            account.owned[id], account.paid[field], changed = nil, nil, true
+            for slot, equipped in pairs(account.equipped) do
+                if equipped == id then account.equipped[slot] = nil end
+            end
+        end
+    end
+    if changed then
+        local delta = math.min(total, maxValue-account.balance)
+        account.balance = account.balance + delta
+        if not persist(pl, account) then return nil, "Refund pending. Retry to refresh your account." end
+        applyEquipment(pl, account)
+        pl:ChatPrint("Points Shop refund  +" .. delta .. " GPoints")
+    end
+    return account
+end
+
+function GM:RefreshShopAccounts()
+    for _, pl in ipairs(player.GetHumans()) do
+        local account, err = readAccount(pl)
+        applyEquipment(pl, account)
+        if pl.PHShopReset then send(pl, account, err) end
+    end
+end
+
+local function save(pl, account, message)
+    if not persist(pl, account) then
         send(pl, nil, "Could not save changes. Retry to check your items.")
         return false
     end
@@ -204,7 +254,7 @@ net.Receive("PH_ShopRequest", function(bits, pl)
         return send(pl, account, "Your shop changed. Check the new balance and try again.")
     end
     local item = shop.items[id]
-    if not item then return send(pl, account, "Unknown item.") end
+    if not item or shop.disabled[id] then return send(pl, account, "Unknown item.") end
     local slot = item.slot
     if not shop.CategoryEnabled(slot) then return send(pl, account, "This category is disabled.") end
     if item.personal and action ~= 3 and not GAMEMODE:FeatureEnabled("sprays") then
@@ -214,6 +264,7 @@ net.Receive("PH_ShopRequest", function(bits, pl)
         if account.owned[id] then return send(pl, account, "You already own this item.") end
         if account.balance < item.price then return send(pl, account, "Not enough GPoints.") end
         account.balance = account.balance - item.price
+        account.paid["item" .. id] = item.price
         account.owned[id], account.equipped[slot] = true, id
         save(pl, account, "Bought and equipped " .. item.name .. ".")
     elseif action == 2 and account.owned[id] and account.equipped[slot] ~= id then

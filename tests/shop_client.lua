@@ -207,6 +207,7 @@ local function checkRow(row, item, width)
         assert(#sample.text*7<=sample.w and table.concat(sample.textColor,",")==table.concat(item.rgb,","))
     elseif item.slot=="death" then
         assert(row.tooltip and row.tooltip==row.action.tooltip)
+        if item.id>=200 then assert(row.tooltip==item.hint and #item.hint>0) end
         if (item.base or item.id)==23 then
             assert(row.preview and row.preview.text=="Preview" and row.preview~=row.action)
         else
@@ -272,12 +273,14 @@ local function checkLayout(p)
                 total = total + row.h + 1
             end
         end
-        if p.category.slot=="hat" or p.category.slot=="trail" then
-            assert(total>p.list.h and (p.list.VBar or p.list:GetVBar()), "expanded catalog must scroll")
-        else
-            assert(total<=p.list.h, "bottom row cut off")
-        end
+        assert(total>p.list.h and (p.list.VBar or p.list:GetVBar()), "expanded catalog must scroll")
     end
+end
+local function rowByID(panel, id)
+    for i, row in ipairs(panel.rows) do
+        if row.item.id==id then return row,i end
+    end
+    error("missing shop item "..id)
 end
 
 voting = true
@@ -287,12 +290,12 @@ voting = false
 gm:ShowHelp()
 local p, tabs = gm.PHMainMenu.shop, gm.PHMainMenu.tabs
 local other = tabs.active
-assert(not p.requested and #sent==0 and #p.rows==6)
+assert(not p.requested and #sent==0 and #p.rows==28)
 commands.ph_shop()
 handlers.PH_OpenShop()
 assert(tabs.active==p.tab and tabs.last==p.tab and p.pending and sent[1]=="0,0,0" and #sent==1)
 assert(p.retry.hidden)
-local box, star = p.rows[1], p.rows[6]
+local box, star = rowByID(p,1), rowByID(p,6)
 reply("", 0, 10, {}, {})
 assert(#replies==0 and p.balance.text=="10 GPoints" and box.action.enabled and not star.action.enabled and p.retry.hidden)
 assert(p.status.text:find("Prop kill +1    Death -1    Win +5    Loss -5",1,true))
@@ -355,7 +358,7 @@ timers[6]()
 assert(reopened.pending and reopened~=p and not reopened.state)
 reply("", 4294967295, 150, {}, {})
 reply("", 0, 0, {badge=6}, {[6]=true})
-assert(reopened.state.equipped.badge==6 and reopened.rows[6].action.enabled)
+assert(reopened.state.equipped.badge==6 and rowByID(reopened,6).action.enabled)
 
 -- Changing pages clears any outstanding purchase prompt. Category navigation
 -- is local, and the action sent to the server uses the global item ID.
@@ -367,13 +370,7 @@ local stale = p.rows[1].action
 stale:DoClick()
 assert(p.selected.id==1)
 local count = #sent
-assert(#p.categories==5 and #gm.PHShop.items==62)
-local function rowByID(panel, id)
-    for i, row in ipairs(panel.rows) do
-        if row.item.id==id then return row,i end
-    end
-    error("missing shop item "..id)
-end
+assert(#p.categories==5 and #gm.PHShop.ordered==154)
 assert(writes==0,"opening and buying items must not store a category")
 local function selectWear(panel, index)
     panel.list:ClearSelection()
@@ -428,17 +425,17 @@ for index, slot in ipairs({"badge","trail","death","hat","tag"}) do
         local preview=p.page.preview
         p.categories[1]:DoClick()
         if preview then assert(not preview.active() and not preview.item, "wearable preview visible over badges") end
-        assert(p.pending and not p.rows[6].action.enabled and p.status.text:find("Updating"))
+        assert(p.pending and not rowByID(p,6).action.enabled and p.status.text:find("Updating"))
         owned[item.id], equipped[slot] = true, item.id
         balance, revision = balance-item.price, revision+1
         reply("Purchased", revision, balance, equipped, owned)
-        assert(#replies==0 and p.rows[6].price.text=="Equipped")
+        assert(#replies==0 and rowByID(p,6).price.text=="Equipped")
     end
 end
 for index, category in ipairs(gm.PHShop.categories) do
     p.categories[index]:DoClick()
     assert(p.state.equipped[category.slot]==equipped[category.slot])
-    local row = p.rows[index==1 and 6 or 1]
+    local row = rowByID(p,equipped[category.slot])
     assert(action(p,row).text=="Remove" and status(row)=="Equipped")
 end
 for _, index in ipairs({4,5}) do
@@ -556,7 +553,8 @@ p.page.action:DoClick()
 assert(sent[#sent]=="3,165,14")
 reply("",15,80,{},{[165]=true})
 p.categories[5]:DoClick()
-for i,price in ipairs({10,25,35,40,50,60,100}) do assert(p.rows[i].item.price==price) end
+assert(#p.rows==28)
+for i=2,#p.rows do assert(p.rows[i-1].item.price<=p.rows[i].item.price) end
 local tag=rowByID(p,24)
 assert(tag.swatch.children[1].text=="[MR HIGGLESWORTH]")
 tag.action:DoClick()
@@ -571,10 +569,11 @@ assert(sent[#sent]=="1,190,15")
 reply("",16,45,{tag=190},{[165]=true,[190]=true})
 assert(tracker.price.text=="Equipped")
 p.categories[1]:DoClick()
-assert(p.rows[2].item.id==101 and p.rows[2].icon.image=="icon16/bug.png")
-assert(gm.PHShop.badges[101]==p.rows[2].item and not gm.PHShop.badges[7])
+local bug=rowByID(p,101)
+assert(bug.icon.image=="icon16/bug.png")
+assert(gm.PHShop.badges[101]==bug.item and not gm.PHShop.badges[7])
 p.categories[3]:DoClick()
-local sound=p.rows[6]
+local sound=rowByID(p,148)
 count=#sent
 assert(sound.item.id==148 and not sound.action.enabled)
 checkRow(sound,sound.item,548)
@@ -584,4 +583,31 @@ toggle("cosmetics",false)
 sound.preview:DoClick()
 assert(listens==2 and #sent==count)
 assert(#replies==0)
+
+-- Empty categories must leave no stale buy button or wearable preview.
+toggle("cosmetics",true)
+p.categories[4]:DoClick()
+p.page.action:DoClick()
+assert(p.selected)
+for _,item in ipairs(p.category.items) do gm.PHShop.disabled[item.id]=true end
+hooks.PHContentChanged()
+assert(not p.selected and not p.wear and not p.page.preview.item and not p.page.action:IsVisible())
+assert(#p.rows==0 and p.hint.text:find("No items"))
+p.confirm:DoClick()
+assert(#sent==count)
+gm.PHShop.disabled[233]=nil
+hooks.PHContentChanged()
+assert(#p.rows==1 and p.wear.item.id==233 and p.page.action:IsVisible())
+toggle("hats",false)
+assert(p.category.slot=="badge" and not p.categories[4].enabled)
+toggle("badges",false)
+assert(p.category.slot=="trail")
+toggle("trails",false)
+assert(p.category.slot=="death")
+toggle("deathEffects",false)
+assert(p.category.slot=="tag")
+toggle("tags",false)
+assert(#p.rows==0 and p.hint.text:find("No items"))
+toggle("badges",true)
+assert(p.category.slot=="badge" and #p.rows==29 and #sent==count)
 print("PASS Points Shop F1, saved category, previews, private slots, purchase confirmation, rewards and retries")

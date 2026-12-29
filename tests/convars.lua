@@ -11,6 +11,8 @@ local names = {
     sprays="ph_sprays_enabled", taunts="ph_taunts_enabled", tags="ph_chat_tags_enabled",
     models="ph_player_models_enabled", cosmetics="ph_cosmetics_enabled", orbit="ph_free_camera_enabled",
     unstuck="ph_unstuck_enabled", swap="ph_auto_swap_enabled", flashlight="ph_hunter_flashlight_enabled",
+    badges="ph_badges_enabled", trails="ph_trails_enabled", deathEffects="ph_death_effects_enabled",
+    hats="ph_hats_enabled",
     pointsKill="ph_gpoints_kill", pointsDeath="ph_gpoints_death", pointsWin="ph_gpoints_win",
     pointsLoss="ph_gpoints_loss"
 }
@@ -33,8 +35,8 @@ local function decode(raw)
     if t then return copy(t) end
 end
 local files = {
-    [shared]=encode({duration=180, hide=25, penalty=12, hunterHealth=110, shop=0, dice=0}),
-    [map]=encode({duration=90, penalty=0, hunterGrenades=2, shop=1, taunts=0})
+    [shared]=encode({duration=180, hide=25, penalty=12, hunterHealth=110, shop=0, dice=0, badges=0, hats=0}),
+    [map]=encode({duration=90, penalty=0, hunterGrenades=2, shop=1, taunts=0, hats=1, trails=0, deathEffects=0})
 }
 local vars, callbacks, commands, reload, pending = {}, {}, {}, {}, {}
 local function create(name, default, flags)
@@ -132,9 +134,16 @@ local function mirrored()
         end
     end
 end
-assert(#rules.fields==9 and #rules.features==12 and #rules.gpoints==4 and #rules.convars==25)
+assert(#rules.fields==9 and #rules.features==16 and #rules.gpoints==4 and #rules.convars==29)
 for _,field in ipairs(rules.convars) do assert(field.convar==names[field.key]) end
-for _,f in ipairs(rules.features) do assert(f.toggle and f.min==0 and f.max==1 and f.default==1) end
+-- Our JSON stand-in stores references. Check the size of the compact feature
+-- object separately since the engine truncates global strings over 199 bytes.
+local encoded = {}
+for _,f in ipairs(rules.features) do
+    assert(f.toggle and f.min==0 and f.max==1 and f.default==1)
+    encoded[#encoded+1] = string.format('%q:%d',f.key,f.default)
+end
+assert(#table.concat(encoded,",")+2 <= 199, "feature snapshot exceeds the engine limit")
 assert(config.version==0 and config.values.duration==90 and config.values.hide==25)
 assert(config.values.penalty==0 and config.values.hunterHealth==110 and config.values.hunterGrenades==2)
 assert(config.values.shop==1 and config.values.dice==0 and config.values.taunts==0 and config.values.selector==1)
@@ -209,6 +218,7 @@ assert(config.apply(draft,config.version))
 mirrored()
 assert(config.version==10 and env.HUNTER_FIRE_PENALTY==7 and env.ROUND_TIME==90)
 assert(config.values.shop==1 and config.values.dice==0 and config.values.taunts==0, "F1 reset a switch")
+assert(config.values.badges==0 and config.values.hats==1 and config.values.trails==0 and config.values.deathEffects==0)
 assert(loadMode()==config)
 for _,fn in pairs(reload) do fn() end
 mirrored()
@@ -230,6 +240,7 @@ assert(writes==0 and config.saveMap(config.version))
 local saved = decode(files[map])
 assert(saved.duration==60 and saved.penalty==7 and saved.hunterGrenades==0)
 assert(saved.shop==1 and saved.taunts==0 and saved.dice==nil and saved.selector==nil)
+assert(saved.hats==1 and saved.badges==nil and saved.trails==0 and saved.deathEffects==0)
 files[map] = encode({duration=30,hide=26})
 commands.ph_config_reload(nil)
 mirrored()
@@ -240,6 +251,7 @@ mirrored()
 assert(config.version==12 and config.values.duration==40 and env.ROUND_TIME==60)
 assert(env.HUNTER_FIRE_PENALTY==2 and config.values.hunterHealth==110)
 assert(config.values.shop==0 and config.values.dice==0 and config.values.taunts==1)
+assert(config.values.hats==0 and config.values.badges==0 and config.values.trails==1 and config.values.deathEffects==1)
 
 -- Every switch is strict and applies immediately, including during a round
 -- with pending timing edits. Each real change invalidates older menu drafts.
@@ -337,4 +349,4 @@ end
 assert(loadMode()==config and config.version==old+1)
 mirrored()
 assert(config.values.pointsKill==1 and config.active.pointsKill==1 and config.profiles.inherited.pointsKill==1)
-print("PASS 25 server ConVars, switch validation, F1 edits, GPoints rates, queued changes, feature events and profiles")
+print("PASS 29 server ConVars, switch validation, F1 edits, GPoints rates, queued changes, feature events and profiles")

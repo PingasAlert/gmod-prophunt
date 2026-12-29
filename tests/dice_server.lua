@@ -25,11 +25,15 @@ local function inspect(gm)
     local function apply(pl, index)
         assert(not gm.PHDiceActive[pl], "previous effect still active")
         local effect = gm.PHDice.effects[index]
-        gm.PHDiceActive[pl] = {
-            round=gm.PHRoundGeneration, team=pl:Team(), index=index, deadline=CurTime()+12,
-            restore=gm:ApplyDiceMovement(pl, effect)
-        }
+        local roll = {round=gm.PHRoundGeneration, team=pl:Team(), index=index, deadline=CurTime()+12}
+        gm:StartDiceEffect(pl, effect, roll, CurTime())
+        gm.PHDiceActive[pl] = roll
         assert(gm:GetDiceEffect(pl) == effect, "inactive " .. effect.name)
+        return roll
+    end
+    local function pulse(pl)
+        local roll = gm.PHDiceActive[pl]
+        gm:PulseDiceEffect(pl, gm:GetDiceEffect(pl), roll, roll.nextPulse)
     end
 
     local function movement(pl, index, speed, power)
@@ -125,6 +129,81 @@ local function inspect(gm)
         "expired roll restores only its owner")
     gm:ResetDiceEffects()
     check(not gm:GetDiceEffect(p) and p:GetJumpPower() == power, "round reset restores remaining rolls")
+
+    for _, index in ipairs({15,16}) do
+        local base = p:GetCrouchedWalkSpeed()
+        apply(p, index)
+        local expected = base * (index == 15 and 1.5 or 0.5)
+        local scaled = math.abs(p:GetCrouchedWalkSpeed()-expected) < 0.001
+        gm:ClearDiceEffect(p)
+        check(scaled and p:GetCrouchedWalkSpeed() == base, gm.PHDice.effects[index].name .. " restores crouch")
+    end
+    for _, index in ipairs({17,18}) do
+        apply(h, index)
+        assert(h:GetNWBool("PH_DiceMuteSteps"))
+        gm:ClearDiceEffect(h)
+        check(not h:GetNWBool("PH_DiceMuteSteps"), gm.PHDice.effects[index].name .. " releases footsteps")
+    end
+    local oldHP = p.ph_prop.health
+    for _, index in ipairs({19,20}) do
+        apply(p, index)
+        pulse(p)
+        local expected = index == 19 and oldHP+3 or oldHP
+        check(p.ph_prop.health == expected and p:Health() == expected,
+            gm.PHDice.effects[index].name .. " updates both health pools")
+        gm:ClearDiceEffect(p)
+    end
+    -- Visual filters are rendered by the owning client. Only test the
+    -- server-side activation and cleanup here.
+    for index = 21,24 do
+        local roll = apply(p, index)
+        if roll.nextPulse then pulse(p) end
+        gm:ClearDiceEffect(p)
+        check(not gm:GetDiceEffect(p), gm.PHDice.effects[index].name .. " clears")
+    end
+    local previous, smg = h:GetActiveWeapon(), h:GetWeapon("weapon_smg1")
+    local clip, grenades = smg:Clip1(), h:GetAmmoCount("SMG1_Grenade")
+    h:SetActiveWeapon(smg)
+    smg:SetClip1(5)
+    for _, index in ipairs({25,26}) do
+        apply(h, index)
+        pulse(h)
+        check(smg:Clip1() == (index == 25 and 9 or 5) and h:GetAmmoCount("SMG1_Grenade") == grenades,
+            gm.PHDice.effects[index].name .. " affects primary clip only")
+        gm:ClearDiceEffect(h)
+    end
+    smg:SetClip1(clip)
+    h:SetActiveWeapon(previous)
+    for _, index in ipairs({27,28}) do
+        apply(h, index)
+        local bullet = {Spread=Vector(1,1,0)}
+        gm.PHDice.adjustSpread(gm:GetDiceEffect(h), bullet)
+        check(math.abs(bullet.Spread.x-(index == 27 and 0.65 or 1.35)) < 0.001,
+            gm.PHDice.effects[index].name .. " adjusts a spread vector")
+        gm:ClearDiceEffect(h)
+    end
+    for index = 29,34 do
+        local pl = index <= 30 and h or p
+        apply(pl, index)
+        local scale = ({[29]=1.35, [30]=0.65, [31]=0.5, [32]=1.5, [33]=0.65, [34]=1.35})[index]
+        if index <= 30 and h:GetPos():DistToSqr(p:GetPos()) > 256^2 then scale = 1 end
+        if index >= 33 and p:GetVelocity():LengthSqr() > 1 then scale = 1 end
+        local old = p.ph_prop.health
+        p.ph_prop:TakeDamage(2, h, h)
+        check(math.abs(p.ph_prop.health-(old-2*scale)) < 0.001
+            and (gm:GetDiceEffect(pl)==nil) == (index==31 or index==32),
+            gm.PHDice.effects[index].name .. " applies to eligible hits")
+        gm:ClearDiceEffect(pl)
+    end
+    for _, index in ipairs({35,36}) do
+        local base = p:GetWalkSpeed()
+        local roll = apply(p, index)
+        roll.model = "previous-disguise"
+        pulse(p)
+        local changed = math.abs(p:GetWalkSpeed()-base*(index == 35 and 1.3 or 0.7)) < 0.01
+        gm:ClearDiceEffect(p)
+        check(changed and p:GetWalkSpeed() == base, gm.PHDice.effects[index].name .. " restores after a swap")
+    end
 end
 
 hook.Add("InitPostEntity", "PH55Test", function()

@@ -30,7 +30,7 @@ local function mirrored(cfg)
     for _, field in ipairs(rules.gpoints) do
         assert(GetGlobalInt(field.convar, -1) == cfg.active[field.key], field.convar .. " HUD out of sync")
     end
-    check(#rules.convars == 25, "all server ConVars and active GPoints rates match the configuration")
+    check(#rules.convars == 29, "all server ConVars and active GPoints rates match the configuration")
 end
 
 local function command(ply, ...)

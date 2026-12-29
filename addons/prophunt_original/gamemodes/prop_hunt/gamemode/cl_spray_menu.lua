@@ -30,11 +30,11 @@ local function sizeGallery(f, step, reveal)
     -- A newly restored choice might be at the far end of a server pack.
     local offset = f.step and f.bar:GetScroll()/f.step or 0
     if not f.step or reveal then
-        offset = f.index <= columns and 0 or f.index - math.floor(columns/2)
+        offset = f.selection <= columns and 0 or f.selection - math.floor(columns/2)
     end
     f.step = step
-    f.bar:SetUp(columns*step-gap, #sprays.Catalog*step-gap)
-    if #sprays.Catalog > columns then
+    f.bar:SetUp(columns*step-gap, math.max(0,#f.visible*step-gap))
+    if #f.visible > columns then
         f.bar:SetScroll(offset*step)
     else
         f.body:OnHScroll(0)
@@ -92,6 +92,7 @@ local function current(f)
 end
 
 local function missing(index)
+    if not index then return "No spray designs are enabled on this server." end
     if index == sprays.Personal then
         return "Set your spray in Options > Multiplayer or choose another design."
     end
@@ -125,14 +126,14 @@ end
 
 local function selectDesign(f, index)
     local entry = sprays.Catalog[index]
-    f.index, f.available = index, sprays.Available(index)
-    f.name:SetText(entry.name)
-    f.name:SetTooltip(entry.name)
+    f.index, f.available = index, entry and sprays.Available(index) or false
+    f.name:SetText(entry and entry.name or "No designs available")
+    f.name:SetTooltip(entry and entry.name or "")
     update(f)
 end
 
-local function bindTile(b, index, entry)
-    b.index, b.entry = index, entry
+local function bindTile(b, index, entry, position)
+    b.index, b.entry, b.position = index, entry, position
     b:SetVisible(entry ~= nil)
     b.available = entry and sprays.Available(index) or false
     if not entry then return end
@@ -154,7 +155,7 @@ local function refreshPersonal(f)
     if not visible and f.index ~= sprays.Personal then return end
     local available = sprays.Available(sprays.Personal)
     if f.index == sprays.Personal then f.available = available end
-    if visible and first.available ~= available then bindTile(first, first.index, first.entry) end
+    if visible and first.available ~= available then bindTile(first, first.index, first.entry, first.position) end
 end
 
 local function outline(w, h)
@@ -177,7 +178,7 @@ local function gallery(f)
         end
         if f.available then
             sprays.Draw(f.index, w/2, h/2, math.min(w,h)-12, CurTime(), f.tint, nil, f.motion)
-        else
+        elseif f.index then
             local text = f.index == sprays.Personal and "No personal spray" or "Not installed"
             draw.SimpleText(text, "DermaDefaultBold", w/2, h/2, color_black, 1, 1)
         end
@@ -213,8 +214,9 @@ local function gallery(f)
         local scroll = math.floor(-offset+0.5)
         local start = math.floor(scroll/f.step)
         local lead = start*f.step-scroll
-        local boundary = sprays.StockCount*f.step-scroll
-        local heading = boundary <= gap and "Server designs"
+        local boundary = f.stock*f.step-scroll
+        local heading = #f.visible == 0 and "Moving Sprays"
+            or boundary <= gap and "Server designs"
             or boundary >= f.strip:GetWide() and "Garry's Mod sprays"
             or "Game and server sprays"
         if heading ~= f.source then
@@ -222,22 +224,27 @@ local function gallery(f)
             f.heading:SetText(heading)
         end
         for i, b in ipairs(f.tiles) do
-            local x, index = lead+(i-1)*f.step, start+i
+            local x, position = lead+(i-1)*f.step, start+i
+            local index = f.visible[position]
             local entry = x+f.step > gap and x < f.strip:GetWide() and sprays.Catalog[index] or nil
             local resized = entry and b:GetWide() ~= f.step-gap
             if entry then place(b, x, 0, f.step-gap, f.strip:GetTall()) end
-            if resized or b.entry ~= entry or b.index ~= index then bindTile(b, index, entry) end
+            if resized or b.entry ~= entry or b.index ~= index or b.position ~= position then
+                bindTile(b, index, entry, position)
+            end
         end
     end
     f.tiles = {}
     for i = 1, columns+1 do
         local b = button(f.strip, "", nil, function(self)
-            if not current(f) or not self.available or self.entry ~= sprays.Catalog[self.index] then return end
+            if not current(f) or not self.available or self.entry ~= sprays.Catalog[self.index]
+                or self.entry.disabled then return end
             if self.Depressed and self.pressedEntry ~= self.entry then return end
             local key = self.entry.key
             GAMEMODE:SetMenuPreference("sprayDesign", key)
             design:SetString(key)
             if not f.pending then f.untilTime = 0 end
+            f.selection = self.position
             selectDesign(f, self.index)
         end)
         f.tiles[i] = b
@@ -313,11 +320,20 @@ local function build(f)
     f.place = button(f, "Place spray", "paintbrush", function() submit(f, false) end)
     function f:RefreshCatalog()
         if not current(self) then return end
-        local saved, index = GAMEMODE:GetMenuPreference("sprayDesign", design:GetString()), 1
+        -- Only the gallery is compacted. Tiles still submit the server's
+        -- original indices. A hidden choice stays saved for later.
+        local saved = GAMEMODE:GetMenuPreference("sprayDesign", design:GetString())
+        local previous = self.selection
+        self.visible, self.stock, self.selection = {}, 0, 1
         for i, entry in ipairs(sprays.Catalog) do
-            if entry.key == saved then index = i break end
+            if not entry.disabled then
+                self.visible[#self.visible+1] = i
+                if i <= sprays.StockCount then self.stock = self.stock+1 end
+                if entry.key == saved then self.selection = #self.visible end
+            end
         end
-        local reveal = self.index ~= index
+        local index = self.visible[self.selection]
+        local reveal = self.index ~= index or previous ~= self.selection
         selectDesign(self, index)
         if self.step then sizeGallery(self, self.step, reveal) end
     end

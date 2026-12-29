@@ -193,12 +193,13 @@ local function drawMotion(motion, x, y, size, t, aspect)
 end
 
 function s.Draw(index, cx, cy, size, time, tint, owner, motion)
-    if tint.a <= 0 then return end
+    -- A hidden wall design can still be installed for a separate shop trail.
+    local item = s.Catalog[index]
+    if not item or item.disabled or tint.a <= 0 then return end
     local mat, frames = material(index, owner)
     if not mat then return end
     -- Still stops movement of the artwork, not frames in an animated texture.
     if frames and frames > 1 then mat:SetInt("$frame", math.floor(time*10) % frames) end
-    local item = s.Catalog[index]
     if item.stencilTint and tint.r+tint.g+tint.b < 765 then
         if item.stencil then mat = item.stencil else pending[item] = true end
     end

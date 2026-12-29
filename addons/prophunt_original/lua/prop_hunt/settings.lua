@@ -26,7 +26,12 @@ rules.features = {
     {key="orbit", convar="ph_free_camera_enabled", label="Free Camera"},
     {key="unstuck", convar="ph_unstuck_enabled", label="Unstuck"},
     {key="swap", convar="ph_auto_swap_enabled", label="Automatic Team Swapping"},
-    {key="flashlight", convar="ph_hunter_flashlight_enabled", label="Hunter Flashlight"}
+    {key="flashlight", convar="ph_hunter_flashlight_enabled", label="Hunter Flashlight"},
+    -- Keep category preferences when the shop or cosmetic effects are off.
+    {key="badges", convar="ph_badges_enabled", label="Scoreboard Badges"},
+    {key="trails", convar="ph_trails_enabled", label="Trails"},
+    {key="deathEffects", convar="ph_death_effects_enabled", label="Death Effects"},
+    {key="hats", convar="ph_hats_enabled", label="Hunter Accessories"}
 }
 
 -- Store magnitudes only. The result or event determines the sign.

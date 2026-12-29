@@ -139,6 +139,7 @@ local function newClient()
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         hook={Add=function(event,name,listener)
             if event=="PHFeatureChanged" then listeners[name]=listener end
+            if event=="PHContentChanged" and name=="PH_Dice" then gm.refreshDice=listener end
         end},
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
         ScrW=function() return w end,ScrH=function() return h end,RealTime=function() return now end,
@@ -253,7 +254,7 @@ for _,close in ipairs({true,false}) do
     gm:ShowHelp()
     assert(refresh(gm)==f and not f.joining and not f.settings and f.teams:GetText()=="Change Team")
     assert(f.tabs["Roll the Dice"]==f.dice and f.dice.empty:IsVisible())
-    assert(f.tabs["Points Shop"]==f.shop and #f.shop.rows==6 and not f.shop.requested)
+    assert(f.tabs["Points Shop"]==f.shop and #f.shop.rows==28 and not f.shop.requested)
     assert(f.shop.sheet.class=="DPropertySheet" and f.shop.sheet.fadeTime==0)
     assert(#f.shop.categories==5 and f.shop.sheet:GetActiveTab()==f.shop.categories[1] and f.shop.category.slot=="badge")
     assert(f.shop.categories[4]:GetText()=="Cosmetics" and f.shop.categories[4]:GetPanel()~=f.shop.page)
@@ -507,7 +508,7 @@ local function checkDie(image,alpha)
 end
 checkDie(d.tab.Image,155)
 checkDie(d.roll.m_Image,255)
-assert(#d.rows==10 and d.rows[5].name:GetText()=="Padded Shell")
+assert(#d.rows==26 and d.rows[5].name:GetText()=="Padded Shell")
 assert(d.rows[7].name:GetText()=="Second Wind" and d.rows[7].role:GetText()=="Both")
 assert(d.rows[9].name:GetText()=="Featherweight" and d.rows[9].role:GetText()=="Props")
 assert(d.timing:GetText():find("12 seconds") and d.timing:GetText():find("60 seconds"))
@@ -532,7 +533,14 @@ assert(d.rows[5].name:GetText()=="Free Pass" and d.rows[6].name:GetText()=="Doub
 assert(d.rows[9].name:GetText()=="Hot Shot" and d.rows[9].role:GetText()=="Hunters")
 env.HUNTER_FIRE_PENALTY=0
 refresh(gm)
-assert(#d.rows==8 and d.roll:IsEnabled())
+assert(#d.rows==24 and d.roll:IsEnabled())
+for _,entry in ipairs(gm.PHDice.effects) do gm.PHDice.Disabled[entry.name]=true end
+gm.refreshDice()
+assert(#d.rows==0 and d.empty:IsVisible() and not d.roll:IsEnabled())
+assert(d.empty:GetText():find("No rolls") and not d.status:GetText():find("Ready"))
+gm.PHDice.Disabled={}
+gm.refreshDice()
+assert(#d.rows==24 and not d.empty:IsVisible() and d.roll:IsEnabled())
 start=now
 d.roll:DoClick()
 expect("")

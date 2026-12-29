@@ -60,7 +60,7 @@ fallback(pl)
 pl.tag = 255
 fallback(pl)
 
-for _, item in ipairs(gm.PHShop.items) do
+for _, item in ipairs(gm.PHShop.ordered) do
     pl.tag = item.id
     if item.slot == "tag" then
         assert(item.name ~= "Admin" and item.name ~= "Superadmin")

@@ -3,7 +3,10 @@
 net.Receive("PH_DiceState", function(bits)
     local round, index = net.ReadUInt(16), net.ReadUInt(4)
     local deadline, nextRoll = net.ReadFloat(), net.ReadFloat()
-    if index == 15 and bits == 90 then index = net.ReadUInt(6) end
+    if index == 15 then
+        if bits ~= 91 then return end
+        index = net.ReadUInt(7)
+    end
     local pl = LocalPlayer()
     GAMEMODE.PHDiceState = {
         round=round, index=index, deadline=deadline, nextRoll=nextRoll,
@@ -11,14 +14,11 @@ net.Receive("PH_DiceState", function(bits)
     }
 end)
 
-local function requestCatalog()
-    net.Start("PH_DiceCatalog")
-    net.SendToServer()
-end
-hook.Add("InitPostEntity", "PH_DiceCatalog", requestCatalog)
-hook.Add("OnReloaded", "PH_DiceCatalog", requestCatalog)
-net.Receive("PH_DiceCatalog", function()
-    GAMEMODE.PHDice.loadPairs(net.ReadString())
+hook.Add("PHContentChanged", "PH_Dice", function()
+    local frame = GAMEMODE.PHMainMenu
+    if not IsValid(frame) or not IsValid(frame.dice) then return end
+    frame.dice.catalog = nil
+    frame.dice:RefreshDice(LocalPlayer())
 end)
 
 local function playing(side)
@@ -32,8 +32,37 @@ function GM:ActiveDiceEffect(pl)
         or state.round ~= GetGlobalInt("RoundNumber", 0) or not GetGlobalBool("InRound", false)
         or not IsValid(pl) or not pl:Alive() or pl:IsObserver()
         or not playing(state.team) or state.team ~= pl:Team() then return end
-    return self.PHDice.effects[state.index], math.ceil(state.deadline - CurTime())
+    local effect = self.PHDice.effects[state.index]
+    if not effect or self.PHDice.Disabled[effect.name] then return end
+    return effect, math.ceil(state.deadline - CurTime())
 end
+
+hook.Add("EntityFireBullets", "PH_Dice", function(pl, bullet)
+    if pl == LocalPlayer() then GAMEMODE.PHDice.adjustSpread(GAMEMODE:ActiveDiceEffect(pl), bullet) end
+end)
+
+hook.Add("PlayerFootstep", "PH_Dice", function(pl)
+    if pl:GetNWBool("PH_DiceMuteSteps", false) then return true end
+end)
+
+-- Supply every color channel on each draw so settings from a previous
+-- post-processing pass never leak into the roll. No persistent cvars.
+local function filter(brightness, contrast, color)
+    return {
+        ["$pp_colour_addr"]=0, ["$pp_colour_addg"]=0, ["$pp_colour_addb"]=0,
+        ["$pp_colour_mulr"]=0, ["$pp_colour_mulg"]=0, ["$pp_colour_mulb"]=0,
+        ["$pp_colour_brightness"]=brightness, ["$pp_colour_contrast"]=contrast,
+        ["$pp_colour_colour"]=color, ["$pp_colour_inv"]=0
+    }
+end
+local filters = {bright=filter(0.1, 1.06, 1.05), haze=filter(0.03, 0.76, 0.24)}
+hook.Add("RenderScreenspaceEffects", "PH_Dice", function()
+    local state = GAMEMODE.PHDiceState
+    local effect = state and GAMEMODE.PHDice.effects[state.index]
+    if effect and effect.vision and GAMEMODE:ActiveDiceEffect(LocalPlayer()) then
+        DrawColorModify(filters[effect.vision])
+    end
+end)
 
 local function status(gm, pl)
     if not IsValid(pl) or not playing(pl:Team()) then return "Join a team to roll." end
@@ -61,11 +90,13 @@ local function choices(panel, side, dice)
     if panel.side == side and panel.penalty == HUNTER_FIRE_PENALTY and panel.catalog == dice.effects then return end
     panel.catalog = dice.effects
     panel.side, panel.penalty = side, HUNTER_FIRE_PENALTY
-    panel.title:SetText(playing(side) and "Possible rolls for " .. team.GetName(side) or "Roll the Dice")
     for _, row in ipairs(panel.rows) do row:Remove() end
     panel.rows = {}
     panel.list:GetVBar():SetScroll(0)
     local indices = playing(side) and dice.choices(side, panel.penalty) or {}
+    panel.title:SetText(playing(side) and (#indices .. " possible rolls for " .. team.GetName(side)) or "Roll the Dice")
+    panel.empty:SetText(playing(side) and "No rolls are enabled for your team."
+        or "Choose Hunters or Props to see the effects for your team.")
     panel.empty:SetVisible(#indices == 0)
     for i, index in ipairs(indices) do
         local effect = dice.effects[index]
@@ -81,9 +112,9 @@ local function choices(panel, side, dice)
         row.detail = label(row, effect.description)
         function row:PerformLayout(w)
             place(self.icon, 8, 6, 16, 16)
-            place(self.name, 32, 0, 120, 28)
-            place(self.role, 156, 0, 56, 28)
-            place(self.detail, 216, 0, w-224, 28)
+            place(self.name, 32, 0, 140, 28)
+            place(self.role, 176, 0, 56, 28)
+            place(self.detail, 236, 0, w-244, 28)
         end
     end
 end
@@ -108,10 +139,10 @@ function GM:AddDiceTab(frame)
     panel.title = label(panel, "", true)
     panel.shortcuts = label(panel, "Type !rtd or !roll in chat.")
     panel.shortcuts:SetContentAlignment(6)
-    panel.timing = label(panel, "Health changes instantly. Other effects last up to " .. dice.duration ..
-        " seconds. Roll every " .. dice.cooldown .. " seconds.")
+    panel.timing = label(panel, "Roll every " .. dice.cooldown .. " seconds. Timed effects last up to " ..
+        dice.duration .. " seconds.")
     panel.list = vgui.Create("DScrollPanel", panel)
-    panel.empty = label(panel, "Choose Hunters or Props to see the effects for your team.")
+    panel.empty = label(panel, "")
     panel.empty:SetContentAlignment(5)
     panel.status = label(panel, "", true)
     panel.roll = vgui.Create("DButton", panel)
@@ -130,7 +161,7 @@ function GM:AddDiceTab(frame)
     function panel:RefreshDice(pl)
         choices(self, IsValid(pl) and pl:Team(), dice)
         local note, ready = status(GAMEMODE, pl)
-        self.status:SetText(note)
+        self.status:SetText(ready and #self.rows == 0 and "Rolling unavailable." or note)
         self.roll:SetEnabled(ready == true and #self.rows > 0)
     end
     function panel.roll:DoClick()

@@ -289,3 +289,11 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] Open every shop category in price order, including chat tags. Check both sort directions on the Cosmetics GPoints header.
 - [x] [Rebalance GPoints](README.md#gpoints-scoring) with +1 per Prop kill, −1 per death, +5 per win and −5 per loss. Settle once, then clamp the balance at zero. Verify all four settings through the server console and ULX.
 - [ ] [Retest with friends](docs/phase6.md#run-with-two-people) for two-client round starts, remote profiles, voice mute, spray visibility and GPoints after swapping roles.
+
+## Shop, Roll the Dice and admin controls
+
+- [x] Expand the [Points Shop](docs/shop.md) to 154 items across five categories, including nine optional TF2 trails. Preserve existing IDs, prices and purchases.
+- [x] Expand [Roll the Dice](docs/dice.md) to 36 outcomes and verify each team's draw pool, effect cleanup and cooldowns.
+- [x] Add [F1, ULX and console controls](docs/content.md) for individual shop items, Moving Sprays and rolls. Keep the existing taunt manager.
+- [x] Add separate badge, trail, death effect and hat switches. Verify 29 ConVars and 16 feature switches with ULX across a map change.
+- [x] Keep ownership when disabling. Test removal with and without a refund, including offline settlement, retries and repurchase.

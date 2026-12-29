@@ -7,7 +7,8 @@ end)
 
 local function eligible(gm, pl, item)
     if not item or item.slot ~= "death" or not pl.PHShopSpawnDeaths or not gm:InRound()
-        or pl.PHShopLeftRound == gm.PHRoundGeneration or not gm:FeatureEnabled("cosmetics") then return false end
+        or pl.PHShopLeftRound == gm.PHRoundGeneration or gm.PHShop.disabled[item.id]
+        or not gm.PHShop.CategoryEnabled("death") then return false end
     local roster = gm.PHRoundRoster and gm.PHRoundRoster[pl:Team()]
     return roster and table.HasValue(roster, pl)
 end
@@ -85,7 +86,8 @@ hook.Add("PostPlayerDeath", "PH_ShopDeath", function(pl)
     local drift = velocity:GetNormalized() * math.min(40, velocity:Length() * 0.15)
     timer.Simple(0, function()
         -- The last elimination may already have ended this round.
-        if not gm:FeatureEnabled("cosmetics") or gm.PHRoundGeneration ~= round
+        if not gm.PHShop.CategoryEnabled("death") or gm.PHShop.disabled[id]
+            or gm.PHShop.items[id] ~= item or gm.PHRoundGeneration ~= round
             or not IsValid(pl) or pl:Alive() or pl.PHShopSpawnDeaths
             or pl:Team() ~= side or pl.PHShopLeftRound == round or pl:Deaths() <= before then return end
         net.Start("PH_ShopDeath")

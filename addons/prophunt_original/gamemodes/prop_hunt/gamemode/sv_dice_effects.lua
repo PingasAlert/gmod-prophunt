@@ -23,6 +23,8 @@ function GM:ApplyDiceMovement(pl, effect)
         restore = scale(pl, pl.GetJumpPower, pl.SetJumpPower, effect.jump)
     elseif effect.gravity then
         restore = scale(pl, pl.GetGravity, pl.SetGravity, effect.gravity, 1)
+    elseif effect.crouch then
+        restore = scale(pl, pl.GetCrouchedWalkSpeed, pl.SetCrouchedWalkSpeed, effect.crouch)
     else
         return
     end
@@ -64,4 +66,72 @@ function GM:ApplyDiceHealth(pl, percent)
     end
     pl:SetHealth(math.ceil(nextHP))
     return true
+end
+
+-- One scheduler per active roll. The controller checks life, team, round
+-- and deadline before every pulse, so no timer can outlive its owner.
+function GM:StartDiceEffect(pl, effect, roll, now)
+    if effect.pulse then
+        roll.nextPulse = now + ((effect.sonar or effect.beacon) and 1 or effect.pulse)
+        if effect.changeSpeed and self:HasLiveDisguise(pl) then roll.model = pl.ph_prop:GetModel() end
+    end
+    if effect.steps then
+        -- All clients predict footsteps. Publish only the suppression flag,
+        -- not the owner's outcome, deadline or cooldown.
+        pl:SetNWBool("PH_DiceMuteSteps", true)
+        roll.restore = function()
+            if IsValid(pl) then pl:SetNWBool("PH_DiceMuteSteps", false) end
+        end
+    else
+        roll.restore = self:ApplyDiceMovement(pl, effect)
+    end
+end
+
+-- Limit ammo rolls to the three standard primary clips. Never refill
+-- grenades, touch reserves, overwrite bonus ammo or unload the last round.
+local clipAmounts = {weapon_smg1=4, weapon_shotgun=1, weapon_357=1}
+local function ammo(pl, direction)
+    local weapon = pl:GetActiveWeapon()
+    if not IsValid(weapon) then return end
+    local amount = clipAmounts[weapon:GetClass()]
+    if not amount then return end
+    local count, limit = weapon:Clip1(), weapon:GetMaxClip1()
+    if direction > 0 and count >= 0 and count < limit then
+        weapon:SetClip1(math.min(limit, count + amount))
+    elseif direction < 0 and count > 1 then
+        weapon:SetClip1(math.max(1, count - amount))
+    end
+end
+
+local function sonar(pl, radius)
+    local enemy = pl:Team() == TEAM_HUNTERS and TEAM_PROPS or TEAM_HUNTERS
+    local pos, count = pl:GetPos(), 0
+    for _, other in ipairs(team.GetPlayers(enemy)) do
+        if other:Alive() and not other:IsObserver() and pos:DistToSqr(other:GetPos()) <= radius^2 then
+            count = count + 1
+        end
+    end
+    pl:ChatPrint(("Sonar found %d %s within %d units."):format(count, count == 1 and "enemy" or "enemies", radius))
+end
+
+function GM:PulseDiceEffect(pl, effect, roll, now)
+    -- Skip missed intervals after a server stall instead of emitting a burst.
+    local due = roll.nextPulse
+    roll.nextPulse = due + (math.floor((now - due) / effect.pulse) + 1) * effect.pulse
+    if effect.heal then
+        self:ApplyDiceHealth(pl, effect.heal)
+    elseif effect.clip then
+        ammo(pl, effect.clip)
+    elseif effect.sonar then
+        sonar(pl, effect.sonar)
+    elseif effect.beacon then
+        pl:EmitSound("buttons/blip1.wav", 75, 100, 0.85)
+    elseif effect.changeSpeed and self:HasLiveDisguise(pl) then
+        local model = pl.ph_prop:GetModel()
+        if roll.model and roll.model ~= model then
+            roll.nextPulse = nil
+            roll.restore = self:ApplyDiceMovement(pl, {speed=effect.changeSpeed})
+        end
+        roll.model = model
+    end
 end

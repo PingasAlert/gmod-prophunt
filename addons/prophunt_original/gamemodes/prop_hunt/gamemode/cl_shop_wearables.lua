@@ -16,7 +16,7 @@ hook.Add("PreCleanupMap", "PH_Wearables", cleanup)
 hook.Add("OnReloaded", "PH_Wearables", cleanup)
 hook.Add("ShutDown", "PH_Wearables", cleanup)
 hook.Add("PHFeatureChanged", "PH_Wearables", function(feature, enabled)
-    if feature == "cosmetics" and not enabled then cleanup() end
+    if (feature == "cosmetics" or feature == "hats" or feature == "trails") and not enabled then cleanup() end
 end)
 hook.Add("EntityRemoved", "PH_Wearables", function(ent) trails[ent] = nil end)
 
@@ -50,6 +50,7 @@ local function trailFor(pl, viewer, hunters)
         return
     end
     local id = pl:GetNWInt("PH_ShopTrail", 0)
+    if GAMEMODE.PHShop.disabled[id] then return end
     if id == 0 then return end
     local item = GAMEMODE.PHShop.items[id]
     if not item or item.missing or item.slot ~= "trail" or not alive(pl) then return end
@@ -196,6 +197,7 @@ hook.Add("PostPlayerDraw", "PH_ShopHats", function(pl, flags)
     if flags and bit.band(flags, STUDIO_SHADOWDEPTHTEXTURE + STUDIO_SSAODEPTHTEXTURE) ~= 0 then return end
     if not IsValid(pl) or pl:Team() ~= TEAM_HUNTERS then return end
     local id = pl:GetNWInt("PH_ShopHat", 0)
+    if GAMEMODE.PHShop.disabled[id] then return end
     if id == 0 then return end
     local item = GAMEMODE.PHShop.items[id]
     if not item or item.missing or item.slot ~= "hat" then return end

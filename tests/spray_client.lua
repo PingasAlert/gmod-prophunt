@@ -19,12 +19,17 @@ local files={"blue-wave.vmt","a_b.png","c.vmt"}
 for _,name in ipairs(malformed) do files[#files+1]=name end
 for i=80,1,-1 do files[#files+1]=("d%02d.png"):format(i) end
 local resources,names,server,recipient={},{},{},{}
+local mounted={["blue-wave.vtf"]=true,["extras/bird.png"]=true,
+    ["extras/fish.vmt"]=true,["extras/fish.vtf"]=true}
 local sv={
     GM=server,SERVER=true,Color=color,
     util={AddNetworkString=function(name) assert(name==channel) end},
     file={
         Find=function(pattern,where) assert(pattern==dir.."*" and where=="GAME") return files end,
-        Exists=function(path,where) assert(where=="GAME") return path==dir.."blue-wave.vtf" end
+        Exists=function(path,where)
+            assert(where=="GAME" and path:sub(1,#dir)==dir)
+            return mounted[path:sub(#dir+1)]
+        end
     },
     resource={AddSingleFile=function(path)
         assert(not resources[path]) resources[path]=true
@@ -49,6 +54,43 @@ end
 assert(resources[dir.."blue-wave.vtf"])
 resources[dir.."blue-wave.vtf"]=nil
 assert(not next(resources))
+local extra={"extras/bird.png","extras/fish.vmt"}
+local bird,fish="custom/"..extra[1],"custom/"..extra[2]
+local function invalid(s,files)
+    local n=#s.Catalog
+    local ok,reason=s.CheckExtra(files)
+    assert(ok==false and type(reason)=="string" and #reason>0)
+    assert(s.SetExtra(files)==false and #s.Catalog==n)
+end
+local badLists={false, "folder/test.png", {1}, {[2]=extra[1]}, {name=extra[1]},
+    {extra[1],extra[1]}, {extra[1],"EXTRAS/BIRD.png"}}
+for _, path in ipairs({"x.png","/x.png","../x.png","extras/a.b.png","extras/../bird.png",
+    "bad dir/a.png","nested/dir/x.vmt","extra/absent.vtf","x/b.PNG","extras\\bird.png",
+    "folder/x.png\0.vmt","folder/"..string.rep("x",54)..".png"}) do
+    badLists[#badLists+1]={extra[1],path}
+end
+local svs=server.PHSprays
+for _,list in ipairs(badLists) do invalid(svs,list) end
+invalid(svs,{extra[1],"extras/missing.vmt"})
+-- A saved pack can temporarily go missing. Keep the remaining files in
+-- server order, but never relax the path checks or register a missing file.
+local ok,_,available=svs.CheckExtra({extra[1],"extras/missing.vmt",extra[2]},true)
+assert(ok and table.concat(available,",")==table.concat(extra,",") and not next(resources))
+assert(not svs.CheckExtra({"../bad.png"},true))
+assert(svs.CheckExtra(extra) and not next(resources) and #svs.Catalog==builtins+64)
+assert(svs.SetExtra(extra) and svs.SetExtra(extra))
+assert(resources[dir..extra[1]] and resources[dir..extra[2]] and resources[dir.."extras/fish.vtf"])
+assert(#svs.Catalog==builtins+66 and svs.Catalog[builtins+65].key==bird)
+assert(svs.Catalog[builtins+66].path=="prop_hunt/sprays/extras/fish")
+local full={}
+for i=1,65 do
+    full[i]="extras/spray"..i..".png"
+    mounted[full[i]]=true
+end
+invalid(svs,full)
+full[65]=nil
+assert(svs.SetExtra(full) and #svs.Catalog==builtins+128 and #svs.Catalog<256)
+assert(svs.SetExtra(extra))
 
 local vec={}
 vec.__index=vec
@@ -79,7 +121,7 @@ function pl:Alive() return not self.dead end
 function pl:IsObserver() return self.observer end
 local now,flags,cursor,pressed=110,{InRound=true},false,false
 local eye=V(0,-70,60)
-local opens,refreshes=0,0
+local opens,refreshes,ready=0,0,0
 function gm:OpenSprays()
     opens=opens+1
     self.PHSprayMenu={
@@ -97,10 +139,10 @@ local function event(name,bits,...)
     receivers["PH_Spray"..name]()
     assert(#widths==0 and #data==0, "unread fields in "..name)
 end
-local function expect(name,id,tint,motion)
+local function expect(name,id,tint,motion,key)
     assert(sent and sent.name=="PH_Spray"..name and sent[1]==id)
     if id then
-        assert(#sent==3 and sameColor(sent[2],tint) and sent[3]==(motion or 2))
+        assert(#sent==(key and 4 or 3) and sent[4]==key and sameColor(sent[2],tint) and sent[3]==(motion or 2))
     else assert(#sent==0) end
     sent=nil
 end
@@ -122,6 +164,7 @@ local net={
         assert(#out==1 and alpha==true and isColor(c))
         out[2]=color(c.r,c.g,c.b,c.a)
     end,
+    WriteString=function(key) assert(#out==3) out[4]=key end,
     SendToServer=function() sent,out=out,nil end
 }
 local camera,art,draws=nil,nil,0
@@ -133,7 +176,8 @@ local env={
     GetGlobalBool=function(name) return flags[name] end,
     GetGlobalFloat=function(name) assert(name=="RoundStartTime") return 100 end,
     vgui={CursorVisible=function() return cursor end},
-    hook={Add=function(name,_,fn) hooks[name]=fn end},
+    hook={Add=function(name,_,fn) hooks[name]=fn end,
+        Run=function(name) assert(name=="PHSprayCatalogReady") ready=ready+1 end},
     concommand={Add=function(name,fn) commands[name]=fn end},
     cam={
         Start3D2D=function(pos,ang,scale) assert(not camera and scale==38/256) camera={pos=pos,ang=ang} end,
@@ -201,8 +245,19 @@ hooks.InitPostEntity()
 expect("Sync")
 s.Request()
 assert(not sent)
+-- Admin settings may arrive before automatic names or after them.
+for _,list in ipairs(badLists) do invalid(s,list) end
+assert(s.CheckExtra(extra) and s.SetExtra(extra))
+s.SetDisabled({[fish]=true,["custom/blue-wave.vmt"]=true})
 event("Catalog",{7},64,table.unpack(names))
 for i,entry in ipairs(server.PHSprays.Catalog) do assert(s.Catalog[i].key==entry.key) end
+assert(ready==1 and s.Catalog[builtins+66].disabled and s.Catalog[builtins+2].disabled)
+assert(s.Catalog[builtins+65].name=="Bird" and s.Catalog[builtins+65].extra)
+local cachedBird=s.Catalog[builtins+65]
+event("Catalog",{7},0)
+assert(#s.Catalog==builtins+2 and s.Catalog[builtins+1]==cachedBird and s.Catalog[builtins+2].disabled)
+s.SetDisabled({})
+assert(s.SetExtra({}) and #s.Catalog==builtins)
 
 -- Both menu paths and the player's configured shortcut share the same window.
 cursor,pressed=true,true
@@ -232,7 +287,7 @@ for _,bad in ipairs(malformed) do
     event("Catalog",{7},2,"first.png",bad)
     assert(#s.Catalog==last and s.Catalog[absent].key=="custom/absent.png")
 end
-assert(refreshes==2 and draws==0 and not art)
+assert(refreshes==2 and ready==4 and draws==0 and not art)
 
 local tint=color(79,201,5,147)
 local transparent=color(12,34,56,0)
@@ -412,5 +467,23 @@ assert(not sent and not s.CanPlace() and opens==before)
 gm.disabled=false
 hooks.PHFeatureChanged("sprays",true)
 expect("Sync")
+render(0)
+-- An extra placement can arrive in the initial server sync before its
+-- admin list. Once present it follows its key, not a reused index.
+add(7,last+2,wall,nil,nil,3)
+render(0)
+assert(s.SetExtra(extra))
+render(1)
+assert(shown[last+2]==3)
+assert(s.SetExtra({extra[2],extra[1]}))
+render(1)
+assert(shown[last+1]==3)
+s.SetDisabled({[fish]=true})
+render(0)
+s.Place(last+1,tint)
+assert(not sent)
+s.Place(last+2,tint,3)
+expect("Place",last+2,tint,3,bird)
+s.SetDisabled({})
 render(0)
 print("PASS spray resources, shortcuts, RGBA and motion placement, cooldowns, personal owners, late downloads, render passes and cleanup")

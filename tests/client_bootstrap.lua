@@ -6,7 +6,7 @@ local expected = [[
     cl_chat_tags cl_shop_wearables cl_shop_fall cl_shop_death sh_hulls rotation_lock
     cl_round_hud cl_round_screens cl_spectator cl_prop_health cl_prop_camera cl_prop_orbit
     cl_keybinds sh_sprays cl_spray_art cl_sprays cl_spray_menu cl_selector cl_scoreboard
-    cl_settings_requests cl_server_settings cl_taunt_access cl_player_models cl_main_menu
+    cl_settings_requests cl_server_settings cl_taunt_access sh_content cl_content cl_content_editor cl_player_models cl_main_menu
     cl_map_vote sh_taunt_acts cl_taunt_animation cl_taunts sh_preferences cl_preferences
     prop_hunt/settings
 ]]

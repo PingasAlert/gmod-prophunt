@@ -19,8 +19,9 @@ local function sendClock(id,auto,manual)
 end
 
 local function sendDice(id,index,deadline,nextRoll)
-    packet={id,index,deadline,nextRoll,dice=true}
-    receive.PH_DiceState()
+    packet={id,math.min(index,15),deadline,nextRoll,dice=true}
+    if index>=15 then packet[5],packet.extended=index,true end
+    receive.PH_DiceState(index>=15 and 91 or 84)
     local state=gm.PHDiceState
     assert(#packet==0 and state.round==id and state.index==index and state.team==pl:Team())
     assert(state.deadline==deadline and state.nextRoll==nextRoll)
@@ -57,10 +58,15 @@ local env=setmetatable({
     net={
         Receive=function(name,fn) receive[name]=fn end,
         ReadUInt=function(bits)
-            assert(#packet>=3 and bits==(packet.dice and #packet==3 and 4 or 16))
+            local left=#packet-(packet.extended and 1 or 0)
+            assert(bits==(left==0 and 7 or packet.dice and left==3 and 4 or 16))
             return table.remove(packet,1)
         end,
-        ReadFloat=function() assert(#packet==2 or #packet==1) return table.remove(packet,1) end
+        ReadFloat=function()
+            local left=#packet-(packet.extended and 1 or 0)
+            assert(left==2 or left==1)
+            return table.remove(packet,1)
+        end
     },
     GetGlobalBool=function(key) assert(key=="InRound") return inRound end,
     GetGlobalInt=function(key) assert(key=="RoundNumber") return round end,
@@ -248,6 +254,8 @@ inRound=true
 sendDice(6,0,0,114)
 check(54)
 sendDice(6,15,66,114)
+check(54,"Low Profile   00:12")
+sendDice(6,69,66,114)
 check(54)
 
 -- Measure the real Think callback over two seconds at 120 Hz. Warm up the

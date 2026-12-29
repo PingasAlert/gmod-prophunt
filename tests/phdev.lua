@@ -422,6 +422,30 @@ replicated["PHConfig.Features"] = originalFeatures
 late.hooks["PHConfig.Active"]()
 late.hooks["PHConfig.Active"]()
 assert(#changes == 2 and changes[2] == true, "deliver a switch-only edit exactly once")
+-- Category switches share one snapshot, even when only those four change.
+-- A client refreshing against an older server must also clear stale opt-outs.
+local categories = {"badges", "trails", "deathEffects", "hats"}
+local switches = copy(records[originalFeatures])
+local observed = {}
+late.hook.Run = function(event, key, enabled)
+    assert(event == "PHFeatureChanged" and not observed[key])
+    observed[key] = true
+    for _, category in ipairs(categories) do
+        assert(late.GAMEMODE.PHFeatures[category] == enabled, "partial category snapshot")
+    end
+end
+for _, value in ipairs({0, 1}) do
+    observed = {}
+    for _, key in ipairs(categories) do switches[key] = value == 0 and 0 or nil end
+    replicated["PHConfig.Features"] = encode(switches)
+    late.hooks["PHConfig.Active"]()
+    late.hooks["PHConfig.Active"]()
+    for _, key in ipairs(categories) do
+        assert(observed[key] and late.GAMEMODE.PHFeatures[key] == (value == 1) and active[key] == nil)
+    end
+end
+replicated["PHConfig.Features"] = originalFeatures
+late.hooks["PHConfig.Active"]()
 assert(late.HUNTER_BLINDLOCK_TIME == 30 and late.ROUND_TIME == 300 and late.HUNTER_KILL_BONUS == 0)
 assert(late.TAUNT_DELAY == 3 and late.AUTO_TAUNT_DELAY == 0)
 assert(late.HUNTER_START_HEALTH == 100 and late.HUNTER_SMG_GRENADES == 1)

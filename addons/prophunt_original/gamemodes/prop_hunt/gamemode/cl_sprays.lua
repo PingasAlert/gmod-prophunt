@@ -26,13 +26,16 @@ end
 
 function s.Place(index, tint, motion)
     if motion == nil then motion = s.DefaultMotion end
-    if not s.Motions[motion] or not s.CanPlace() or not s.Available(index) or not IsColor(tint) or tint.a <= 0 then return end
+    local entry = s.Catalog[index]
+    if not entry or entry.disabled or not s.Motions[motion] or not s.CanPlace()
+        or not s.Available(index) or not IsColor(tint) or tint.a <= 0 then return end
     -- Don't retry a refused placement inside the server's request limit.
     retryAt = CurTime() + 0.3
     net.Start("PH_SprayPlace")
     net.WriteUInt(index, 8)
     net.WriteColor(tint, true)
     net.WriteUInt(motion, 3)
+    if entry.extra then net.WriteString(entry.key) end
     net.SendToServer()
 end
 
@@ -75,6 +78,20 @@ end)
 net.Receive("PH_SprayDelete", function()
     marks[net.ReadUInt(16)] = nil
 end)
+
+-- The initial placement sync may arrive before the administrator's extra
+-- designs. Resolve those indices once and track existing marks by key.
+function s.CatalogChanged(indices)
+    for id, mark in pairs(marks) do
+        local entry = s.Catalog[mark.index]
+        if not mark.key and entry then mark.key = entry.key end
+        if mark.key then
+            local index = indices[mark.key]
+            if index then mark.index = index else marks[id] = nil end
+        end
+    end
+end
+
 net.Receive("PH_SprayAdd", function()
     if not GAMEMODE:FeatureEnabled("sprays") then return end
     local id, index, tint = net.ReadUInt(16), net.ReadUInt(8), net.ReadColor(true)
@@ -84,13 +101,15 @@ net.Receive("PH_SprayAdd", function()
     local owner = index == s.Personal and net.ReadEntity() or nil
     local motion = net.ReadUInt(3)
     marks[id] = nil
-    if tint.a == 0 or not s.Motions[motion] then return end
+    local entry = s.Catalog[index]
+    if tint.a == 0 or not s.Motions[motion] or index < 1 or index > s.MaxIndex
+        or (entry and entry.disabled) then return end
     if index == s.Personal then
         if not IsValid(owner) or not owner:IsPlayer() then return end
-    elseif not s.Available(index) then return end
+    elseif entry and not s.Available(index) then return end
     local right = s.Axes(normal, yaw)
     marks[id] = {
-        index=index, owner=owner, tint=tint, start=start, motion=motion, pos=pos + normal * 0.18,
+        index=index, key=entry and entry.key, owner=owner, tint=tint, start=start, motion=motion, pos=pos + normal * 0.18,
         normal=normal, angles=right:AngleEx(normal)
     }
 end)
@@ -102,7 +121,7 @@ hook.Add("PostDrawTranslucentRenderables", "PH_Sprays", function(depth, sky, sky
     if depth or sky or sky3D or not next(marks) or not GetGlobalBool("InRound", false) then return end
     local eye, now = EyePos(), CurTime()
     for _,mark in pairs(marks) do
-        if mark.pos:DistToSqr(eye) < 3072*3072 and mark.normal:Dot(eye - mark.pos) > 0 then
+        if mark.key and mark.pos:DistToSqr(eye) < 3072*3072 and mark.normal:Dot(eye - mark.pos) > 0 then
             cam.Start3D2D(mark.pos, mark.angles, s.Size / pixels)
             s.Draw(mark.index, 0, 0, pixels, now-mark.start, mark.tint, mark.owner, mark.motion)
             cam.End3D2D()

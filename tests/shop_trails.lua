@@ -70,7 +70,12 @@ end
 for _,name in ipairs({"plasma","tube","electric","smoke","laser","physbeam","love","lol"}) do
     assert(paths["trails/"..name])
 end
-assert(#tf.categories[2].items==18 and tf.items[29].personal)
+assert(#tf.categories[2].items==33 and tf.items[29].personal)
+for id=85,99 do
+    local item=basic.items[id]
+    assert(item.slot=="trail" and not item.tf2 and not item.missing and paths[item.material])
+    assert(item.width>=2 and item.width<=24 and #item.rgb==3)
+end
 local variant = {id=120, base=29, name="Extra", price=5}
 env.util = {JSONToTable=function() return {variant} end}
 assert(not tf.InstallCustom("[]"), "custom material cannot impersonate a player's spray")

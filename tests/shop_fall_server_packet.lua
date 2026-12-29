@@ -3,7 +3,7 @@
 local root = "addons/prophunt_original/gamemodes/prop_hunt/"
 local gm = {PHRoundGeneration=3, active=true, PHRoundRoster={[1]={},[2]={}}}
 function gm:InRound() return self.active end
-function gm:FeatureEnabled(key) assert(key=="cosmetics") return not self.disabled end
+function gm:FeatureEnabled(key) assert(key=="cosmetics" or key=="deathEffects") return not self.disabled end
 function gm:AnnounceHazardDeath() end
 local function vector(x,y,z)
     return setmetatable({x=x,y=y,z=z}, {
@@ -72,6 +72,9 @@ end
 
 local hunter=spawn(1,22)
 assert(gm:ShouldUseBlockFall(hunter))
+gm.PHShop.disabled[22]=true
+assert(not gm:ShouldUseBlockFall(hunter))
+gm.PHShop.disabled[22]=nil
 gm.disabled=true
 assert(not gm:ShouldUseBlockFall(hunter))
 gm.disabled=false

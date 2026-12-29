@@ -8,7 +8,7 @@ for _, field in ipairs(rules.convars) do
     assert(field.convar:match("^ph_[a-z_]+$") and not seen[field.convar])
     seen[field.convar] = field
 end
-assert(#rules.fields==9 and #rules.features==12 and #rules.gpoints==4 and #rules.convars==25)
+assert(#rules.fields==9 and #rules.features==16 and #rules.gpoints==4 and #rules.convars==29)
 
 local function choices(name)
     assert(#name.completes==#rules.convars)
@@ -117,4 +117,4 @@ end
 
 exercise(true)
 exercise(false)
-print("PASS ULX registration, 25 XGUI choices, live migration, permissions, validation and private replies")
+print("PASS ULX registration, 29 XGUI choices, live migration, permissions, validation and private replies")

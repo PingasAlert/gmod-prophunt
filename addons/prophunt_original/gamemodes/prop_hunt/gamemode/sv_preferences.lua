@@ -63,7 +63,7 @@ local function installed(gm, field, value)
         return false
     elseif field == "sprayDesign" then
         for _, item in ipairs(gm.PHSprays.Catalog) do
-            if item.key == value then return true end
+            if item.key == value then return not item.disabled end
         end
         return false
     end

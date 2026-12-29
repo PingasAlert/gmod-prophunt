@@ -97,9 +97,11 @@ end
 function GM:PlaceSpray(pl, index, tint, motion)
     if not IsValid(pl) or not pl:IsPlayer() then return false end
     if not self:FeatureEnabled("sprays") then return deny(pl, "Moving Sprays are disabled.") end
-    if not s.Catalog[index] or not visibleColor(tint) then
+    local entry = s.Catalog[index]
+    if not entry or not visibleColor(tint) then
         return deny(pl, "Choose a spray and a visible color.")
     end
+    if entry.disabled then return deny(pl, "This spray is disabled.") end
     if motion == nil then motion = s.DefaultMotion end
     if not s.Motions[motion] then return deny(pl, "Choose a spray motion.") end
     local now, side = CurTime(), pl:Team()
@@ -129,7 +131,7 @@ function GM:PlaceSpray(pl, index, tint, motion)
         owned[pl] = id
     end
     sprays[id] = {
-        pos=pos, normal=normal, yaw=yaw, index=index, start=now, motion=motion,
+        pos=pos, normal=normal, yaw=yaw, index=index, key=entry.key, start=now, motion=motion,
         tint=Color(tint.r, tint.g, tint.b, tint.a),
         owner=index == s.Personal and pl or nil
     }
@@ -147,6 +149,19 @@ local function remove(pl)
     net.WriteUInt(id, 16)
     net.Broadcast()
     return true
+end
+
+function s.CatalogChanged(indices)
+    for pl, id in pairs(owned) do
+        local mark = sprays[id]
+        local index = indices[mark.key]
+        if index then
+            mark.index = index
+        else
+            remove(pl)
+            if IsValid(pl) then status(pl, 0) end
+        end
+    end
 end
 
 function GM:RemoveSpray(pl)
@@ -187,9 +202,19 @@ end)
 
 net.Receive("PH_SprayPlace", function(bits, pl)
     -- Clients still on the original 40-bit layout get the default pulse.
-    if (bits ~= 43 and bits ~= 40) or not ready(pl, "PHNextSprayPlace", 0.25) then return end
+    -- An extra design also carries its key to reject a stale index after
+    -- a catalog edit. The server never uses that string as a file path.
+    local extra = bits > 43 and bits <= 43+72*8 and (bits-43)%8 == 0
+    if (bits ~= 43 and bits ~= 40 and not extra) or not ready(pl, "PHNextSprayPlace", 0.25) then return end
     local index, tint = net.ReadUInt(8), net.ReadColor(true)
-    local motion = bits == 43 and net.ReadUInt(3) or s.DefaultMotion
+    local motion = bits ~= 40 and net.ReadUInt(3) or s.DefaultMotion
+    local entry = s.Catalog[index]
+    if extra or (entry and entry.extra) then
+        local key = extra and net.ReadString()
+        if not entry or not entry.extra or key ~= entry.key or bits ~= 43+(#key+1)*8 then
+            return deny(pl, "Spray list changed. Choose a design again.")
+        end
+    end
     GAMEMODE:PlaceSpray(pl, index, tint, motion)
 end)
 

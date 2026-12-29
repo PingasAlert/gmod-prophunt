@@ -3,7 +3,10 @@
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P, S, eye = 1, 2, 1002, 4
 local gm, hooks, players, models = {}, {}, {}, {}
-function gm:FeatureEnabled(name) assert(name=="cosmetics") return not self.disabled end
+function gm:FeatureEnabled(name)
+    assert(name=="cosmetics" or name=="trails" or name=="hats")
+    return not self.disabled
+end
 local now, round, active, ended, result = 1, 1, true, false, 0
 local viewer, beam, material, draws = nil, nil, nil, 0
 local networkReads = 0
@@ -107,10 +110,16 @@ for i=1,60 do
 end
 for i=1,10 do move(prop,0) end
 assert(not beam, "stationary trail did not fade")
-for id=8,10 do
-    prop.trail=id
-    assert(not move(prop) and move(prop) and material==gm.PHShop.items[id].material)
+for _,item in ipairs(gm.PHShop.categories[2].items) do
+    if item.id~=7 and not item.personal and not item.tf2 then
+        prop.trail=item.id
+        assert(not move(prop) and move(prop) and material==item.material and beam[#beam].w==item.width)
+    end
 end
+gm.PHShop.disabled[prop.trail]=true
+assert(not move(prop) and not move(prop))
+gm.PHShop.disabled[prop.trail]=nil
+assert(not move(prop) and move(prop))
 assert(not move(prop,150) and move(prop))
 assert(not move(prop,1,0.5) and move(prop))
 round=round+1
@@ -271,7 +280,10 @@ env.GetConVar=function(key)
 end
 env.player_manager={AllValidModels=function() return {police=police} end}
 function gm:GetMenuPreference(name) assert(name=="hunterModel") return chosen end
-function gm:FeatureEnabled(name) assert(name=="models" or name=="cosmetics") return not self.disabled end
+function gm:FeatureEnabled(name)
+    assert(name=="models" or name=="cosmetics" or name=="trails" or name=="hats")
+    return not self.disabled
+end
 function panel:SetMouseInputEnabled(b) assert(not b) end
 function panel:SetKeyboardInputEnabled(b) assert(not b) end
 function panel:SetFOV(n) assert(n>0) end
@@ -336,7 +348,7 @@ assert(fallback.removed and hat2.removed and not preview:PreDrawModel() and hint
 local seen, count = {}, 0
 for _,item in ipairs(gm.PHShop.ordered) do
     if item.slot=="hat" then
-        assert(not seen[item.model] and item.id < 100)
+        assert(not seen[item.model] and not gm.PHShop.CustomSlot(item.id))
         seen[item.model], count = true, count+1
         hunter.hat=item.id
         assert(hat(hunter))
@@ -351,7 +363,11 @@ for _,item in ipairs(gm.PHShop.ordered) do
         end
     end
 end
-assert(count==27 and gm.PHShop.items[49].roll==180 and gm.PHShop.items[52].yaw==90)
+assert(count==47 and gm.PHShop.items[49].roll==180 and gm.PHShop.items[52].yaw==90)
+gm.PHShop.disabled[hunter.hat]=true
+assert(not hat(hunter))
+gm.PHShop.disabled[hunter.hat]=nil
+assert(hat(hunter))
 hooks.PreCleanupMap()
 assert(not preview.hat.removed)
 

@@ -126,12 +126,26 @@ sa=state(a)
 assert(sa.hunterModel=="police" and sa.sprayDesign=="custom/sample.png" and sa.selectorMaterial=="")
 assert(sa.stars["missing.ogg"]==nil and sa.stars["pack/beep.wav"]==true)
 
+-- Disabled choices cannot replace saved designs. An existing preference
+-- survives disabling or unmounting a pack, including a reconnect.
+local extra={key="custom/extras/bird.png",disabled=true}
+gm.PHSprays.Catalog[4]=extra
+update(a,{sprayDesign=extra.key})
+assert(state(a).sprayDesign=="custom/sample.png")
+extra.disabled=false
+update(a,{sprayDesign=extra.key})
+extra.disabled=true
+update(a,{sprayMotion="Still"})
+gm.PHSprays.Catalog[4]=nil
+assert(state(player(a.id)).sprayDesign==extra.key)
+
 local saved=data[a.id]
 for _,bad in ipairs({
     {isAdmin=true},{balance=900},{steamid=b.id},{tauntPitch=256},{tauntPitch=50.5},
     {tauntFavoritesOnly=1},{tauntSort=-4},{selectorSort="price"},{selectorMaterial=string.rep("x",65)},
     {shopCategory="staff"},{hunterModel="models/player.mdl"},{propUseHunter="true"},
     {sprayDesign="../sample.png"},{sprayMotion="Unknown"},{sprayColor="0 0 0 256"},
+    {sprayDesign="custom/../sample.png"},{sprayDesign="custom/a/b/c.vmt"},
     {stars=true},{stars={["../beep.wav"]=true}},{stars={["sound.ogg"]=1}},{stars={["Song.mp3"]=true}}
 }) do
     bad.selectorMaterial=bad.selectorMaterial or "changed"

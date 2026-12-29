@@ -35,7 +35,8 @@ local fields = {
     propUseHunter = function(v) return type(v)=="boolean" end,
     sprayDesign = function(v)
         return text(v,96) and (v=="personal" or v:match("^spray_[%w_]+$")
-            or v:match("^custom/[%w_%-]+%.png$") or v:match("^custom/[%w_%-]+%.vmt$"))
+            or v:match("^custom/[%w_%-]+%.png$") or v:match("^custom/[%w_%-]+%.vmt$")
+            or v:match("^custom/[%w_%-]+/[%w_%-]+%.png$") or v:match("^custom/[%w_%-]+/[%w_%-]+%.vmt$"))
     end,
     sprayColor = validColor,
     sprayMotion = function(v) return motions[v] end

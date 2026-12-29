@@ -1,5 +1,5 @@
--- A compact identifier is all a client can submit. Only the server chooses
--- which local materials are available for this map.
+-- The server chooses all materials. A client can only identify a design
+-- already registered in this map's catalog.
 local s = {Size=38, Range=192, Cooldown=20, Personal=1, Catalog={}}
 GM.PHSprays = s
 -- Stable three-bit IDs shared by the picker and placed sprays.
@@ -93,16 +93,114 @@ function s.Axes(normal, yaw)
     return right, right:Cross(normal)
 end
 
+-- Up to 64 automatic files and 64 administrator choices fit after the
+-- stock designs in the original eight-bit placement index.
 local builtins, limit = #s.Catalog, 64
+s.MaxIndex = builtins + 2*limit
 local dir, channel = "prop_hunt/sprays/", "PH_SprayCatalog"
-local function entryFor(name)
-    if #name > 64 then return end
-    local stem, ext = name:match("^([%w_%-]+)%.([%a]+)$")
+local automatic, extras, disabled = {}, {}, {}
+local function entryFor(name, extra)
+    if type(name) ~= "string" or #name > 64 then return end
+    local pattern = extra and "^[%w_%-]+/([%w_%-]+)%.([%a]+)$" or "^([%w_%-]+)%.([%a]+)$"
+    local stem, ext = name:match(pattern)
     if not stem or (ext ~= "vmt" and ext ~= "png") then return end
     local label = stem:gsub("[_%-]+", " "):gsub("^%l", string.upper)
-    local entry = {name=label, key="custom/" .. name, custom=true,
-        path=dir .. (ext == "png" and name or stem)}
-    return entry, ext
+    if label == " " then label = stem end
+    return {name=label, key="custom/" .. name, custom=true, extra=extra,
+        path=dir .. (ext == "png" and name or name:sub(1,-5))}
+end
+
+local registered = {}
+local function register(name)
+    local path = "materials/" .. dir .. name
+    if registered[path] then return end
+    registered[path] = true
+    resource.AddSingleFile(path)
+    if name:sub(-4) == ".vmt" then
+        local texture = path:sub(1,-5) .. ".vtf"
+        if file.Exists(texture, "GAME") then resource.AddSingleFile(texture) end
+    end
+end
+
+-- Keep the full catalog for the admin editor and saved preferences. Hiding
+-- an entry never shifts a placement index or drops its cached material.
+local function refresh()
+    local indices = {}
+    for i, entry in ipairs(s.Catalog) do
+        entry.disabled = disabled[entry.key] == true
+        if not entry.disabled then indices[entry.key] = i end
+    end
+    if s.CatalogChanged then s.CatalogChanged(indices) end
+    if CLIENT and GAMEMODE and IsValid(GAMEMODE.PHSprayMenu) then
+        GAMEMODE.PHSprayMenu:RefreshCatalog()
+    end
+end
+
+local function rebuild()
+    local old = {}
+    for i = #s.Catalog, builtins+1, -1 do
+        old[s.Catalog[i].key] = s.Catalog[i]
+        s.Catalog[i] = nil
+    end
+    for _, group in ipairs({automatic, extras}) do
+        for _, entry in ipairs(group) do
+            s.Catalog[#s.Catalog+1] = old[entry.key] or entry
+        end
+    end
+    refresh()
+end
+
+function s.SetDisabled(keys)
+    disabled = {}
+    for key, value in pairs(keys) do
+        if value == true then disabled[key] = true end
+    end
+    refresh()
+end
+
+-- Validate the whole list before touching either the download list or the
+-- live catalog. Missing client downloads do not change any indices.
+local function parseExtra(files, allowMissing)
+    if type(files) ~= "table" or #files > limit then return nil, "Use a list of up to 64 extra sprays." end
+    for i in pairs(files) do
+        if type(i) ~= "number" or i < 1 or i > #files or i % 1 ~= 0 then
+            return nil, "Expected an ordered list of spray filenames."
+        end
+    end
+    local pending, seen, available = {}, {}, {}
+    for i = 1, #files do
+        local name = files[i]
+        local entry = entryFor(name, true)
+        if not entry then return nil, "Use folder/name.png or folder/name.vmt, up to 64 characters." end
+        local key = name:lower()
+        if seen[key] then return nil, "Duplicate spray file " .. name end
+        if SERVER and not file.Exists("materials/" .. dir .. name, "GAME") then
+            if not allowMissing then return nil, "Missing materials/" .. dir .. name end
+        else
+            pending[#pending+1] = entry
+            available[#available+1] = name
+        end
+        seen[key] = true
+    end
+    return pending, nil, available
+end
+
+function s.CheckExtra(files, allowMissing)
+    local pending, reason, available = parseExtra(files, allowMissing)
+    return pending ~= nil, reason, available
+end
+
+function s.SetExtra(files)
+    local pending, reason = parseExtra(files)
+    if not pending then return false, reason end
+    if SERVER then
+        for _, name in ipairs(files) do register(name) end
+    end
+    extras = pending
+    -- A joining client can get the admin settings before the automatic
+    -- names. Wait for the correct offset before making extras selectable.
+    if SERVER or s.CatalogReady then rebuild() end
+    return true
 end
 
 if SERVER then
@@ -112,17 +210,14 @@ if SERVER then
     table.sort(files)
     for _,name in ipairs(files) do
         if #names >= limit then break end
-        local entry, ext = entryFor(name)
+        local entry = entryFor(name)
         if entry then
-            s.Catalog[#s.Catalog+1] = entry
+            automatic[#automatic+1] = entry
             names[#names+1] = name
-            resource.AddSingleFile("materials/" .. dir .. name)
-            if ext == "vmt" then
-                local texture = "materials/" .. entry.path .. ".vtf"
-                if file.Exists(texture, "GAME") then resource.AddSingleFile(texture) end
-            end
+            register(name)
         end
     end
+    rebuild()
 
     function s.SendCatalog(pl)
         net.Start(channel)
@@ -139,15 +234,8 @@ else
             pending[i] = entryFor(net.ReadString())
             if not pending[i] then return end
         end
-        -- Publish complete lists only. Keep the same indices even when a
-        -- client lacks a download, and preserve cached materials on resync.
-        for i = 1, math.max(count, #s.Catalog - builtins) do
-            local current = s.Catalog[builtins+i]
-            if not current or not pending[i] or current.key ~= pending[i].key then
-                s.Catalog[builtins+i] = pending[i]
-            end
-        end
-        local frame = GAMEMODE.PHSprayMenu
-        if IsValid(frame) then frame:RefreshCatalog() end
+        automatic, s.CatalogReady = pending, true
+        rebuild()
+        if hook and hook.Run then hook.Run("PHSprayCatalogReady") end
     end)
 end

@@ -114,7 +114,7 @@ hooks.PlayerInitialSpawn(a)
 state(request(a),0,0,0,"")
 state(request(a,1,1),0,0,0,"") -- cannot afford it
 assert(writes==0 and a.badge==0 and not b.reply)
-assert(shop.complete==nil and shop.win==5 and shop.loss==5 and shop.kill==1 and shop.death==1 and #shop.badges==6)
+assert(shop.complete==nil and shop.win==5 and shop.loss==5 and shop.kill==1 and shop.death==1)
 assert(gm:CreditGPoints(a,15))
 assert(gm:CreditGPoints(b,10))
 state(a.reply,1,15,0,"")
@@ -227,8 +227,26 @@ hooks.PlayerInitialSpawn(c)
 state(request(c),1,200,equipped,owned)
 assert(data[c.id]==old and c.badge==2 and c.trail==0 and c.hat==0 and c.PHShopDeath==0 and c.tag==0)
 local builtins=#shop.ordered
-assert(builtins==62 and #shop.items==builtins and #shop.categories==5)
-for i,item in ipairs(shop.ordered) do assert(i==item.id and item.price>0) end
+assert(builtins==154 and #shop.categories==5)
+local expected={badge=28,trail=33,death=19,hat=47,tag=27}
+local names,icons={},{}
+for _,category in ipairs(shop.categories) do
+    assert(#category.items==expected[category.slot])
+end
+for i,item in ipairs(shop.ordered) do
+    local id = i <= 99 and i or i+100
+    assert(item.id==id and shop.items[id]==item and not shop.CustomSlot(id))
+    assert(item.price>0 and item.price%1==0 and not names[item.name:lower()])
+    names[item.name:lower()]=true
+    if item.slot=="badge" then
+        assert(shop.badges[id]==item and not icons[item.icon])
+        icons[item.icon]=true
+    else
+        assert(not shop.badges[id])
+    end
+end
+for i=100,199 do assert(not shop.items[i] and shop.CustomSlot(i)) end
+assert(not shop.items[255] and not shop.CustomSlot(255))
 local balance,revision=200,1
 local function change(action,id)
     local item=shop.items[id]
@@ -475,4 +493,103 @@ assert(shop.items[9].width==18 and shop.items[9].rgb[2]==190)
 assert(shop.items[150].slot=="death" and shop.items[150].base==13)
 assert(shop.items[161].model==shop.items[15].model and shop.items[161].height==7)
 assert(shop.items[189].slot=="tag" and shop.items[189].rgb[1]==80)
-print("PASS Points Shop upgrades, independent equipment, chat tags, private accounts, purchase limits and storage failures")
+
+-- Exercise the two ends of both built-in ranges and the full custom
+-- namespace at once, including a reconnect with high IDs in all five slots.
+local complete, baseBySlot={}, {badge=84,trail=99,death=213,hat=233,tag=254}
+for id=199,100,-1 do
+    complete[#complete+1]={id=id,base=baseBySlot[shop.CustomSlot(id)],name="Pack "..id,price=5}
+end
+restart(complete)
+assert(#shop.ordered==254 and shop.ordered[154].id==254 and shop.ordered[155].id==100 and shop.ordered[254].id==199)
+local full=player("76561198000000008")
+local purchases={63,99,200,100,199,84,213,233,254}
+local remaining,gear,bought=0,{},{}
+for _,id in ipairs(purchases) do remaining=remaining+shop.items[id].price end
+assert(gm:CreditGPoints(full,remaining))
+for rev,id in ipairs(purchases) do
+    now=now+1
+    local item=shop.items[id]
+    remaining,gear[item.slot],bought[id]=remaining-item.price,id,true
+    state(request(full,1,id,rev),rev+1,remaining,gear,bought)
+end
+full=player(full.id)
+hooks.PlayerAuthed(full)
+assert(full.badge==84 and full.trail==99 and full.PHShopDeath==213 and full.hat==233 and full.tag==254)
+state(request(full),#purchases+1,0,gear,bought)
+
+-- A disabled item stays owned and equipped in storage. It cannot be
+-- bought, shown, or switched back on by a client that missed the update.
+local online=player("76561198000000010")
+local offline=player("76561198000000011")
+local previous=player("76561198000000012")
+local newcomer=player("76561198000000013")
+local wearing,paid={badge=100},{[100]=true}
+for _,pl in ipairs({online,offline}) do
+    assert(gm:CreditGPoints(pl,100))
+    state(request(pl,1,100,1),2,95,wearing,paid)
+    assert(decode(data[pl.id]).paid.item100==5)
+end
+assert(gm:CreditGPoints(newcomer,100))
+-- An older account has no per-item purchase price.
+data[previous.id]=record({1,100},wearing,7)
+humans={online,newcomer}
+local unchanged=data[online.id]
+shop.disabled[100]=true
+gm:RefreshShopAccounts()
+assert(online.badge==0 and data[online.id]==unchanged)
+state(online.reply,2,95,{},paid)
+state(request(online,2,100,2),2,95,{},paid)
+state(request(newcomer,1,100,1),1,100,{}, {})
+shop.disabled[100]=nil
+gm:RefreshShopAccounts()
+assert(online.badge==100 and data[online.id]==unchanged)
+state(online.reply,2,95,wearing,paid)
+
+-- The pack changes price before removal. Modern accounts receive what
+-- they paid. Older ones use the removal price from the refund event.
+shop.items[100].price=25
+shop.disabled[100]=true
+shop.refundSerial,shop.refunds=1,{[100]={serial=1,price=25}}
+online.failWrite=true
+local beforeRefund=writes
+gm:RefreshShopAccounts()
+denied(online.reply)
+assert(data[online.id]==unchanged and writes==beforeRefund and online.badge==0)
+online.failWrite=false
+state(request(online),3,100,{}, {})
+local settled=decode(data[online.id])
+assert(settled.refundSerial==1 and not settled.paid.item100 and #settled.owned==0)
+gm:RefreshShopAccounts()
+assert(writes==beforeRefund+1 and newcomer.badge==0)
+state(online.reply,3,100,{}, {})
+state(request(newcomer),1,100,{}, {})
+
+-- An offline refund still applies after the entry is restored. Rebuying
+-- the same ID and reconnecting cannot reapply the first refund.
+shop.disabled[100]=nil
+offline=player(offline.id)
+hooks.PlayerAuthed(offline)
+assert(offline.badge==0)
+state(request(offline),3,100,{}, {})
+state(request(offline,1,100,3),4,75,wearing,paid)
+assert(decode(data[offline.id]).paid.item100==25)
+offline=player(offline.id)
+hooks.PlayerInitialSpawn(offline)
+assert(offline.badge==100)
+state(request(offline),4,75,wearing,paid)
+hooks.PlayerAuthed(previous)
+assert(previous.badge==0)
+state(request(previous),2,32,{}, "1")
+state(request(previous),2,32,{}, "1")
+assert(writes==beforeRefund+4)
+
+-- A second removal has a fresh serial and refunds only the new purchase.
+shop.refundSerial,shop.refunds[100]=2,{serial=2,price=40}
+humans={online,offline,previous}
+gm:RefreshShopAccounts()
+state(offline.reply,5,100,{}, {})
+state(online.reply,3,100,{}, {})
+state(previous.reply,2,32,{}, "1")
+assert(writes==beforeRefund+5)
+print("PASS Points Shop upgrades, 254 items, equipment, private accounts, purchase limits, storage failures and refunds")

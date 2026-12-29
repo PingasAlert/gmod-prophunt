@@ -37,7 +37,7 @@ end
 local function hats(panel, index)
     local row = panel.rows[index]
     if not row then
-        check(index == 28, "all 27 wearable models loaded in the Hunter preview")
+        check(index == 48, "all 47 wearable models loaded in the Hunter preview")
         GAMEMODE.PHMainMenu:Close()
         print("[PHFriends] DONE")
         return
@@ -70,7 +70,10 @@ end
 
 local function shop()
     local panel = GAMEMODE.PHMainMenu.shop
-    check(panel.state and #GAMEMODE.PHShop.ordered == 62, "expanded shop receives an account snapshot")
+    check(panel.state and #GAMEMODE.PHShop.ordered == 154, "expanded shop receives an account snapshot")
+    for _, item in ipairs(GAMEMODE.PHShop.ordered) do
+        assert(file.Exists("materials/" .. item.icon, "GAME"), "icon " .. item.icon)
+    end
     panel.sheet:SetActiveTab(panel.categories[2])
     after(0.6, function()
         local stock, personal = 0, false
@@ -85,18 +88,17 @@ local function shop()
                 if not item.tf2 then stock = stock + 1 end
             end
         end
-        check(stock == 8 and personal, "eight native trails and personal spray swatch")
+        check(stock == 23 and personal, "23 native trails and personal spray swatch")
         check(panel.status:GetText():find("Prop kill +1    Death -1    Win +5    Loss -5",1,true),
             "shop shows the four default round rates")
         panel.sheet:SetActiveTab(panel.categories[5])
         after(0.5, function()
-            local y = -1
-            for i, price in ipairs({10,25,40,50,60,100}) do
-                local row = panel.rows[i]
-                assert(row.item.price == price and row:GetY() > y, "chat tag order " .. i)
-                y = row:GetY()
+            local y, price = -1, 0
+            for i, row in ipairs(panel.rows) do
+                assert(row.item.price >= price and row:GetY() > y, "chat tag order " .. i)
+                y, price = row:GetY(), row.item.price
             end
-            check(panel.rows[4].item.id == 24, "chat tags open in price order")
+            check(#panel.rows == 27 and panel.rows[27].item.id == 254, "chat tags open in price order")
             panel.sheet:SetActiveTab(panel.categories[4])
             after(0.5, function() prices(panel) end)
         end)

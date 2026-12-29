@@ -317,23 +317,23 @@ After the Hunters are released, open **F1 → Roll the Dice** or type **!rtd** o
 
 Timed effects last up to **12 seconds**. The **60-second cooldown** starts when you roll, including instant health changes. Death, respawn, switching sides and the end of the round clear timed effects but keep the cooldown. A Steam account that reconnects on the same map keeps its remaining wait. LAN players without a Steam ID get a separate cooldown for each connection. A map change starts a new game.
 
-The [14 built-in outcomes](docs/dice.md) give each team ten possible rolls. Six affect both teams' speed, jump power or health. Four Hunter rolls change wrong-prop penalties or damage dealt to Props. Four Prop rolls change gravity or damage taken from Hunters. **Second Wind** restores 15% of maximum HP and **Winded** takes the same amount without killing you. A blocked heal at full HP or a blocked loss at 1 HP gives a temporary speed change instead.
+The [36 built-in outcomes](docs/dice.md) give each team up to 26 possible rolls. Both teams share 16, including **Sonar** to count nearby opponents and **Beacon** to give away your position. Hunters get ten more, including **Tight Group** for a steadier shot. Props get ten of their own, including **Bubble Wrap** to halve the next hit. **Second Wind** and **Winded** change HP by 15% of maximum health. At full HP or 1 HP, a blocked change turns into a temporary speed boost or penalty.
 
-Each outcome appears once before your list reshuffles. Disabling wrong-prop penalties removes two rolls from the Hunter list on the next draw. A penalty roll ends when it applies. Map hazards always deal their usual damage. Servers can [add up to 16 benefit and drawback pairs](docs/dice.md#add-custom-pairs) in `garrysmod/data/prop_hunt/dice.json`.
+Each outcome appears once before your list reshuffles. Disabling wrong-prop penalties removes two rolls from the Hunter list on the next draw. A penalty roll ends when it applies. Map hazards always deal their usual damage. Servers can [add up to 16 benefit and drawback pairs](docs/dice.md#add-custom-pairs) using the [content editor](#manage-content) or `garrysmod/data/prop_hunt/dice.json`.
 
 The gamemode handles rolls without ULX. Leave the older `ulx_ph_rtd.lua` add-on disabled. Run `lua tests/dice.lua` and `lua tests/dice_effects.lua` from the repository root to check the draw, cooldown and movement rules. The Hunter damage, F1 and HUD suites also cover the roll effects.
 
-To test all 14 effects with two bots, use a disposable dedicated server with a clean data folder and this gamemode installed. Copy `tests/dice_server.lua` into `garrysmod/lua/autorun/server/` and write exactly `phase-5-5-qa` to `garrysmod/data/prop_hunt_dice_test.txt` without a trailing newline. Start the server with these arguments and leave it empty.
+To test all 36 effects with two bots, use a disposable dedicated server with a clean data folder and this gamemode installed. Copy `tests/dice_server.lua` into `garrysmod/lua/autorun/server/` and write exactly `phase-5-5-qa` to `garrysmod/data/prop_hunt_dice_test.txt` without a trailing newline. Start the server with these arguments and leave it empty.
 
 ```text
 -game garrysmod -console -condebug -ip 127.0.0.1 -port 27184 -strictportbind +sv_lan 1 +hostname PH-Dice-Test +maxplayers 8 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_flatgrass
 ```
 
-Look for 21 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.log`. The test assigns effects directly to the bots and changes the temporary server's round settings.
+Look for 43 `[PH55] PASS` lines followed by `[PH55] DONE` in `garrysmod/console.log`. The test assigns effects directly to the bots and changes the temporary server's round settings.
 
 ## Points Shop
 
-The [catalog and economy review](docs/shop.md) lists 53 standard items and nine additional trails for players with Team Fortress 2 mounted. Servers can [add cosmetics in all five categories](docs/shop.md#add-server-cosmetics) using `garrysmod/data/prop_hunt/shop.json`.
+The [catalog and economy review](docs/shop.md) lists 145 standard items and nine additional trails for players with Team Fortress 2 mounted. Hosts can use the [content editor](#manage-content) or [load a pack](docs/shop.md#add-server-cosmetics) from `garrysmod/data/prop_hunt/shop.json`.
 
 Open **F1 → Points Shop**, type **!shop** in chat or run `ph_shop` in the console. Pick a category tab, select **Buy & equip** and confirm the price. You can equip one item per category. Switching or removing an owned item is free. All rewards are cosmetic.
 
@@ -358,29 +358,22 @@ Admins can set each amount from **0 to 1,000** in whole GPoints. Enter a positiv
 
 ### Scoreboard badges
 
-| Scoreboard badge | GPoints |
-| --- | ---: |
-| Cardboard Box | 10 |
-| Detective | 25 |
-| Mechanic | 50 |
-| Lightning | 75 |
-| Ruby | 100 |
-| Gold Star | 150 |
+Choose from 28 badges priced from 10 to 150 GPoints. Try Lucky 8, Pirate Radio or Full Spectrum. Your badge appears beside your name on **TAB**.
 
 ### Cosmetics and trails
 
 | Category | Items and prices in GPoints | When you see them |
 | --- | --- | --- |
-| Trails | Smoke and Tube 30, Laser, Physics Beam, Hearts, LOL and TF2 trails 50, Plasma and My GMod spray 75, Electric 100 | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
-| Death effects | Confetti and Last Fart 25, Sparks 50, Bubbles and Block Fall 75 | Nearby players see or hear your chosen effect where you were eliminated. |
-| Cosmetics | 27 hats from 10 to 80, including Pop Can, Chef Hat and Soda Machine | Living Hunters wear these after release. They stay off Props and out of first-person views. |
-| [Chat tags](#chat-tags) | Decoy 10, Sleuth 25, Mimic 40, MR HIGGLESWORTH 50, Trickster 60, Mastermind 100 | A colored tag appears before your name in public and team chat. |
+| Trails | 33 from 15 to 100, including Fairy Dust, Jet Stream and My GMod spray | A Hunter's trail appears to others after release. A Prop's trail appears only on that Prop's own screen, including while hiding. |
+| Death effects | 19 from 15 to 90, including Confetti, Double Helix and Stargazer | Nearby players see or hear your chosen effect where you were eliminated. |
+| Cosmetics | 47 hats from 10 to 80, including Pop Can, Chef Hat and Balloon Star | Living Hunters wear these after release. They stay off Props and out of first-person views. |
+| [Chat tags](#chat-tags) | 27 from 10 to 100, including Decoy, Just A Can and Prop Legend | A colored tag appears before your name in public and team chat. |
 
 **Block Fall** turns your Hunter or current disguise red, tips it sideways through 90° and scatters blocks. **Last Fart** plays a short sound at the same spot. Click **Preview** in the shop to hear it privately before buying. These share one death effect slot, so equipping either replaces your current effect.
 
 **My GMod spray** leaves fading copies of the logo selected in **Options → Multiplayer**. Enable Moving Sprays on the server and sprays in your game. Other players' download and spray settings still apply.
 
-Badges appear beside player names on **TAB**. Trails fade when you stop moving. The game draws trails and accessories locally. They have no collision and do not change hit detection.
+Trails fade when you stop moving. The game draws trails and accessories locally. They have no collision and do not change hit detection.
 
 The server saves your balance, purchases and equipped items under your Steam account in Garry's Mod player data. These persist across maps and restarts on that server. Phase 5.6 balances and badges carry over automatically. Data from the old ULX shop stays separate. Leave `ulx_ph_shop.lua` disabled to avoid a second shop responding to **!shop**.
 
@@ -589,7 +582,7 @@ With ULX and ULib installed, open **Cmds → Prop Hunt → phcvar** in XGUI. Cho
 | `ulx phcvar ph_shop_enabled 0` | Close the Points Shop and pause GPoint awards. |
 | `ulx phcvar ph_shop_enabled 1` | Reopen the shop and resume awards. |
 
-The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers 25 ConVars across [nine gameplay settings](#persistent-settings), [four GPoints rates](#gpoints-scoring) and [twelve feature switches](#feature-toggles). It grants no general console access or permission to save profiles. Replies go to the caller.
+The `ulx phcvar` permission defaults to superadmins. Server owners can grant it separately through ULib. It covers 29 ConVars across [nine gameplay settings](#persistent-settings), [four GPoints rates](#gpoints-scoring) and [sixteen feature switches](#feature-toggles). It grants no general console access or permission to save profiles. Replies go to the caller.
 
 ConVars, F1 and the LAN developer menu share the same values and [timing rules](#server-settings-in-f1). Use whole numbers and leave at least five seconds to hunt. The server restores the previous value if an edit fails validation. If you have F1 open during another admin's change, choose **Reload** to see it.
 
@@ -603,11 +596,19 @@ Run `lua tests/convars.lua` and `lua tests/ulx_convars.lua` for the standalone c
 | `prop_hunt/settings.json` | `{"penalty":8,"duration":150,"hide":15}` |
 | `prop_hunt/maps/gm_construct.json` | `{"penalty":13,"duration":90,"hide":20}` |
 
+### Manage content
+
+Open **F1 → Server settings → Manage content** as the host or a superadmin. Search by name, ID or status to manage badges, trails, death effects, Hunter cosmetics, chat tags, Moving Sprays and individual RTD outcomes. Audio stays in [Taunt access](#taunt-access).
+
+**Disable** hides an entry and preserves purchases. **Remove** lets you keep ownership or refund owners and clear the purchase. Refunds use the price paid, or the listed price at removal for older purchases. Offline owners receive the adjustment on their next account access. Restoring an item never reverses a refund.
+
+For example, run `ph_content badge list` in the server console, then `ph_content badge disable 1`. With ULX, use `ulx phcontent badge disable 1`. The [admin guide](docs/content.md) covers adding entries, restoring them, refunds and backups. See [feature toggles](#feature-toggles) to switch a whole category on or off.
+
 Start on `gm_construct`. The ULX run uses a bot to check permissions. Both runs change to `gm_flatgrass` and finish with `[PH511] DONE` and the selected test mode.
 
 ### Feature toggles
 
-Each switch accepts `0` for off and `1` for on. All twelve start enabled unless a profile overrides them or a map disables team swapping. Use **Cmds → Prop Hunt → phcvar** in XGUI, enter `ulx phcvar ph_rtd_enabled 0` as a permitted player, or enter `ph_rtd_enabled 0` directly in the server console. Omit the value to check the current setting.
+Each switch accepts `0` for off and `1` for on. All sixteen start enabled unless a profile overrides them or a map disables team swapping. Use **Cmds → Prop Hunt → phcvar** in XGUI, enter `ulx phcvar ph_rtd_enabled 0` as a permitted player, or enter `ph_rtd_enabled 0` directly in the server console. Omit the value to check the current setting.
 
 | Server ConVar | Profile key | What changes when turned off |
 | --- | --- | --- |
@@ -626,7 +627,7 @@ Each switch accepts `0` for off and `1` for on. All twelve start enabled unless 
 
 Players receive changes while connected and when joining. Switching off a feature preserves saved player preferences. To keep a change for this map, use `ph_config_save_map` in the server console. To disable rolls and sprays across maps, add `"dice": 0` and `"sprays": 0` to the [shared JSON profile](#persistent-settings) and run `ph_config_reload`.
 
-For a dedicated test, install [features_server.lua](tests/features_server.lua) under `garrysmod/lua/autorun/server/` on a disposable server named `PH-Features-Test` at `127.0.0.1:27189`. Use `sv_lan 1`, `sv_hibernate_think 1`, no players and at least two bot slots. Restore the following files under `garrysmod/data/` before each run.
+For a dedicated test, install [features_server.lua](tests/features_server.lua) under `garrysmod/lua/autorun/server/` on a disposable server named `PH-Features-Test` at `127.0.0.1:27189`. Use `sv_lan 1`, `sv_hibernate_think 1`, `mp_flashlight 1`, no players and at least two bot slots. Restore the following files under `garrysmod/data/` before each run.
 
 | File | Contents |
 | --- | --- |
@@ -634,7 +635,7 @@ For a dedicated test, install [features_server.lua](tests/features_server.lua) u
 | `prop_hunt/settings.json` | `{"penalty":8,"sprays":0}` |
 | `prop_hunt/maps/gm_construct.json` | `{"sprays":1,"swap":0}` |
 
-Start on `gm_construct`. The test toggles all twelve features during a bot round, saves the map overrides and changes to `gm_flatgrass`. Look for `[PH512] DONE` followed by the test mode.
+Start on `gm_construct`. The test toggles all sixteen features during a bot round, saves the map overrides and changes to `gm_flatgrass`. Look for `[PH512] DONE` followed by the test mode.
 
 ### Persistent settings
 
@@ -650,6 +651,10 @@ The server uses the original defaults unless a map script or a server profile ov
   "pause": 8,
   "reward": 100,
   "hunterHealth": 100,
+| `ph_badges_enabled` | `badges` | Hides scoreboard badges and the Badges category. |
+| `ph_trails_enabled` | `trails` | Hides trails and the Trails category. |
+| `ph_death_effects_enabled` | `deathEffects` | Stops death effects and hides the Death effects category. |
+| `ph_hats_enabled` | `hats` | Hides Hunter hats and the Cosmetics category. |
   "hunterGrenades": 1,
   "pointsKill": 1,
   "pointsDeath": 1,

@@ -6,30 +6,13 @@ local accounts = GAMEMODE and GAMEMODE.PHDicePlayers or {}
 GM.PHDiceActive, GM.PHDicePlayers = active, accounts
 
 util.AddNetworkString("PH_DiceState")
-util.AddNetworkString("PH_DiceCatalog")
 
 local path = "prop_hunt/dice.json"
-local profile
 if file.Exists(path, "DATA") then
-    local raw = file.Read(path, "DATA")
-    if dice.loadPairs(raw) then
-        profile = raw
-    else
+    if not dice.loadPairs(file.Read(path, "DATA")) then
         print("[PH Dice] Invalid " .. path .. ". Using the packaged rolls.")
     end
 end
-
--- Send the validated pairs once the client's Lua is ready. No client
--- supplies settings, a team, an outcome or a target.
-net.Receive("PH_DiceCatalog", function(bits, pl)
-    if bits ~= 0 or not profile or not IsValid(pl) or not pl:IsPlayer() or pl:IsBot() then return end
-    local now = CurTime()
-    if now < (pl.PHNextDiceSync or 0) then return end
-    pl.PHNextDiceSync = now + 2
-    net.Start("PH_DiceCatalog")
-    net.WriteString(profile)
-    net.Send(pl)
-end)
 
 local function playerKey(pl)
     local id = GAMEMODE:PropHuntAccountID(pl)
@@ -52,13 +35,13 @@ local function sendState(pl)
     local roll, account = active[pl], accounts[playerKey(pl)]
     net.Start("PH_DiceState")
     net.WriteUInt(GetGlobalInt("RoundNumber", 0), 16)
-    -- Keep the original four-bit packet for the 14 built-ins. Custom
-    -- outcomes use the reserved last ID and append an expanded index.
+    -- Keep the short packet for the original 14 outcomes. Seven extra
+    -- bits cover all 36 defaults plus up to 32 host-defined outcomes.
     local index = roll and roll.index or 0
     net.WriteUInt(math.min(index, 15), 4)
     net.WriteFloat(roll and roll.deadline or 0)
     net.WriteFloat(account and account.nextRoll or 0)
-    if index >= 15 then net.WriteUInt(index, 6) end
+    if index >= 15 then net.WriteUInt(index, 7) end
     net.Send(pl)
 end
 
@@ -78,7 +61,38 @@ function GM:ResetDiceEffects()
     for pl in pairs(active) do clear(pl) end
 end
 
-function GM:GetDiceEffect(pl)
+-- The content editor syncs the same catalog to clients. Preserve a running
+-- effect if only its slot moved. Never reapply HP or restart its duration.
+function GM:ApplyDiceCatalog(raw, disabled)
+    if type(disabled) ~= "table" then return false end
+    local old = dice.effects
+    if not dice.loadPairs(raw) then return false end
+    local enabled = {}
+    dice.Disabled = {}
+    for i, effect in ipairs(dice.effects) do
+        if disabled[effect.name] then
+            dice.Disabled[effect.name] = true
+        else
+            enabled[effect.name] = i
+        end
+    end
+    for pl, roll in pairs(active) do
+        local prior = old[roll.index]
+        local index = prior and enabled[prior.name]
+        local effect = dice.effects[index]
+        if not effect or effect.role ~= prior.role or effect.description ~= prior.description then
+            clear(pl)
+        elseif index ~= roll.index then
+            roll.index = index
+            if IsValid(pl) then sendState(pl) end
+        end
+    end
+    return true
+end
+
+-- Only the disguise's validated Hunter damage path supplies an opponent.
+-- UI, expiry and penalty checks must never consume an on-hit effect.
+function GM:GetDiceEffect(pl, opponent)
     local roll = active[pl]
     if not roll then return end
     if not IsValid(pl) or not self:InRound() or self.IsEndOfGame
@@ -87,18 +101,23 @@ function GM:GetDiceEffect(pl)
         clear(pl)
         return
     end
-    return dice.effects[roll.index]
+    local effect = dice.effects[roll.index]
+    if opponent and effect then
+        if effect.range and pl:GetPos():DistToSqr(opponent:GetPos()) > effect.range^2 then return end
+        if effect.still and pl:GetVelocity():LengthSqr() > 1 then return end
+        if effect.once then clear(pl) end
+    end
+    return effect
 end
 
--- Each role draws without replacement. A live penalty change can add or
--- remove the Hunter pair, so refresh that bag when its pool changes.
+-- A same-size swap of enabled rolls must invalidate the previous shuffle.
 local function draw(account, side, pool)
     local bag = account[side]
-    if not bag or bag.size ~= #pool or bag.profile ~= profile or #bag == 0 then
+    local signature = table.concat(pool, ",")
+    if not bag or bag.signature ~= signature or bag.profile ~= dice.customRaw or #bag == 0 then
         local last = bag and bag.last
         bag = pool
-        bag.size = #pool
-        bag.profile = profile
+        bag.signature, bag.profile = signature, dice.customRaw
         for i = #bag, 2, -1 do
             local j = math.random(i)
             bag[i], bag[j] = bag[j], bag[i]
@@ -141,17 +160,18 @@ function GM:RollDice(pl)
         return reject(pl, "You can roll again in " .. math.ceil(account.nextRoll - now) .. "s.", true)
     end
 
+    local pool = dice.choices(side, HUNTER_FIRE_PENALTY)
+    if #pool == 0 then return reject(pl, "No rolls are enabled for your team.") end
     clear(pl)
-    local index = draw(account, side, dice.choices(side, HUNTER_FIRE_PENALTY))
+    local index = draw(account, side, pool)
     local effect = dice.effects[index]
     local message
     if effect.health and self:ApplyDiceHealth(pl, effect.health) then
         message = "You rolled " .. effect.name .. ". Health is now " .. pl:Health() .. " HP."
     else
-        active[pl] = {
-            team = side, round = self.PHRoundGeneration, index = index,
-            deadline = now + dice.duration, restore = self:ApplyDiceMovement(pl, effect)
-        }
+        local roll = {team=side, round=self.PHRoundGeneration, index=index, deadline=now+dice.duration}
+        self:StartDiceEffect(pl, effect, roll, now)
+        active[pl] = roll
         local detail = effect.description
         if effect.health then
             detail = ("Move %d%% %s."):format(math.abs(effect.health), effect.good and "faster" or "slower")
@@ -177,7 +197,24 @@ hook.Add("PlayerSay", "PH_Dice", function(pl, text)
 end)
 
 hook.Add("Think", "PH_Dice", function()
-    for pl in pairs(active) do GAMEMODE:GetDiceEffect(pl) end
+    local now = CurTime()
+    for pl, roll in pairs(active) do
+        local effect = GAMEMODE:GetDiceEffect(pl)
+        if effect and roll.nextPulse and now >= roll.nextPulse then
+            GAMEMODE:PulseDiceEffect(pl, effect, roll, now)
+        end
+    end
+end)
+hook.Add("EntityFireBullets", "PH_Dice", function(pl, bullet)
+    if active[pl] then dice.adjustSpread(GAMEMODE:GetDiceEffect(pl), bullet) end
+end)
+hook.Add("PlayerFootstep", "PH_Dice", function(pl)
+    local effect = GAMEMODE:GetDiceEffect(pl)
+    if not effect or not effect.steps then return end
+    if effect.steps == "metal" and not GAMEMODE.NoPlayerFootsteps then
+        pl:EmitSound("player/footsteps/metal" .. math.random(1,4) .. ".wav", 75, 95, 0.9)
+    end
+    return true
 end)
 hook.Add("PlayerSpawn", "PH_Dice", function(pl)
     clear(pl, true)

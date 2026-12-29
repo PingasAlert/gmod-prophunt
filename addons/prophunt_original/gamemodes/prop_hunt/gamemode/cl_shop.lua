@@ -234,7 +234,7 @@ local function itemRow(panel, item, height)
         row.page = panel.page
     elseif item.slot == "death" and not item.missing then
         local effect = item.base or item.id
-        local hint = deathHints[effect]
+        local hint = item.hint or deathHints[effect]
         row:SetTooltip(hint)
         row.action:SetTooltip(hint)
         if effect == 23 then
@@ -242,7 +242,7 @@ local function itemRow(panel, item, height)
                 if current() ~= panel or not IsValid(row) or panel.category.slot ~= "death"
                     or not shop.CategoryEnabled("death") or item.missing
                     or GAMEMODE.PHMainMenu.tabs:GetActiveTab() ~= panel.tab then return end
-                GAMEMODE:PreviewShopSound()
+                GAMEMODE:PreviewShopSound(item.id)
             end)
             row.preview:SetIcon("icon16/sound.png")
             row.preview:SetTooltip("Only you will hear this preview.")
@@ -322,7 +322,13 @@ local function showCategory(panel, tab)
     if panel.page and panel.page.preview then panel.page.preview:SetItem(nil) end
     panel.category, panel.page, panel.rows = category, page, {}
     panel.selected, panel.wear, panel.picked = nil, nil, nil
-    panel.hint:SetText(hints[category.slot])
+    local entries = {}
+    if shop.CategoryEnabled(category.slot) then
+        for _,item in ipairs(category.items) do
+            if not shop.disabled[item.id] then entries[#entries+1] = item end
+        end
+    end
+    panel.hint:SetText(#entries > 0 and hints[category.slot] or "No items available in this category.")
     if category.slot == "hat" then
         if not page.list then buildWearables(panel, page) end
         panel.list = page.list
@@ -330,7 +336,7 @@ local function showCategory(panel, tab)
         page.list.VBar:SetScroll(0)
         -- The catalog opens cheapest first, so the first click reverses it.
         page.priceColumn:SetDescending(true)
-        for i, item in ipairs(category.items) do
+        for i, item in ipairs(entries) do
             local row = page.list:AddLine(item.name, item.price, "")
             row:SetSortValue(2, item.price)
             row.item, panel.rows[i] = item, row
@@ -339,7 +345,9 @@ local function showCategory(panel, tab)
             end
             if panel.state and panel.state.equipped.hat == item.id then panel.wear = row end
         end
-        previewWearable(panel, panel.wear or panel.rows[1])
+        page.action:SetVisible(#entries > 0)
+        if panel.rows[1] then previewWearable(panel, panel.wear or panel.rows[1])
+        else page.caption:SetText("") end
     else
         if not page.list then
             page.list = vgui.Create("DScrollPanel", page)
@@ -351,7 +359,7 @@ local function showCategory(panel, tab)
         page.list:Clear()
         page.list:GetVBar():SetScroll(0)
         local height = category.slot == "trail" and 44 or 29
-        for i, item in ipairs(category.items) do panel.rows[i] = itemRow(panel, item, height) end
+        for i, item in ipairs(entries) do panel.rows[i] = itemRow(panel, item, height) end
     end
     update(panel, message)
 end
@@ -362,20 +370,30 @@ net.Receive("PH_ShopCatalog", function()
     if panel then showCategory(panel, panel.sheet:GetActiveTab()) end
 end)
 
--- Falling back to badges must not overwrite the player's saved category.
+-- A live catalog change invalidates any purchase confirmation. Falling
+-- back to the first enabled tab must not overwrite the saved preference.
 local function refreshCategories(panel)
+    local first
     for i, category in ipairs(shop.categories) do
         local enabled = shop.CategoryEnabled(category.slot)
+        if enabled and not first then first = panel.categories[i] end
         panel.categories[i]:SetEnabled(enabled)
         panel.categories[i]:SetTooltip(not enabled and "Disabled on this server." or nil)
     end
-    if not shop.CategoryEnabled(panel.category.slot) then panel.sheet:SetActiveTab(panel.categories[1]) end
+    if first and not shop.CategoryEnabled(panel.category.slot) then panel.sheet:SetActiveTab(first) end
 end
 
-hook.Add("PHFeatureChanged", "PH_ShopCategories", function(feature)
-    if feature ~= "cosmetics" and feature ~= "tags" then return end
+local function refreshShop()
     local panel = current()
-    if panel then refreshCategories(panel) end
+    if not panel then return end
+    refreshCategories(panel)
+    showCategory(panel, panel.sheet:GetActiveTab())
+end
+
+hook.Add("PHContentChanged", "PH_ShopCatalog", refreshShop)
+hook.Add("PHFeatureChanged", "PH_ShopCategories", function(feature)
+    if feature == "cosmetics" or feature == "tags" or feature == "badges" or feature == "trails"
+        or feature == "deathEffects" or feature == "hats" then refreshShop() end
 end)
 
 local categoryIcons = {

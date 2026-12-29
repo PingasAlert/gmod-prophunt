@@ -15,6 +15,7 @@ end
 local gm = {PHRoundGeneration=1,active=true}
 function gm:FeatureEnabled(name)
     if name=="shop" then return not self.closed end
+    if name=="deathEffects" then return not self.noEffects end
     assert(name=="cosmetics")
     return not self.disabled
 end
@@ -106,9 +107,24 @@ flush(3) -- a queued effect must not escape a live switch
 spawn(1,13):Kill()
 gm.disabled=false
 flush(3)
+spawn(1,213):Kill()
+gm.PHShop.disabled[213]=true
+flush(3)
+spawn(1,213):Kill()
+gm.PHShop.disabled[213]=nil
+flush(3)
+spawn(2,200):Kill()
+gm.noEffects=true
+flush(3)
+gm.noEffects=false
+spawn(2,213):Kill()
+flush(4)
+local heart=table.remove(sent)
+assert(heart[1]==213 and heart[2].z==26)
 
 -- Record actual particle settings. Missing or exhausted emitters are harmless.
 local now,emitters,receive,unavailable=0,{}
+local capacity=24
 env.CurTime=function() return now end
 env.EyePos=function() return vector(0,0,0) end
 env.Angle,env.AngleRand=noop,noop
@@ -125,9 +141,9 @@ env.ParticleEmitter=function(_,threeD)
     local emitter={threeD=threeD}
     emitters[#emitters+1]=emitter
     function emitter:Add(material,pos)
-        if #self==24 then return end
+        if #self==capacity then return end
         local p={material=material,pos=pos}
-        for method in ("StartSize EndSize StartLength EndLength StartAlpha EndAlpha DieTime Color Gravity Velocity Collide Angles AngleVelocity"):gmatch("%S+") do
+        for method in ("StartSize EndSize StartLength EndLength StartAlpha EndAlpha DieTime Color Gravity Velocity Collide Angles AngleVelocity Roll RollDelta"):gmatch("%S+") do
             p["Set"..method]=function(self,v) self[method]=v end
         end
         self[#self+1]=p
@@ -169,7 +185,8 @@ env.util.JSONToTable=function()
     return {
         {base=11,id=143,price=40,name="Blue confetti",rgb={90,195,255}},
         {base=22,id=144,price=60,name="Mint blocks",rgb={80,220,145}},
-        {base=23,id=145,price=35,name="Toot"}
+        {base=23,id=145,price=35,name="Toot"},
+        {base=213,id=146,price=55,name="Green Heart",rgb={64,240,158}}
     }
 end
 assert(gm.PHShop.InstallCustom("[test]"))
@@ -263,4 +280,54 @@ receive()
 packet={144,site,site,true,false,"models/test.mdl",vector(0,0,22),{y=90},3,2,0,7}
 receive()
 assert(falls==2 and generated==1 and world==2)
+
+-- Every new effect must work at both random extremes. Use a viewer
+-- directly above the site as well as one looking across the map.
+now=7
+gm.noEffects=true
+local before=#emitters
+gm:PreviewShopSound()
+play(200,10)
+gm.noEffects=false
+gm.PHShop.disabled[23],gm.PHShop.disabled[200]=true,true
+gm:PreviewShopSound()
+play(200,10)
+assert(private==1 and #emitters==before)
+gm.PHShop.disabled[23],gm.PHShop.disabled[200]=nil,nil
+capacity=25
+packet=heart
+receive()
+assert(#heart==0 and #emitters[before+1]==24)
+local signatures={}
+for _,pct in ipairs({0,1}) do
+    now,fraction=now+1,pct
+    for id=200,213 do
+        local site=vector(112*pct,0,16)
+        local drift=pct==0 and vector(0,0,-40) or vector(40,0,0)
+        packet={id,site,drift}
+        before=#emitters
+        receive()
+        local e=emitters[before+1]
+        assert(e and e.done and not e.threeD and #e>=3 and #e<=25)
+        for _,p in ipairs(e) do
+            assert(p.StartSize>0 and p.EndSize>=0 and p.DieTime>=1.5 and p.DieTime<=2.75)
+            assert(p.StartAlpha==255 and p.EndAlpha==0 and p.Collide==false)
+            local t=0.7*p.DieTime
+            local pos=p.pos + p.Velocity*t + p.Gravity*(t*t/2)
+            assert(pos.z>0 and pos:DistToSqr(site)<144^2, "stray particle for "..id)
+        end
+        if pct==0 then
+            -- Ignore color and size. Each effect has a distinct material
+            -- or flight path even when a pack applies the same recolor.
+            local p=e[1]
+            local key=table.concat({p.material,p.pos.x,p.pos.z,p.Velocity.x,p.Velocity.z},",")
+            assert(not signatures[key], "duplicate particle behavior for "..id)
+            signatures[key]=true
+        end
+    end
+end
+play(146,10)
+assert(#emitters[#emitters]==24)
+for _,p in ipairs(emitters[#emitters]) do assert(p.Color==64) end
+assert(generated==1 and world==2 and falls==2)
 print("PASS death effects, silent kills, snapshot decoding, private preview, spatial audio and bounded particles")

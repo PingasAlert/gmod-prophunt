@@ -140,6 +140,11 @@ postrender()
 assert(render(2,0).path=="ph_stencil_spray_bullseye")
 postrender()
 assert(wrappers==2 and not baking)
+-- A disabled entry no longer draws, even with a cached stencil.
+s.SetDisabled({spray_bullseye=true})
+assert(not render(2,0) and s.Available(2))
+s.SetDisabled({})
+assert(render(2,0).path=="ph_stencil_spray_bullseye" and wrappers==2)
 assert(not render(3,0) and not render(255,0))
 
 -- A stencil would erase the pupils and smile. Both the first draw and the

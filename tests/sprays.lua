@@ -15,11 +15,16 @@ local function isColor(c) return getmetatable(c)==color end
 function color.__eq(a,b) return a.r==b.r and a.g==b.g and a.b==b.b and a.a==b.a end
 local white, faint, custom = Color(255,255,255,255),Color(0,127,255,1),Color(31,9,200,188)
 local H,P,now,start = 1,2,100,100
-local s = {Size=38,Range=192,Cooldown=20,Catalog={},Personal=1}
-s.Motions={"Still","Pulse","Spin","Sway","Bounce","Slide","Orbit"}
-s.DefaultMotion=2
-for i=1,70 do s.Catalog[i]=i end
-local gm = {PHSprays=s,active=true}
+local gm = {active=true}
+local files = {}
+for i=1,14 do files[i]="art"..i..".png" end
+assert(loadfile(root.."sh_sprays.lua","t",setmetatable({
+    SERVER=true, GM=gm, util={AddNetworkString=function() end},
+    file={Find=function() return files end, Exists=function() return true end},
+    resource={AddSingleFile=function() end}
+},{__index=_G})))()
+local s=gm.PHSprays
+assert(#s.Catalog==70)
 function gm:FeatureEnabled(key) assert(key=="sprays") return not self.disabled end
 function gm:InRound() return self.active end
 local function player(id,side)
@@ -119,6 +124,7 @@ local env=setmetatable({
             input.tintRead=true
             return input.tint
         end,
+        ReadString=function() assert(input.tintRead) return assert(input.key) end,
         Start=function(name) assert(registered[name] and not msg) msg={name=name} end,
         WriteUInt=function(v,n)
             assert(v>=0 and v<2^n and v%1==0)
@@ -134,8 +140,8 @@ local env=setmetatable({
 assert(loadfile(root.."sv_accounts.lua","t",env))()
 assert(loadfile(root.."sv_sprays.lua","t",env))()
 env.TEAM_HUNTERS,env.TEAM_PROPS=H,P
-local function place(pl,index,tint,bits,motion)
-    input={[8]=index,tint=tint}
+local function place(pl,index,tint,bits,motion,key)
+    input={[8]=index,tint=tint,key=key}
     if bits~=40 then input[3]=motion or s.DefaultMotion end
     receive.PH_SprayPlace(bits or 43,pl)
     input=nil
@@ -393,4 +399,65 @@ gm.PHSprayCooldowns[y:SteamID64()]=216
 hooks.PlayerAuthed(y)
 place(y,2,white)
 status(y,3,true,216)
+-- Disabling a design only clears marks made with that design. The owner
+-- learns that it is gone but keeps the full cooldown, even on re-enable.
+gm:ResetSprays()
+pop("Clear")
+now=230
+place(x,1,white)
+local personal=mark(1,white,wall,now,nil,x)
+status(x,1,true,250)
+place(y,70,custom)
+local other=mark(70,custom,wall,now)
+status(y,1,true,250)
+s.SetDisabled({personal=true})
+assert(pop("Delete")[1]==personal)
+status(x,0,false,250)
+now=231
+before=calls
+place(p,1,white)
+status(p,3,false)
+assert(calls==before)
+sync(0,viewer)
+pop("Clear",viewer)
+assert(mark(70,custom,wall,230,viewer)==other)
+status(viewer,0,false)
+s.SetDisabled({})
+place(x,1,white)
+status(x,3,false,250)
+-- Extra designs require both the index and its matching, bounded key.
+assert(s.SetExtra({"extras/bird.png","extras/fish.png"}))
+local key="custom/extras/fish.png"
+local bits=43+(#key+1)*8
+now=232
+place(p,72,white)
+status(p,3,false)
+now=233
+place(p,71,white,bits,3,key)
+status(p,3,false)
+now=234
+place(p,72,white,bits+8,3,key)
+status(p,3,false)
+assert(calls==before)
+now=235
+place(p,72,white,bits,3,key)
+local id=mark(72,white,wall,now,nil,nil,3)
+status(p,1,true,255)
+assert(s.SetExtra({"extras/fish.png"}))
+empty()
+sync(0,viewer)
+pop("Clear",viewer)
+for _=1,2 do
+    if queue[1][1]==id then assert(mark(71,white,wall,235,viewer,nil,3)==id)
+    else assert(mark(70,custom,wall,230,viewer)==other) end
+end
+status(viewer,0,false)
+s.SetDisabled({[key]=true})
+assert(pop("Delete")[1]==id)
+status(p,0,false,255)
+now=256
+place(p,71,white,bits,3,key)
+status(p,3,false)
+assert(s.SetExtra({}))
+empty()
 print("PASS moving sprays, motion and legacy defaults, RGBA, personal owner privacy, placement, cooldowns, late sync and cleanup")

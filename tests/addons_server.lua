@@ -44,7 +44,7 @@ local function settings(gm)
     for _, field in ipairs(rules.convars) do
         assert(GetConVar(field.convar):GetInt() == cfg.values[field.key], field.convar)
     end
-    check(#rules.convars == 25 and commands.ph_config_show and commands.ph_tauntmenu,
+    check(#rules.convars == 29 and commands.ph_config_show and commands.ph_tauntmenu,
         "native settings and commands")
     check((ULib ~= nil) == (expected.lib == true) and (ulx ~= nil) == (expected.ulx == true),
         "expected admin modules")
@@ -104,11 +104,11 @@ local function content(gm)
     if expected.pack then
         check(sounds == 33 and gm.PHTauntFiles["qa/click.wav"] and not gm.PHTauntFiles["qa/skip.wav"],
             "only the selected custom clip is offered")
-        check(#gm.PHShop.ordered == 26 and gm.PHShop.badges[100].name == "Scout",
+        check(#gm.PHShop.ordered == 159 and gm.PHShop.badges[100].name == "Scout",
             "five server cosmetics alongside the starter shop")
         local dice = gm.PHDice
-        check(#dice.effects == 20 and #dice.choices(TEAM_HUNTERS, 5) == 14
-            and #dice.choices(TEAM_PROPS, 5) == 14, "custom rolls respect both role pools")
+        check(#dice.effects == 42 and #dice.choices(TEAM_HUNTERS, 5) == 30
+            and #dice.choices(TEAM_PROPS, 5) == 30, "custom rolls respect both role pools")
     end
     return sounds
 end
