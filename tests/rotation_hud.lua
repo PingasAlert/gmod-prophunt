@@ -18,6 +18,7 @@ function net.Send(owner) assert(owner==pl) receive() assert(#buffer==0) end
 local function noop() end
 local env = setmetatable({
     GM={}, TEAM_PROPS=2, AddCSLuaFile=noop, GetConVar=function() return {} end,
+    FindMetaTable=function() return {} end,
     LocalPlayer=function() return pl end, IsValid=function(p) return p==pl end,
     Color=function(r,g,b,a) return {r,g,b,a} end, net=net, util={AddNetworkString=noop},
     ScrW=function() return w end, ScrH=function() return h end,

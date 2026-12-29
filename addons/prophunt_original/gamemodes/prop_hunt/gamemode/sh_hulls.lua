@@ -177,34 +177,41 @@ local function orient(pl, prop, shape, yaw, target)
     if high ~= old then sync(pl, high) end
     shape.high = high
     shape.yaw = yaw
+    shape.angles = Angle(0, yaw, 0)
     shape.offset = offset
     return true
 end
 
-local function place(pl, prop, shape)
-    prop:SetPos(pl:GetPos() - shape.offset)
-    prop:SetAngles(Angle(0, shape.yaw, 0))
-end
+-- Both movement hooks read these transforms for every live disguise.
+local entity = FindMetaTable("Entity")
+local getPos, getAngles = entity.GetPos, entity.GetAngles
 
-function GM:UpdatePropPose(pl, prop, yaw)
-    local shape = prop.PHShape
-    if not shape then
-        -- The initial player disguise keeps the standard player hull.
-        prop:SetPos(pl:GetPos())
-        prop:SetAngles(Angle(0, yaw, 0))
-        return
-    end
-    -- A turn into a wall keeps the last safe orientation, even while moving.
-    if yaw ~= shape.yaw then orient(pl, prop, shape, yaw) end
-    place(pl, prop, shape)
+-- Check the entity itself. A pusher can displace it independently of its
+-- owner, and even a small move after Think must reach the hit model.
+function GM:FollowPropPosition(pl, prop, shape)
+    local pos = getPos(pl)
+    if shape then pos:Sub(shape.offset) end
+    if getPos(prop) ~= pos then prop:SetPos(pos) end
 end
 
 -- Use the same orientation for a new disguise as for the next movement tick.
 -- A blocked turn may have left the accepted hull yaw behind the camera.
-function GM:GetPropYaw(pl, prop)
+function GM:GetPropYaw(pl, prop, shape)
     if not pl.usesNewRotation then return pl:GetAngles().y end
     if not pl.lockRotation then return pl:EyeAngles().y end
-    return prop.PHShape and prop.PHShape.yaw or prop:GetAngles().y
+    shape = shape or prop.PHShape
+    return shape and shape.yaw or prop:GetAngles().y
+end
+
+function GM:UpdatePropPose(pl, prop, yaw)
+    local shape = prop.PHShape
+    yaw = yaw or self:GetPropYaw(pl, prop, shape)
+    -- Keep retrying blocked turns, but only apply the last safe angles.
+    if shape and yaw ~= shape.yaw then orient(pl, prop, shape, yaw) end
+    self:FollowPropPosition(pl, prop, shape)
+    -- Disguises created before a Lua refresh may only have the accepted yaw.
+    local angles = shape and shape.angles or Angle(0, shape and shape.yaw or yaw, 0)
+    if getAngles(prop) ~= angles then prop:SetAngles(angles) end
 end
 
 -- Keep the player solid for pushers. A crowbar swing or blast visibility
@@ -359,7 +366,7 @@ function GM:ApplyDisguiseShape(pl, model, skin, mins, maxs, volume, target)
     prop:SetSkin(skin)
     appearance(prop, target)
     prop:SetSolid(SOLID_VPHYSICS)
-    place(pl, prop, shape)
+    self:UpdatePropPose(pl, prop, shape.yaw)
     self:ProtectPropOwner(pl, prop)
     return true
 end

@@ -214,6 +214,17 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
   - [ ] After the first Workshop upload, put this project's own item ID in the gamemode manifest and update the same listing.
 - [ ] Release version 1.0.
 
+## Phase 7 — Performance and size
+
+- [x] 7.1 [Record repeatable baselines](docs/phase7.md#71-baseline). Measure the package, client frame times, menu traffic, selector work and server movement hooks.
+- [x] 7.2 [Reduce redundant disguise updates](docs/phase7.md#72-prop-movement-and-rotation). Keep late movement, rotation locks, hit detection and blocked turns working.
+- [ ] 7.3 Reduce repeated name formatting and sorting in the Prop Selector. Verify search results, offer IDs and preview reuse.
+- [ ] 7.4 Profile HUD and cosmetic rendering, including unequipped players.
+- [ ] 7.5 Review remaining server work and network traffic under load.
+- [ ] 7.6 Consolidate duplicated Lua where it simplifies maintenance or reduces measured cost.
+- [ ] 7.7 Compare package sizes and image quality while retaining all 32 backgrounds.
+- [ ] 7.8 Repeat the benchmarks and gameplay checks on the release candidate.
+
 ## Friends playtest feedback
 
 ### Gameplay fixes

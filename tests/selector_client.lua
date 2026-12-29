@@ -1,4 +1,5 @@
 -- Run with Lua 5.4. Exercise the real client selector with mocked input, VGUI and networking.
+-- Add --benchmark to count work while opening and searching a 303-item offer.
 local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_selector.lua"
 local function noop() end
 local hooks, commands, receivers, sent = {}, {}, {}, {}
@@ -408,6 +409,39 @@ for i=1,300 do
         model=("models/crate%d.mdl"):format(i),weight="20 lbs",material="Wood",lore="Storage"}
 end
 w,h=640,480
+if required["--benchmark"] then
+    -- Count operations, not time. Only the selector's table.sort is wrapped,
+    -- and the call hook observes its local displayName helper without editing it.
+    local names,comparisons=0,0
+    local previous,mask,count=debug.gethook()
+    env.table=setmetatable({sort=function(list,less)
+        if not less then return table.sort(list) end
+        return table.sort(list,function(a,b)
+            comparisons=comparisons+1
+            return less(a,b)
+        end)
+    end},{__index=table})
+    debug.sethook(function()
+        if debug.getinfo(2,"n").name=="displayName" then names=names+1 end
+    end,"c")
+    frame=show(3)
+    choose(frame.sort,2)
+    local setupNames,setupComparisons=names,comparisons
+    for _,query in ipairs({"c","cr","cra","crat","crate"}) do
+        filter(frame,query)
+    end
+    debug.sethook(previous,mask,count)
+    env.table=nil
+    assert(#models==303 and setupNames>0,"check selector fixture and displayName instrumentation")
+    print(("303 props, open + Name sort: %d displayName calls, %d comparisons")
+        :format(setupNames,setupComparisons))
+    print(("Type 'crate' in 5 steps: %d displayName calls, %d comparisons")
+        :format(names-setupNames,comparisons-setupComparisons))
+    assert(find("DButton",1001).index==1,"sorted crate results should start with Crate 001")
+    filter(frame,"crate 219")
+    order(1219)
+    choose(frame.sort,1)
+end
 frame=show(3)
 local grid,scroll=frame.grid,assert(find("DScrollPanel"))
 grid:SetWide(560)

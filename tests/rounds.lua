@@ -66,6 +66,7 @@ end
 local hunterClass, delta
 local env = setmetatable({
     GM=gm, GAMEMODE=gm, SERVER=true, TEAM_HUNTERS=H, TEAM_PROPS=P, HUNTER_BLINDLOCK_TIME=10,
+    FindMetaTable=function() return {} end,
     TEAM_SPECTATOR=1002, TEAM_UNASSIGNED=1001, TEAM_CONNECTING=0,
     CurTime=function() return now end, timer=timer, engine={TickInterval=function() return 0.015 end},
     GetGlobalInt=get, GetGlobalBool=get, GetGlobalFloat=get, SetGlobalFloat=set,

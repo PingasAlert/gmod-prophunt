@@ -34,7 +34,7 @@ function GM:SetupPropRotation(pl)
     -- A copied model must remain independent for accurate hit traces.
     if IsValid(prop:GetParent()) then prop:SetParent(nil) end
     prop:SetLagCompensated(true)
-    self:UpdatePropPose(pl, prop, self:GetPropYaw(pl, prop))
+    self:UpdatePropPose(pl, prop)
     if pl.usesNewRotation then
         pl:ChatPrint("Press Reload to lock or unlock your rotation.")
     end
@@ -49,21 +49,25 @@ hook.Add("KeyPress", "PH_RotationLock", function(pl, key)
     pl.lockRotation = not pl.lockRotation
     GAMEMODE:SyncRotationHUD(pl)
     if not pl.lockRotation then
-        GAMEMODE:UpdatePropPose(pl, prop, GAMEMODE:GetPropYaw(pl, prop))
+        GAMEMODE:UpdatePropPose(pl, prop)
     end
     pl:PrintMessage(HUD_PRINTCENTER, pl.lockRotation and "Rotation locked" or "Rotation unlocked")
 end)
 
+-- Use the native checks directly in the two per-tick loops. The iterator
+-- avoids building a second player list just for Props.
+local playerMeta, entity = FindMetaTable("Player"), FindMetaTable("Entity")
+local valid = entity.IsValid
 hook.Add("Think", "PROPHUNTROTHOOK_Think", function()
     -- The replicated setting can change without a server-side callback.
     local enabled = support:GetBool()
-    for _, pl in ipairs(team.GetPlayers(TEAM_PROPS)) do
+    for _, pl in player.Iterator() do
         local prop = pl.ph_prop
-        if pl:Alive() and IsValid(prop) then
+        if prop and playerMeta.Team(pl) == TEAM_PROPS and playerMeta.Alive(pl) and valid(prop) then
             if pl.usesNewRotation ~= enabled then
                 GAMEMODE:SetupPropRotation(pl)
             elseif enabled or prop.PHShape then
-                GAMEMODE:UpdatePropPose(pl, prop, GAMEMODE:GetPropYaw(pl, prop))
+                GAMEMODE:UpdatePropPose(pl, prop)
             end
         end
     end
@@ -72,7 +76,6 @@ end)
 -- Follow the final player position without changing the accepted rotation.
 hook.Add("PlayerPostThink", "PH_FollowAfterMove", function(pl)
     local prop = pl.ph_prop
-    if not IsValid(prop) or not pl:Alive() or IsValid(prop:GetParent()) then return end
-    local shape = prop.PHShape
-    prop:SetPos(shape and pl:GetPos() - shape.offset or pl:GetPos())
+    if not prop or not valid(prop) or not playerMeta.Alive(pl) or valid(entity.GetParent(prop)) then return end
+    GAMEMODE:FollowPropPosition(pl, prop, prop.PHShape)
 end)

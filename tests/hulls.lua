@@ -3,6 +3,8 @@
 local path = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_hulls.lua"
 local function noop() end
 local vec = {}
+vec.__index=vec
+function vec:Sub(b) self.x,self.y,self.z=self.x-b.x,self.y-b.y,self.z-b.z end
 local function Vector(x, y, z) return setmetatable({x=x, y=y, z=z}, vec) end
 function vec.__eq(a,b) return a.x==b.x and a.y==b.y and a.z==b.z end
 function vec.__add(a,b) return Vector(a.x+b.x, a.y+b.y, a.z+b.z) end
@@ -67,6 +69,10 @@ end
 local function loadRealm(isClient)
     local env = setmetatable({
         GM={}, CLIENT=isClient, net=net, Vector=Vector, Angle=function(_,y) return {y=y} end,
+        FindMetaTable=function(name)
+            assert(name=="Entity")
+            return {GetPos=function(p) return p:GetPos() end, GetAngles=function(p) return p:GetAngles() end}
+        end,
         TEAM_PROPS=2, BANNED_PROP_MODELS={"models/banned.mdl"},
         USABLE_PROP_ENTITIES={"prop_physics","prop_physics_multiplayer"},
         table={HasValue=function(t,v) for _,x in ipairs(t) do if x==v then return true end end return false end},
@@ -90,6 +96,7 @@ local gm,util=loadRealm(false)
 local prop={health=75,max_health=100,GetParent=noop,SetSkin=noop}
 function prop:SetSolid(value) self.solid=value end
 function prop:SetModel(model) self.model=model end
+function prop:GetPos() return self.pos end
 function prop:SetPos(pos) self.pos=pos end
 function prop:SetAngles(ang) self.ang=ang end
 function prop:GetAngles() return self.ang end

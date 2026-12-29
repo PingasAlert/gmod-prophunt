@@ -44,6 +44,40 @@ end
 hook.Add("InitPostEntity", "PH6QA", function()
     if not isolated() then return end
     local gm, stats, handlers = GAMEMODE, {}, {}
+    -- Measure presentation intervals separately from the network checks.
+    -- Let the menu or world settle before each window. SysTime is unscaled.
+    local function sample(label, start, stop, visible)
+        local frames, last = {}
+        at(start, function()
+            assert(visible(), "wrong view for " .. label)
+            hook.Add("PostRender", "PH_FrameSample", function()
+                local now = SysTime()
+                if last then frames[#frames + 1] = (now - last) * 1000 end
+                last = now
+            end)
+        end)
+        timer.Simple(stop, function()
+            hook.Remove("PostRender", "PH_FrameSample")
+            if not isolated() then return end
+            if #frames == 0 or not visible() then
+                print("[PH6QA] FAIL invalid frame sample for " .. label)
+                return
+            end
+            table.sort(frames)
+            print(("[PH7] %s %dx%d frames=%d median=%.3f ms p95=%.3f ms"):format(
+                label, ScrW(), ScrH(), #frames, frames[math.ceil(#frames * 0.5)], frames[math.ceil(#frames * 0.95)]))
+        end)
+    end
+    sample("Prop", 5, 7.8, function()
+        local pl = LocalPlayer()
+        return pl:Team() == TEAM_PROPS and pl:Alive() and pl.PHHullHeight and pl.PHHullHeight < 12
+            and not (IsValid(gm.PHMainMenu) and gm.PHMainMenu:IsVisible())
+    end)
+    sample("Player Model", 13, 15.8, function()
+        local frame = gm.PHMainMenu
+        return IsValid(frame) and frame:IsVisible() and IsValid(frame.models)
+            and frame.tabs:GetActiveTab() == frame.models.tab
+    end)
     local function count(name)
         local receiver = assert(net.Receivers[name:lower()])
         handlers[name] = receiver

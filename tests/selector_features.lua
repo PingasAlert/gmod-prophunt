@@ -19,6 +19,7 @@ function pl:KeyDown() return true end
 function pl:ChatPrint(text) self.message=text end
 local env=setmetatable({
     GM=gm, GAMEMODE=gm, SERVER=true, TEAM_PROPS=2, IN_USE=1, IN_ATTACK=2,
+    FindMetaTable=function() return {} end,
     IsValid=function(p) return p==pl end, CurTime=function() return now end,
     player={GetAll=function() return {pl} end},
     util={AddNetworkString=noop, TableToJSON=function() return "payload" end, Compress=function(raw) return raw end},

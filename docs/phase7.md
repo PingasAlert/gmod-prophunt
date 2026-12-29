@@ -1,0 +1,93 @@
+# Phase 7 performance checks
+
+## 7.1 Baseline
+
+The comparison uses the movement files from `423fe74` and the same local release candidate on both sides. Only [sh_hulls.lua](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/sh_hulls.lua) and [rotation_lock.lua](../addons/prophunt_original/gamemodes/prop_hunt/gamemode/rotation_lock.lua) change between runs. The game copies use the 19 stock sounds, no Workshop mounts and no LAN data.
+
+### Package size
+
+The local default GMA contained 142 files and occupied **12,809,550 bytes**. The 32 menu backgrounds account for most of the download. Even halving all Lua would save about 2.5% of the archive.
+
+| Contents | Bytes | Share |
+| --- | ---: | ---: |
+| 32 backgrounds | 12,026,429 | 93.89% |
+| 102 Lua files | 648,363 | 5.06% |
+| Map previews, logo and icon | 86,978 | 0.68% |
+| Manifests, credits and license | 38,704 | 0.30% |
+| GMA metadata and checksum | 9,076 | 0.07% |
+
+Measure the default package separately from the repository, private sound packs and README artwork. Phase 7.2 adds 714 bytes across the two Lua sources. The existing archive and all images are unchanged.
+
+### Client and menus
+
+The [listen-server check](phase6.md#repeat-the-client-test) now measures consecutive `PostRender` intervals with `SysTime`. Add `-windowed -w 1280 -h 720 -nojoy -novid -nosound +fps_max 0 +mat_vsync 0` to the client options. The script checks the view at each end of both 2.8-second windows. Look for both `[PH7]` lines and `[PH6QA] DONE`, with no failures or Lua errors.
+
+| View on gm_construct | Baseline intervals | Median | p95 | 7.2 intervals | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pop can in third person | 574 | 3.816 ms | 10.058 ms | 573 | 3.876 ms | 9.754 ms |
+| F1 Player Model tab | 464 | 5.264 ms | 10.381 ms | 446 | 5.466 ms | 11.371 ms |
+
+These short client samples depend on load and window focus. Use them as a reference when profiling the UI. The server measurements below isolate the work changed in 7.2.
+
+The owner received a 31-bit hull update. The first taunt list used 3,746 bits for 19 entries and reopening used 48 bits. The model catalog used 28,130 bits in one batch. Reopening reused it and Reload fetched one fresh copy. These counts exclude message names and transport overhead.
+
+Run `lua tests/selector_client.lua replace reset --benchmark` with Lua 5.4 in the repository root. The [selector test](../tests/selector_client.lua) counts work in a 303-item offer while checking the resulting model IDs.
+
+| Workload | Name formatting calls | Sort comparisons |
+| --- | ---: | ---: |
+| Open and sort by Name | 5,676 | 2,822 |
+| Type `crate` one letter at a time | 23,584 | 11,776 |
+| Total | 29,260 | 14,598 |
+
+## 7.2 Prop movement and rotation
+
+The server checks the real disguise position in both `Think` and `PlayerPostThink`. It writes only changed positions and angles. This catches late movement and external displacement without a distance threshold. Each successful turn saves the angle with its hull offset. A blocked turn keeps the accepted angle and retries on the next update. The rotation loop uses the player iterator directly.
+
+### Reproduce the write counts
+
+Run `lua tests/pose_updates.lua` from the repository root. To reproduce the baseline, run the same [test file](../tests/pose_updates.lua) with `--baseline` from a separate checkout with the original two movement files. The test loads the actual hooks with simulated entities and counts setter calls. It holds yaw fixed and moves each selected player once per tick between the two callbacks.
+
+| 16 Props over 66 ticks | Previous SetPos | Previous SetAngles | New SetPos | New SetAngles |
+| --- | ---: | ---: | ---: | ---: |
+| Stationary | 2,112 | 1,056 | 0 | 0 |
+| Four moving | 2,112 | 1,056 | 264 | 0 |
+| All moving | 2,112 | 1,056 | 1,056 | 0 |
+
+All six cases had zero hull traces and zero net sends. The test also checks movement as small as 1/4096 of a unit, drift, blocked turns after a Lua refresh, rotation locking, disabled support, default models and respawns.
+
+### Dedicated server timing
+
+The [server fixture](../tests/support/pose_server.lua) creates 16 bots on `gm_flatgrass`. Eight wear pop cans, four with rotation locked. One pass calls the rotation hook once and the final movement hook for every player. In the moving case, each Prop moves 0.125 units between hooks. Bot positioning and assertions are outside the timed intervals.
+
+| Hook time per pass | Previous median | New median | Previous p95 | New p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Stationary | 24.779 µs | 21.594 µs | 40.870 µs | 34.976 µs |
+| All eight Props moving | 23.124 µs | 20.803 µs | 40.366 µs | 32.851 µs |
+
+Each run discards five warm-up batches and measures 50 batches of 100 passes. Each percentile describes the average time per pass across those batches. The table reports the median of each statistic over three alternating pairs of runs on the same machine. Compare each row across builds. The two cases use different timing boundaries. These figures cover only the two callbacks and cannot predict total tick time or FPS.
+
+To repeat, copy the server fixture to `garrysmod/lua/autorun/server/` in an empty, disposable dedicated server. Write `run` without a newline to `garrysmod/data/prop_hunt_pose_test.txt`. Launch with the following options.
+
+```text
+-game garrysmod -console -condebug -ip 127.0.0.1 -port 27191 -strictportbind -insecure -noworkshop +sv_lan 1 +hostname PH-Pose-Test +maxplayers 20 +sv_hibernate_think 1 +gamemode prop_hunt +map gm_flatgrass
+```
+
+Check for the external drift pass, both timing lines and `[PH7] DONE` without Lua errors. Stop the disposable server and remove its autorun and marker before loading other tests. Keep the fixtures outside the distributed add-on.
+
+### Regression results
+
+All 58 standalone Lua scripts and six Python tests passed. The listen server passed all nine checks before and after the change, with identical hull and menu payloads. Nine separate dedicated server runs passed **133 gameplay checks**.
+
+| Test | Passed | What it verified |
+| --- | ---: | --- |
+| [Rotation](../tests/rotation.lua) | 13 | Reload, held keys, support toggles, death and parenting |
+| [Hit registration](../tests/hit_registration.lua) | 8 | No extra or missed model hits, same-tick movement and owner reset |
+| [Moving surfaces](../tests/movers.lua) | 21 | Zero position error across 15 lift, platform and door cases with a pop can, barrel and vending machine |
+| [Disguises](../tests/disguises.lua) | 19 | Rotated couch bounds, blocked turns and resizing |
+| [Unstuck](../tests/unstuck_server.lua) | 21 | Recovery preserves pose, disguise and lock state |
+| [Replacement](../tests/replacement.lua) | 16 | Object replacement and obstructed paths |
+| [Reset](../tests/reset_default.lua) | 16 | Return to the starting model and hull |
+| [Hunter weapons](../tests/hunter_shots_server.lua) | 6 | Moving targets, obstructions, misses and direct hits |
+| [SMG grenades](../tests/hunter_grenade_server.lua) | 13 | Blast falloff, owner and model damage, rewards and decoy penalties |
+
+The [two-player playtest](phase6.md#two-player-lan-test) remains on hold. These tests use a single local Steam client or bots.
