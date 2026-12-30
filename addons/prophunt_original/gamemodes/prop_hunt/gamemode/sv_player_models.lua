@@ -155,7 +155,7 @@ hook.Add("PlayerSay", "PH_PlayerModels", function(pl, text)
     if not pl:IsBot() and CurTime() >= (pl.PHNextModelsOpen or 0) then
         pl.PHNextModelsOpen = CurTime()+1
         if not GAMEMODE:FeatureEnabled("models") then
-            pl:ChatPrint("Player model selection is disabled.")
+            GAMEMODE.PHNotice(pl, "notices.models_disabled")
             return ""
         end
         net.Start("PH_OpenModels")

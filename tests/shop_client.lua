@@ -157,6 +157,8 @@ local env = setmetatable({
     RealTime=function() return 1 end,
     timer={Simple=function(t, fn) assert(t==5) table.insert(timers, fn) end}
 }, {__index=_G})
+local phrases = {}
+dofile("tests/support/localization.lua")(env, phrases)
 assert(loadfile(root.."cl_derma.lua", "t", env))()
 assert(loadfile(root.."sh_shop.lua", "t", env))()
 assert(loadfile(root.."cl_shop.lua", "t", env))()
@@ -320,7 +322,11 @@ tabs:SetActiveTab(other)
 tabs:SetActiveTab(p.tab)
 assert(not p.selected and #sent==1)
 box.action:DoClick()
-reply("Round reward", 1, 25, {}, {})
+phrases["prophunt.shop.win"] = "Victoire  {1}  ({2} au total)"
+reply("Round win  +15 GPoints", 1, 25, {}, {})
+assert(p.status.text=="Victoire  +15 GPoints  (25 au total)")
+reply("Custom reward  +15 GPoints", 1, 25, {}, {})
+assert(p.status.text=="Custom reward  +15 GPoints")
 p.confirm:DoClick()
 assert(#sent==1 and p.balance.text=="25 GPoints" and not p.selected)
 box.action:DoClick()

@@ -240,6 +240,8 @@ function s.Available(index,player)
     if index==s.Personal then return not player or player==pl or (not player.removed and player.ready) end
     return s.Catalog[index] ~= nil and s.Catalog[index].key~="custom/absent.png"
 end
+local phrases={}
+dofile("tests/support/localization.lua")(env,phrases)
 load("cl_sprays",env)
 hooks.InitPostEntity()
 expect("Sync")
@@ -336,6 +338,15 @@ s.Place(s.Personal,tint,7)
 expect("Place",s.Personal,tint,7)
 event("Status",{2},false,0,3,"No room")
 assert(frame.action==3 and frame.message=="No room" and not s.CanPlace())
+phrases["prophunt.picker.placed"]="Spray placé."
+phrases["prophunt.picker.spray_cooldown"]="Dans {1} s."
+event("Status",{2},true,0,1,"Spray placed.")
+assert(frame.message=="Spray placé.")
+event("Status",{2},false,0,3,"Spray again in 12s.")
+assert(frame.message=="Dans 12 s.")
+event("Status",{2},false,0,3,"Spray again in 12s. 100% {1}")
+assert(frame.message=="Spray again in 12s. 100% {1}")
+phrases["prophunt.picker.spray_cooldown"]=nil
 now=now+0.31
 assert(s.CanPlace())
 s.Place(builtins,tint)

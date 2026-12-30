@@ -1,5 +1,6 @@
 -- Preview the player's rig on a separate client model. Selecting a row
 -- never runs a command or changes the player or their disguise.
+local T = GM.PHText
 function GM:CreateTauntAnimation(parent, onSelect)
     local page = vgui.Create("DPanel", parent)
     local list = vgui.Create("DListView", page)
@@ -9,8 +10,8 @@ function GM:CreateTauntAnimation(parent, onSelect)
 
     list:SetMultiSelect(false)
     list:SetDataHeight(20)
-    list:AddColumn("Animation")
-    list:AddColumn("Length"):SetFixedWidth(64)
+    list:AddColumn(T("picker.animation"))
+    list:AddColumn(T("picker.length")):SetFixedWidth(72)
     preview:SetMouseInputEnabled(false)
     preview:SetKeyboardInputEnabled(false)
     preview:SetFOV(34)
@@ -52,7 +53,7 @@ function GM:CreateTauntAnimation(parent, onSelect)
             caption:SetText(row:GetColumnText(1))
             page:Replay()
         else
-            caption:SetText("No animations for this model.")
+            caption:SetText(T("picker.no_acts"))
         end
         onSelect()
     end
@@ -86,7 +87,7 @@ function GM:CreateTauntAnimation(parent, onSelect)
             local seq = act.activity and ent:SelectWeightedSequence(act.activity)
             local duration = seq and seq >= 0 and ent:SequenceDuration(seq)
             if duration and duration > 0 and ent:GetSequenceActivity(seq) == act.activity then
-                local row = list:AddLine(act.name, ("%.1fs"):format(duration))
+                local row = list:AddLine(T("picker.act." .. act.verb), ("%.1fs"):format(duration))
                 row:SetSortValue(2, duration)
                 row:SetTooltip("act " .. act.verb)
                 row.actIndex, row.sequence, row.duration = i, seq, duration

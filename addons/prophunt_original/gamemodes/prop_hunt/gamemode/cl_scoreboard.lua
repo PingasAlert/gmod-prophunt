@@ -1,5 +1,6 @@
 -- TAB stays a passive HUD panel until a click requests player controls.
 local keys = GM.PHKeys
+local T, teamName = GM.PHText, GM.PHTeamName
 
 -- These panels are placed manually. Keep polling live scores, but don't
 -- invalidate Derma layout on every quarter-second refresh.
@@ -55,7 +56,7 @@ local function updateCard(card, pl)
         if card.muted ~= muted then
             card.muted = muted
             card.mute:SetImage(muted and "icon16/sound_mute.png" or "icon16/sound.png")
-            setText(card.mute, muted and "Unmute voice" or "Mute voice")
+            setText(card.mute, T(muted and "round.unmute" or "round.mute"))
         end
     end
 end
@@ -69,7 +70,7 @@ local function newCard(parent)
     place(card.name, 88, 8, 242, 28)
     card.profile = vgui.Create("DButton", card)
     card.profile:SetImage("icon16/user.png")
-    card.profile:SetText("Steam profile")
+    card.profile:SetText(T("round.profile"))
     place(card.profile, 88, 44, 118, 28)
     card.profile.DoClick = function()
         if human(card.player) then card.player:ShowProfile() end
@@ -123,10 +124,10 @@ end
 local function newRow(parent, heading)
     local row = vgui.Create(heading and "Panel" or "DPanel", parent)
     local font = heading and "DermaDefaultBold" or "DermaDefault"
-    row.name = label(row, "Name", 4, font)
-    row.kills = label(row, "Kills", 5, font)
-    row.deaths = label(row, "Deaths", 5, font)
-    row.ping = label(row, "Ping", 5, font)
+    row.name = label(row, heading and T("round.name") or "", 4, font)
+    row.kills = label(row, heading and T("round.kills") or "", 5, font)
+    row.deaths = label(row, heading and T("round.deaths") or "", 5, font)
+    row.ping = label(row, heading and T("round.ping") or "", 5, font)
     if not heading then
         row.avatar = vgui.Create("AvatarImage", row)
         row.bot = icon(row, "controller")
@@ -142,12 +143,11 @@ local function layoutRow(row, y, w, h, board, pl)
     place(row, 0, y, w, h)
     local avatar = board.avatarSize
     local left = avatar + 12
-    local stat = board.compact and 36 or 56
-    local deaths = board.compact and 42 or 66
-    local first = w - 2*stat - deaths - 4
-    place(row.kills, first, 0, stat, h)
-    place(row.deaths, first+stat, 0, deaths, h)
-    place(row.ping, first+stat+deaths, 0, stat, h)
+    local kills, deaths, ping = board.killsWidth, board.deathsWidth, board.pingWidth
+    local first = w - kills - deaths - ping - 4
+    place(row.kills, first, 0, kills, h)
+    place(row.deaths, first+kills, 0, deaths, h)
+    place(row.ping, first+kills+deaths, 0, ping, h)
     if pl then
         local vote = pl:GetNWBool("WantsVote", false)
         row.vote:SetVisible(vote)
@@ -196,7 +196,7 @@ local function newTeam(parent, id)
     side.title = label(side.header, "", 4, "DermaDefaultBold")
     side.score = label(side.header, "", 6, "DermaDefaultBold")
     side.columns = newRow(side, true)
-    side.empty = label(side, "No players", 5)
+    side.empty = label(side, T("round.empty"), 5)
     side.highlight = teamTint(id, 0.22)
     side.rows = {}
     return side
@@ -209,9 +209,9 @@ local function updateTeam(side, x, w, players, board)
     local h = board.rowHeight
     place(side, x, board.banner, w, top + board.lines*h)
     place(side.header, 0, 0, w, header)
-    local title = team.GetName(side.id) .. " (" .. count .. (count == 1 and " Player)" or " Players)")
+    local title = T(count == 1 and "round.player" or "round.players", teamName(side.id), count)
     setText(side.title, title)
-    setText(side.score, "Score  " .. team.GetScore(side.id))
+    setText(side.score, T("round.score", team.GetScore(side.id)))
     place(side.title, 10, 0, w-100, header)
     place(side.score, w-90, 0, 80, header)
     layoutRow(side.columns, header, w, 22, board)
@@ -245,7 +245,9 @@ local function groupPages(id, width, interactive)
     local players = team.GetPlayers(id)
     if #players == 0 then return {} end
     surface.SetFont("DermaDefault")
-    local prefix = team.GetName(id) .. "   "
+    local title = id == TEAM_CONNECTING and T("round.connecting")
+        or id == TEAM_UNASSIGNED and T("round.unassigned") or teamName(id)
+    local prefix = title .. "   "
     local page = {text = prefix}
     local pages = {page}
     for _, pl in ipairs(players) do
@@ -274,6 +276,11 @@ local function refresh(board)
     local compact = half < 400 or sh < 600
     if board.compact ~= compact then
         board.host:SetFont(compact and "DermaDefaultBold" or "DermaLarge")
+        -- Measure localized headings once per layout, not once per player.
+        surface.SetFont("DermaDefaultBold")
+        board.killsWidth = math.max(compact and 36 or 56, surface.GetTextSize(T("round.kills")) + 1)
+        board.deathsWidth = math.max(compact and 42 or 66, surface.GetTextSize(T("round.deaths")) + 1)
+        board.pingWidth = math.max(compact and 36 or 56, surface.GetTextSize(T("round.ping")) + 1)
     end
     board.compact = compact
     board.banner = compact and 46 or 64
@@ -311,7 +318,7 @@ local function refresh(board)
     place(board.host, 14, 4, w-28, board.banner-25)
     local sideWidth = math.floor(w/2)-122
     place(board.mode, 14, board.banner-23, sideWidth, 16)
-    setText(board.hint, controls and "Select a player" or "Left-click for player options")
+    setText(board.hint, T(controls and "round.select_player" or "round.player_options"))
     place(board.hint, math.floor(w/2)-88, board.banner-23, 176, 16)
     local mapWidth = math.min(sideWidth-8, board.mapTextWidth)
     place(board.map, w-mapWidth-14, board.banner-23, mapWidth, 16)
@@ -473,3 +480,11 @@ function GM:ScoreboardHide()
     closeControls(g_ScoreBoard)
     g_ScoreBoard:SetVisible(false)
 end
+
+hook.Add("PHLanguageChanged", "PH_Scoreboard", function()
+    if not IsValid(g_ScoreBoard) then return end
+    local shown = g_ScoreBoard:IsVisible()
+    g_ScoreBoard:Remove()
+    g_ScoreBoard = nil
+    if shown then GAMEMODE:ScoreboardShow() end
+end)

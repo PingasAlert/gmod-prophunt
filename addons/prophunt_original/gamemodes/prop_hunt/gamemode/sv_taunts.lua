@@ -17,10 +17,10 @@ util.AddNetworkString("PH_TauntPlay")
 util.AddNetworkString("PH_TauntWait")
 
 local function eligible(pl)
-    if not GAMEMODE:FeatureEnabled("taunts") then return false, "Custom taunts are disabled." end
+    if not GAMEMODE:FeatureEnabled("taunts") then return false, "picker.taunts_disabled" end
     if not GAMEMODE:InRound() or not pl:Alive() or pl:IsObserver()
         or (pl:Team() ~= TEAM_PROPS and pl:Team() ~= TEAM_HUNTERS) then
-        return false, "Only living Props and Hunters can use taunts during a round."
+        return false, "notices.taunts_alive"
     end
     return true
 end
@@ -33,7 +33,7 @@ function GM:OpenTauntMenu(pl, cachedToken)
     if not IsValid(pl) or not pl:IsPlayer() or CurTime() < (pl.PHNextTauntOpen or 0) then return end
     pl.PHNextTauntOpen = CurTime() + 0.6
     local allowed, reason = eligible(pl)
-    if not allowed then pl:ChatPrint(reason) return end
+    if not allowed then self.PHNotice(pl, reason) return end
 
     -- Bind choices to this menu, life, round and version of the sound list.
     local token = (pl.PHLastTauntToken or 0) % 65535 + 1

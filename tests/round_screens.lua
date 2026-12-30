@@ -44,6 +44,7 @@ local function global(key,default)
 end
 local env=setmetatable({
     include=noop,net={Receive=noop},
+    surface={SetFont=noop,GetTextSize=function(text) return #text*12,30 end},
     CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_SPECTATOR=S,HUNTER_BLINDLOCK_TIME=30,
     LocalPlayer=function() return me end,IsValid=valid,PHDevMenu={},
     team={GetName=function(id) return assert(names[id]) end,GetScore=function(id) return assert(scores[id]) end,
@@ -56,6 +57,7 @@ local env=setmetatable({
     input={LookupBinding=function(action) assert(action=="+use") return use end},
     hook={Add=function(event,name,fn) hooks[event]=fn end}
 },{__index=_G})
+dofile("tests/support/localization.lua")(env)
 assert(loadfile("addons/prophunt_original/gamemodes/fretta/gamemode/cl_deathnotice.lua","t",env))()
 local function loadHUD() assert(loadfile(file,"t",env))() end
 loadHUD()

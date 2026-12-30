@@ -1,3 +1,16 @@
+local T, findText = GM.PHText, GM.PHFindText
+-- Use the original wire IDs for display. Custom pairs follow the built-ins
+-- and keep the server's names, as do the admin controls and disabled list.
+local stock = {}
+for index, effect in ipairs(GM.PHDice.effects) do
+    if index <= GM.PHDice.defaultCount then stock[effect] = index end
+end
+
+function GM.PHDiceName(effect)
+    local id = stock[effect]
+    return id and findText("rolls.name." .. id) or effect.name
+end
+
 -- The server sends this snapshot only to the roller. Cooldown survives a
 -- round change, while the active effect belongs to one life and round.
 net.Receive("PH_DiceState", function(bits)
@@ -65,23 +78,23 @@ hook.Add("RenderScreenspaceEffects", "PH_Dice", function()
 end)
 
 local function status(gm, pl)
-    if not IsValid(pl) or not playing(pl:Team()) then return "Join a team to roll." end
+    if not IsValid(pl) or not playing(pl:Team()) then return T("dice.join") end
     if not GetGlobalBool("InRound", false) or GetGlobalBool("IsEndOfGame", false) then
-        return "Wait for the next round."
+        return T("dice.wait")
     end
-    if not pl:Alive() or pl:IsObserver() then return "You can roll when you respawn." end
+    if not pl:Alive() or pl:IsObserver() then return T("dice.respawn") end
     local release = GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME
     local now = CurTime()
     local nextRoll = gm.PHDiceState and gm.PHDiceState.nextRoll or 0
     if release > now and release >= nextRoll then
-        return "Hunters released in " .. util.ToMinutesSeconds(math.ceil(release - now))
+        return T("round.release", util.ToMinutesSeconds(math.ceil(release - now)))
     end
     if nextRoll > now then
         local effect, seconds = gm:ActiveDiceEffect(pl)
-        local active = effect and (effect.name .. " (" .. seconds .. "s left)     ") or ""
-        return active .. "Next roll in " .. util.ToMinutesSeconds(math.ceil(nextRoll - now))
+        local active = effect and (T("dice.active", gm.PHDiceName(effect), seconds) .. "     ") or ""
+        return active .. T("dice.next", util.ToMinutesSeconds(math.ceil(nextRoll - now)))
     end
-    return "Ready to roll.", true
+    return T("dice.ready"), true
 end
 
 local label, place = GM.PHDerma.DefaultLabel, GM.PHDerma.Place
@@ -94,9 +107,8 @@ local function choices(panel, side, dice)
     panel.rows = {}
     panel.list:GetVBar():SetScroll(0)
     local indices = playing(side) and dice.choices(side, panel.penalty) or {}
-    panel.title:SetText(playing(side) and (#indices .. " possible rolls for " .. team.GetName(side)) or "Roll the Dice")
-    panel.empty:SetText(playing(side) and "No rolls are enabled for your team."
-        or "Choose Hunters or Props to see the effects for your team.")
+    panel.title:SetText(playing(side) and T("dice.count", #indices, GAMEMODE.PHTeamName(side)) or T("common.dice"))
+    panel.empty:SetText(T(playing(side) and "dice.none" or "dice.choose"))
     panel.empty:SetVisible(#indices == 0)
     for i, index in ipairs(indices) do
         local effect = dice.effects[index]
@@ -107,14 +119,15 @@ local function choices(panel, side, dice)
         row:SetTall(28)
         row.icon = vgui.Create("DImage", row)
         row.icon:SetImage(effect.good and "icon16/add.png" or "icon16/delete.png")
-        row.name = label(row, effect.name, true)
-        row.role = label(row, (effect.role == "props" and "Props") or (effect.role == "hunters" and "Hunters") or "Both")
-        row.detail = label(row, effect.description)
+        row.name = label(row, GAMEMODE.PHDiceName(effect), true)
+        row.role = label(row, T(effect.role == "props" and "common.props" or effect.role == "hunters" and "common.hunters" or "dice.both"))
+        row.detail = label(row, stock[effect] and findText("rolls.detail." .. index) or effect.description)
+        row.detail:SetTooltip(row.detail:GetText())
         function row:PerformLayout(w)
             place(self.icon, 8, 6, 16, 16)
-            place(self.name, 32, 0, 140, 28)
-            place(self.role, 176, 0, 56, 28)
-            place(self.detail, 236, 0, w-244, 28)
+            place(self.name, 32, 0, 132, 28)
+            place(self.role, 168, 0, 72, 28)
+            place(self.detail, 244, 0, w-252, 28)
         end
     end
 end
@@ -137,16 +150,15 @@ function GM:AddDiceTab(frame)
     frame.dice = panel
     panel.rows = {}
     panel.title = label(panel, "", true)
-    panel.shortcuts = label(panel, "Type !rtd or !roll in chat.")
+    panel.shortcuts = label(panel, T("dice.chat"))
     panel.shortcuts:SetContentAlignment(6)
-    panel.timing = label(panel, "Roll every " .. dice.cooldown .. " seconds. Timed effects last up to " ..
-        dice.duration .. " seconds.")
+    panel.timing = label(panel, T("dice.timing", dice.cooldown, dice.duration))
     panel.list = vgui.Create("DScrollPanel", panel)
     panel.empty = label(panel, "")
     panel.empty:SetContentAlignment(5)
     panel.status = label(panel, "", true)
     panel.roll = vgui.Create("DButton", panel)
-    panel.roll:SetText("Roll the Dice")
+    panel.roll:SetText(T("common.dice"))
     panel.roll:SetIcon(dieFace)
     if IsValid(panel.roll.m_Image) then panel.roll.m_Image.PaintOver = paintPips end
     function panel:PerformLayout(w, h)
@@ -161,7 +173,7 @@ function GM:AddDiceTab(frame)
     function panel:RefreshDice(pl)
         choices(self, IsValid(pl) and pl:Team(), dice)
         local note, ready = status(GAMEMODE, pl)
-        self.status:SetText(ready and #self.rows == 0 and "Rolling unavailable." or note)
+        self.status:SetText(ready and #self.rows == 0 and T("dice.disabled") or note)
         self.roll:SetEnabled(ready == true and #self.rows > 0)
     end
     function panel.roll:DoClick()
@@ -171,6 +183,6 @@ function GM:AddDiceTab(frame)
         frame:Close()
         RunConsoleCommand("ph_rtd")
     end
-    panel.tab = frame.tabs:AddSheet("Roll the Dice", panel, dieFace).Tab
+    panel.tab = frame.tabs:AddSheet(T("common.dice"), panel, dieFace).Tab
     if IsValid(panel.tab.Image) then panel.tab.Image.PaintOver = paintPips end
 end

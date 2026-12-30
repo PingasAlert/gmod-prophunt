@@ -19,6 +19,10 @@ Choose **Auto-assign** to join the smaller team. A late arrival spectates until 
 
 Press **C** for [taunts](#taunts) and **G** for [sprays](#moving-sprays). Open **F1** for the [Points Shop](#points-shop), [Roll the Dice](#roll-the-dice) and [player models](#player-models). If you're trapped, type **!unstuck** in chat. Hosts can change the defaults or disable features.
 
+### Languages
+
+Prop Hunt follows each player's Garry's Mod language. English, Spanish (Spain), German, French, Russian and Brazilian Portuguese are available. Players on the same server can use different languages. Missing translations fall back to English. See [language support and translation checks](docs/phase8.md) for coverage and hosting notes.
+
 ## Features
 
 - **During a round** · [Prop collision](#disguises-and-movement) · [Prop Selector](#prop-selector) · [Free camera](#free-camera) · [Hit registration](#hunter-hit-registration) · [HUD](#in-game-hud) · [Spectating](#deaths-and-spectating)

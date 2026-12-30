@@ -1,26 +1,21 @@
 local shop = GM.PHShop
 local OPEN, BUY, EQUIP, REMOVE = 0, 1, 2, 3
-local hints = {
-    badge = "Your badge appears next to your name on the scoreboard.",
-    trail = "Hunter trails show after release. Prop trails are private.",
-    death = "Choose one effect to play where you are eliminated.",
-    hat = "Select a hat to preview it. Only released Hunters wear hats.",
-    tag = "Tags go before your name in chat. Staff tags are admin-only."
-}
-local deathHints = {
-    [11] = "Scatter confetti around your last position.",
-    [12] = "Send a burst of sparks into the air.",
-    [13] = "Leave a cloud of rising bubbles.",
-    [22] = "Fall sideways and break into blocks.",
-    [23] = "Nearby players hear a short fart when you die."
-}
+local T, findText = GM.PHText, GM.PHFindText
+
+-- Tags must preview exactly what appears in chat. Keep custom names and
+-- the identifiers that drive sorting, purchases and ownership untouched.
+local function itemName(item)
+    if item.slot == "tag" or shop.CustomSlot(item.id) then return item.name end
+    return findText("items.name." .. item.id) or item.name
+end
+
 local function rate(key, sign)
     local value = GetGlobalInt("ph_gpoints_" .. key, shop[key])
     return value == 0 and "0" or sign .. value
 end
 
 local function earnings()
-    return string.format("Prop kill %s    Death %s    Win %s    Loss %s    •    Settled at round end",
+    return T("shop.rates",
         rate("kill", "+"), rate("death", "-"), rate("win", "+"), rate("loss", "-"))
 end
 
@@ -35,7 +30,7 @@ local function previewWearable(panel, row)
     row:SetSelected(true)
     panel.wear = row
     local page = panel.page
-    if not page.preview.hint or page.preview.hint == "" then page.caption:SetText(row.item.name) end
+    if not page.preview.hint or page.preview.hint == "" then page.caption:SetText(itemName(row.item)) end
     page.preview:SetItem(row.item)
 end
 
@@ -48,7 +43,7 @@ local function available(item)
 end
 
 local function updateAction(panel, action, item, owned, equipped)
-    action:SetText(equipped and "Remove" or owned and "Equip" or "Buy & equip")
+    action:SetText(equipped and T("shop.remove") or owned and T("shop.equip") or T("shop.buy"))
     action:SetEnabled(panel.state and not panel.pending and not panel.selected
         and (equipped or available(item)) and (owned or panel.state.balance >= item.price) or false)
 end
@@ -60,7 +55,7 @@ local function update(panel, message)
     panel.confirm:SetVisible(selected ~= nil)
     panel.retry:SetVisible(panel.requested and not state and not panel.pending or false)
     if selected then
-        message = "Spend " .. selected.price .. " GPoints on " .. selected.name .. " and equip it?"
+        message = T("shop.ask", selected.price, itemName(selected))
     end
     panel.showRates = not message or message == ""
     panel.status:SetText(panel.showRates and earnings() or message)
@@ -69,14 +64,14 @@ local function update(panel, message)
         local equipped = state and state.equipped[item.slot] == item.id
         local owned = state and state.owned[item.id]
         if item.slot == "hat" then
-            row:SetColumnText(3, equipped and "Equipped" or item.missing and "Unavailable"
-                or owned and "Owned" or state and "Not owned" or "")
+            row:SetColumnText(3, equipped and T("shop.equipped") or item.missing and T("shop.unavailable")
+                or owned and T("shop.owned") or state and T("shop.not_owned") or "")
             if row == panel.wear then updateAction(panel, panel.page.action, item, owned, equipped) end
         else
             -- A player who unmounted TF2 must still be able to remove an
             -- equipped trail. Hide other missing TF2 rows on that client.
             if item.tf2 and item.missing then row:SetVisible(equipped or false) end
-            row.price:SetText(owned and (equipped and "Equipped" or "Owned") or item.price .. " GPoints")
+            row.price:SetText(owned and (equipped and T("shop.equipped") or T("shop.owned")) or item.price .. " GPoints")
             updateAction(panel, row.action, item, owned, equipped)
         end
     end
@@ -85,9 +80,9 @@ end
 local function request(panel, action, id)
     if current() ~= panel or panel.pending then return end
     if action ~= OPEN and (not panel.state or not shop.CategoryEnabled(panel.category.slot)) then return end
-    local ticket = {}
+    local ticket = {item=shop.items[id]}
     panel.pending, panel.selected = ticket, nil
-    update(panel, action == OPEN and "Loading the shop..." or "Updating your items...")
+    update(panel, action == OPEN and T("shop.loading") or T("shop.updating"))
     net.Start("PH_ShopRequest")
     net.WriteUInt(action, 2)
     net.WriteUInt(id, 8)
@@ -96,8 +91,33 @@ local function request(panel, action, id)
     timer.Simple(5, function()
         if current() ~= panel or panel.pending ~= ticket then return end
         panel.pending, panel.state = nil, nil
-        update(panel, "No reply. Retry to check your balance and items.")
+        update(panel, T("shop.timeout"))
     end)
+end
+
+-- Match known replies and round rewards. Keep server-written explanations.
+local replies = {
+    ["Could not save changes. Retry to check your items."]="shop.save_error",
+    ["Your shop changed. Check the new balance and try again."]="shop.changed",
+    ["Unknown item."]="shop.unknown",
+    ["This category is disabled."]="shop.category_off",
+    ["Moving Sprays are disabled."]="picker.sprays_off",
+    ["You already own this item."]="shop.already",
+    ["Not enough GPoints."]="shop.insufficient",
+    ["Choose an item you own."]="shop.pick_owned"
+}
+local function replyText(message, ticket, balance)
+    local key = replies[message] or shop.accountErrors[message]
+    if key then return T(key) end
+    local reason, delta = message:match("^(.+)  ([+-]%d+ GPoints?)$")
+    if balance and shop.rewards[reason] then return T(shop.rewards[reason], delta, balance) end
+    local item = ticket and ticket.item
+    if item then
+        if message == "Bought and equipped " .. item.name .. "." then return T("shop.bought", itemName(item)) end
+        if message == "Equipped " .. item.name .. "." then return T("shop.put_on", itemName(item)) end
+        if message == item.name .. " removed. You still own it." then return T("shop.took_off", itemName(item)) end
+    end
+    return message
 end
 
 -- Replies and round rewards both carry the server's complete account state.
@@ -118,8 +138,9 @@ net.Receive("PH_ShopState", function()
     elseif not panel.pending then
         return
     elseif message == "" then
-        message = "Points Shop unavailable."
+        message = T("shop.unreachable")
     end
+    message = replyText(message, panel.pending, state and state.balance)
     panel.pending, panel.selected, panel.state = nil, nil, state
     if state and panel.category.slot == "hat" and not panel.picked then
         for _, row in ipairs(panel.rows) do
@@ -158,7 +179,7 @@ local function preview(row, item)
         function row.swatch:PaintOver(w, h)
             local mat = row.ready and GAMEMODE.PHSprays.PersonalMaterial(LocalPlayer(), CurTime())
             if not mat then
-                draw.SimpleText("Spray unavailable", "DermaDefault", w/2, h/2, color_white, 1, 1)
+                draw.SimpleText(T("shop.no_spray"), "DermaDefault", w/2, h/2, color_white, 1, 1)
                 return
             end
             local wide, tall = mat:Width(), mat:Height()
@@ -209,18 +230,18 @@ local function itemRow(panel, item, height)
     row:SetTall(height)
     if item.missing then
         row.icon, row.iconSize = preview(row, {icon=item.icon})
-        row:SetTooltip(item.tf2 and "Mount Team Fortress 2 to see this trail."
-            or "Install the server's content pack to use this cosmetic.")
+        row:SetTooltip(item.tf2 and T("shop.tf2")
+            or T("shop.missing"))
     else
         row.icon, row.iconSize = preview(row, item)
     end
-    row.name = label(row, item.name, "DermaDefaultBold")
+    row.name = label(row, itemName(item), "DermaDefaultBold")
     row.price = label(row, "")
     row.price:SetContentAlignment(6)
     row.action = button(row, "", nil, function() useItem(panel, item) end)
     if item.personal then
         row.ready = available(item)
-        row:SetTooltip("Uses your spray from Options > Multiplayer. Requires Moving Sprays and sprays enabled locally.")
+        row:SetTooltip(T("shop.personal"))
         -- The native logo can become available after opening the shop.
         function row:Think()
             if panel.page ~= self.page or CurTime() < (self.nextCheck or 0) then return end
@@ -234,18 +255,18 @@ local function itemRow(panel, item, height)
         row.page = panel.page
     elseif item.slot == "death" and not item.missing then
         local effect = item.base or item.id
-        local hint = item.hint or deathHints[effect]
+        local hint = findText("items.hint." .. effect) or item.hint
         row:SetTooltip(hint)
         row.action:SetTooltip(hint)
         if effect == 23 then
-            row.preview = button(row, "Preview", nil, function()
+            row.preview = button(row, T("shop.preview"), nil, function()
                 if current() ~= panel or not IsValid(row) or panel.category.slot ~= "death"
                     or not shop.CategoryEnabled("death") or item.missing
                     or GAMEMODE.PHMainMenu.tabs:GetActiveTab() ~= panel.tab then return end
                 GAMEMODE:PreviewShopSound(item.id)
             end)
             row.preview:SetIcon("icon16/sound.png")
-            row.preview:SetTooltip("Only you will hear this preview.")
+            row.preview:SetTooltip(T("shop.preview_tip"))
         end
     end
     function row:PerformLayout(w, h)
@@ -260,8 +281,8 @@ local function itemRow(panel, item, height)
         end
         place(self.icon, 8, math.floor((h-self.iconSize)/2), self.iconSize, self.iconSize)
         place(self.name, left, 0, right-left, h)
-        place(self.price, w-232, 0, 100, h)
-        place(self.action, w-118, math.floor((h-23)/2), 114, 23)
+        place(self.price, w-232, 0, 98, h)
+        place(self.action, w-128, math.floor((h-23)/2), 124, 23)
     end
     return row
 end
@@ -278,10 +299,10 @@ local function buildWearables(panel, page)
     page.list = list
     list:SetMultiSelect(false)
     list:SetDataHeight(24)
-    list:AddColumn("Cosmetic")
+    list:AddColumn(T("shop.cosmetic"))
     page.priceColumn = list:AddColumn("GPoints")
     page.priceColumn:SetFixedWidth(74)
-    list:AddColumn("Status"):SetFixedWidth(96)
+    list:AddColumn(T("shop.status")):SetFixedWidth(96)
     page.caption = label(page, "", "DermaDefaultBold")
     page.caption:SetContentAlignment(5)
     page.preview = GAMEMODE:CreateShopWearablePreview(page, function()
@@ -289,7 +310,7 @@ local function buildWearables(panel, page)
             and GAMEMODE.PHMainMenu.tabs:GetActiveTab() == panel.tab
             and panel.sheet:GetActiveTab() == page.tab
     end, function(hint)
-        page.caption:SetText(hint ~= "" and hint or panel.wear and panel.wear.item.name or "")
+        page.caption:SetText(hint ~= "" and hint or panel.wear and itemName(panel.wear.item) or "")
     end)
     page.action = button(page, "", nil, function()
         if panel.page == page and panel.wear then useItem(panel, panel.wear.item) end
@@ -328,7 +349,7 @@ local function showCategory(panel, tab)
             if not shop.disabled[item.id] then entries[#entries+1] = item end
         end
     end
-    panel.hint:SetText(#entries > 0 and hints[category.slot] or "No items available in this category.")
+    panel.hint:SetText(#entries > 0 and T("shop.hint." .. category.slot) or T("shop.empty"))
     if category.slot == "hat" then
         if not page.list then buildWearables(panel, page) end
         panel.list = page.list
@@ -337,11 +358,11 @@ local function showCategory(panel, tab)
         -- The catalog opens cheapest first, so the first click reverses it.
         page.priceColumn:SetDescending(true)
         for i, item in ipairs(entries) do
-            local row = page.list:AddLine(item.name, item.price, "")
+            local row = page.list:AddLine(itemName(item), item.price, "")
             row:SetSortValue(2, item.price)
             row.item, panel.rows[i] = item, row
             if item.missing then
-                row:SetTooltip("Install the server's content pack to use this cosmetic.")
+                row:SetTooltip(T("shop.missing"))
             end
             if panel.state and panel.state.equipped.hat == item.id then panel.wear = row end
         end
@@ -378,7 +399,7 @@ local function refreshCategories(panel)
         local enabled = shop.CategoryEnabled(category.slot)
         if enabled and not first then first = panel.categories[i] end
         panel.categories[i]:SetEnabled(enabled)
-        panel.categories[i]:SetTooltip(not enabled and "Disabled on this server." or nil)
+        panel.categories[i]:SetTooltip(not enabled and T("shop.disabled") or nil)
     end
     if first and not shop.CategoryEnabled(panel.category.slot) then panel.sheet:SetActiveTab(first) end
 end
@@ -411,7 +432,7 @@ function GM:AddShopTab(frame)
     local saved = self:GetMenuPreference("shopCategory", "badge")
     for i, category in ipairs(shop.categories) do
         local page = vgui.Create("DPanel", sheet)
-        local tab = sheet:AddSheet(category.name, page, "icon16/" .. categoryIcons[category.slot] .. ".png").Tab
+        local tab = sheet:AddSheet(T("shop." .. category.slot), page, "icon16/" .. categoryIcons[category.slot] .. ".png").Tab
         tab.category, tab.page, page.tab = category, page, tab
         panel.categories[i] = tab
         if category.slot == saved and shop.CategoryEnabled(category.slot) then sheet:SetActiveTab(tab) end
@@ -436,14 +457,14 @@ function GM:AddShopTab(frame)
     end
     -- Purchases, equipment changes and rewards already push a full snapshot.
     -- After a timeout only retry the read, never the previous purchase.
-    panel.retry = button(panel, "Retry", nil, function()
+    panel.retry = button(panel, T("common.retry"), nil, function()
         if not panel.state then request(panel, OPEN, 0) end
     end)
     panel.retry:SetIcon("icon16/arrow_refresh.png")
-    panel.confirm = button(panel, "Confirm", nil, function()
+    panel.confirm = button(panel, T("shop.confirm"), nil, function()
         if panel.selected and available(panel.selected) then request(panel, BUY, panel.selected.id) end
     end)
-    panel.cancel = button(panel, "Cancel", nil, function()
+    panel.cancel = button(panel, T("common.cancel"), nil, function()
         panel.selected = nil
         update(panel)
     end)
@@ -452,17 +473,17 @@ function GM:AddShopTab(frame)
         place(self.hint, 10, 3, w-168, 22)
         place(self.balance, w-150, 3, 140, 22)
         place(self.sheet, 6, 28, w-12, h-70)
-        place(self.status, 10, h-39, w-214, 36)
-        place(self.confirm, w-194, h-35, 92, 28)
+        place(self.status, 10, h-39, w-226, 36)
+        place(self.confirm, w-206, h-35, 104, 28)
         place(self.cancel, w-96, h-35, 88, 28)
-        place(self.retry, w-100, h-35, 92, 28)
+        place(self.retry, w-122, h-35, 114, 28)
     end
     function sheet:OnActiveTabChanged(_, new)
         showCategory(panel, new)
     end
     showCategory(panel, sheet:GetActiveTab())
     refreshCategories(panel)
-    panel.tab = tabs:AddSheet("Points Shop", panel, "icon16/coins.png").Tab
+    panel.tab = tabs:AddSheet(T("common.shop"), panel, "icon16/coins.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
         if previous then previous(self, old, new) end

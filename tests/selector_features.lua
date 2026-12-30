@@ -1,6 +1,7 @@
 -- Lua 5.4. Selector actions share a server gate, including the reset in sh_hulls.
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm, pl = {}, {ph_prop={}, id="76561198000000001"}
+dofile("tests/support/notices.lua")(gm)
 local now, catalogReads = 1, 0
 local commands, hooks, receivers = {}, {}, {}
 local function noop() end

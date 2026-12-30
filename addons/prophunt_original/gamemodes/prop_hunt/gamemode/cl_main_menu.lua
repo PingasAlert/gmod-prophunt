@@ -1,4 +1,5 @@
 -- Prop Hunt's welcome screen and F1 menu share the same stock Derma controls.
+local T = GM.PHText
 local keys, ui = GM.PHKeys, GM.PHDerma
 local button, place = ui.Button, ui.Place
 
@@ -52,9 +53,9 @@ end
 
 local function bind(command)
     local key = input.LookupBinding(command)
-    if not key then return "Unbound" end
-    if key:lower() == "mouse1" then return "Left click" end
-    if key:lower() == "mouse2" then return "Right click" end
+    if not key then return T("menu.unbind") end
+    if key:lower() == "mouse1" then return T("menu.left_click") end
+    if key:lower() == "mouse2" then return T("menu.right_click") end
     return key:upper()
 end
 
@@ -76,22 +77,22 @@ end
 
 local function addShortcuts(frame, controls)
     frame.binders = {}
-    local header = heading(controls, "Prop Hunt shortcuts")
+    local header = heading(controls, T("menu.shortcuts"))
     local feedback
-    local help = "Click a key to change it. Press Esc to cancel. Right-click for options."
+    local help = T("menu.key_help")
     local function message(text)
         feedback:SetText(text or help)
         feedback:SetFont(text and "DermaDefaultBold" or "DermaDefault")
         feedback:SetTextColor(text and Color(96, 12, 8) or Color(28, 28, 28))
     end
-    local reset = button(header, "Restore defaults", "arrow_refresh", function()
+    local reset = button(header, T("menu.reset"), "arrow_refresh", function()
         keys.Reset()
         updateBindings(frame)
         message()
     end)
     reset:Dock(RIGHT)
     reset:DockMargin(0, 2, 8, 2)
-    reset:SetWide(132)
+    reset:SetWide(150)
     frame.resetKeys = reset
     local function shortcut(id, hint)
         local line = vgui.Create("Panel", controls)
@@ -125,40 +126,42 @@ local function addShortcuts(frame, controls)
     if GAMEMODE:FeatureEnabled("selector") then shortcut("selector", "!propselector") end
     if GAMEMODE:FeatureEnabled("taunts") then shortcut("taunts", "!tauntmenu") end
     if GAMEMODE:FeatureEnabled("sprays") then shortcut("sprays", "!mspray") end
-    shortcut("previous", "Hold " .. bind("+showscores"))
-    shortcut("next", "Hold " .. bind("+showscores"))
+    local hold = T("menu.hold", bind("+showscores"))
+    shortcut("previous", hold)
+    shortcut("next", hold)
     feedback = label(controls, "")
     feedback:Dock(TOP)
     feedback:DockMargin(12, 2, 12, 0)
-    feedback:SetTall(24)
+    feedback:SetWrap(true)
+    feedback:SetAutoStretchVertical(true)
     frame.keyHelp = feedback
     message()
 end
 
 local function addControls(frame, tabs, gm)
-    local controls = page(tabs, "Controls", "keyboard")
+    local controls = page(tabs, T("common.controls"), "keyboard")
     local function control(title, key)
         row(controls, title, 20):SetText(key)
     end
     addShortcuts(frame, controls)
-    heading(controls, "Everyone")
-    control("Main menu", bind("gm_showhelp"))
-    control("Change team", bind("gm_showteam"))
-    control("Hold for scoreboard", bind("+showscores"))
-    if gm:FeatureEnabled("flashlight") then control("Toggle flashlight", bind("impulse 100")) end
-    if gm:FeatureEnabled("unstuck") then control("Request an unstuck check in chat", "!unstuck") end
-    heading(controls, "Props", TEAM_PROPS)
-    if not gm:FeatureEnabled("flashlight") then control("Toggle flashlight", bind("impulse 100")) end
-    control("Copy the object in your sights", bind("+use"))
-    control("Lock or unlock rotation", bind("+reload"))
-    if gm:FeatureEnabled("orbit") then control("Toggle orbit camera", bind("+attack2")) end
+    heading(controls, T("menu.everyone"))
+    control(T("menu.main"), bind("gm_showhelp"))
+    control(T("menu.team"), bind("gm_showteam"))
+    control(T("menu.scoreboard"), bind("+showscores"))
+    if gm:FeatureEnabled("flashlight") then control(T("menu.toggle_light"), bind("impulse 100")) end
+    if gm:FeatureEnabled("unstuck") then control(T("menu.unstuck"), "!unstuck") end
+    heading(controls, T("common.props"), TEAM_PROPS)
+    if not gm:FeatureEnabled("flashlight") then control(T("menu.toggle_light"), bind("impulse 100")) end
+    control(T("menu.copy"), bind("+use"))
+    control(T("menu.lock"), bind("+reload"))
+    if gm:FeatureEnabled("orbit") then control(T("menu.orbit"), bind("+attack2")) end
     if gm:FeatureEnabled("selector") then
-        control("Replace the object in your sights", bind("+walk") .. " + " .. bind("+use"))
+        control(T("menu.replace"), bind("+walk") .. " + " .. bind("+use"))
     end
-    heading(controls, "Spectating")
-    control("Cycle camera mode", bind("+jump"))
-    control("Next player", bind("+attack"))
-    control("Previous player", bind("+attack2"))
+    heading(controls, T("menu.spectating"))
+    control(T("menu.camera"), bind("+jump"))
+    control(T("menu.next_player"), bind("+attack"))
+    control(T("menu.prev_player"), bind("+attack2"))
 end
 
 local function addPages(frame, gm, previous)
@@ -167,31 +170,31 @@ local function addPages(frame, gm, previous)
     -- Switch pages atomically so the preview cannot cover another page.
     tabs:SetFadeTime(0)
     frame.tabs = tabs
-    local guide = page(tabs, "How to play", "book_open")
-    heading(guide, "Hunters", TEAM_HUNTERS)
+    local guide = page(tabs, T("common.guide"), "book_open")
+    heading(guide, T("common.hunters"), TEAM_HUNTERS)
     frame.hunters = paragraph(guide, "")
-    heading(guide, "Props", TEAM_PROPS)
+    heading(guide, T("common.props"), TEAM_PROPS)
     frame.props = paragraph(guide, "")
-    heading(guide, "Flashlight")
+    heading(guide, T("menu.light"))
     frame.light = paragraph(guide, "")
 
     addControls(frame, tabs, gm)
-    local rules = page(tabs, "Server rules", "server")
-    heading(rules, "Round timing")
-    frame.duration = row(rules, "Total round time", 20)
-    frame.hide = row(rules, "Hiding time", 20)
-    frame.pause = row(rules, "Between rounds", 20)
+    local rules = page(tabs, T("common.rules"), "server")
+    heading(rules, T("menu.timing"))
+    frame.duration = row(rules, T("menu.total"), 20)
+    frame.hide = row(rules, T("menu.hide"), 20)
+    frame.pause = row(rules, T("menu.pause"), 20)
     if gm:FeatureEnabled("taunts") then
-        frame.manualDelay = row(rules, "Manual taunt cooldown", 20)
-        frame.autoDelay = row(rules, "Auto taunt interval for Props", 20)
+        frame.manualDelay = row(rules, T("menu.taunt_delay"), 20)
+        frame.autoDelay = row(rules, T("menu.auto_delay"), 20)
     end
-    heading(rules, "Disguises", TEAM_PROPS)
+    heading(rules, T("menu.disguises"), TEAM_PROPS)
     paragraph(rules, gm:FeatureEnabled("selector")
-        and "You get five selector changes per round. Choosing a prop, replacing an object or resetting to your starting model uses one change. Copying an object with Use is free."
-        or "Aim at an object and press Use to copy it. The Prop Selector is disabled.")
-    heading(rules, "Credits")
-    paragraph(rules, gm.Name .. " by " .. gm.Author)
-    paragraph(rules, "Custom Prop Hunt source and credits (AGPLv3 or later)\n" .. gm.Website)
+        and T("menu.selector_enabled")
+        or T("menu.selector_disabled"))
+    heading(rules, T("menu.credits"))
+    paragraph(rules, T("menu.by", gm.Name, gm.Author))
+    paragraph(rules, T("menu.source") .. "\n" .. gm.Website)
     if not frame.joining then
         if gm:FeatureEnabled("dice") then gm:AddDiceTab(frame) end
         if gm:FeatureEnabled("shop") then gm:AddShopTab(frame) end
@@ -211,13 +214,13 @@ local function addPages(frame, gm, previous)
             if active then tabs:SetActiveTab(panel.tab) end
             return true
         end
-        if not retain("settings", "Server settings", "cog") then gm:AddServerSettingsTab(frame) end
-        if not retain("tauntAccess", "Taunt access", "sound") then gm:AddTauntAccessTab(frame) end
+        if not retain("settings", T("common.settings"), "cog") then gm:AddServerSettingsTab(frame) end
+        if not retain("tauntAccess", T("common.access"), "sound") then gm:AddTauntAccessTab(frame) end
     end
 end
 
 local function secondsText(n)
-    return n == 1 and "1 second" or n .. " seconds"
+    return n == 1 and T("menu.second") or T("menu.seconds", n)
 end
 
 local function updateGuide(frame, gm)
@@ -232,18 +235,18 @@ local function updateGuide(frame, gm)
         frame.pause:SetText(secondsText(gm.RoundPostLength))
         if frame.manualDelay then
             frame.manualDelay:SetText(secondsText(TAUNT_DELAY))
-            frame.autoDelay:SetText(AUTO_TAUNT_DELAY == 0 and "Off" or secondsText(AUTO_TAUNT_DELAY))
+            frame.autoDelay:SetText(AUTO_TAUNT_DELAY == 0 and T("common.off") or secondsText(AUTO_TAUNT_DELAY))
         end
     end
     updateBindings(frame)
 end
 
 local function timeLeft(gm)
-    if GetGlobalBool("IsEndOfGame", false) then return "Game over" end
-    if gm:GetTimeLimit() < 0 then return "No time limit" end
+    if GetGlobalBool("IsEndOfGame", false) then return T("menu.game_over") end
+    if gm:GetTimeLimit() < 0 then return T("menu.no_limit") end
     local remaining = gm:GetGameTimeLeft()
-    if remaining <= 0 then return gm.RoundBased and "Ends after this round" or "Game over" end
-    return util.ToMinutesSeconds(math.ceil(remaining)) .. " left"
+    if remaining <= 0 then return gm.RoundBased and T("menu.end_round") or T("menu.game_over") end
+    return T("menu.left", util.ToMinutesSeconds(math.ceil(remaining)))
 end
 
 local function canChooseProp(pl)
@@ -262,8 +265,6 @@ local function hasClasses(gm, pl)
     return classes ~= nil and #classes > 1
 end
 
-local voteLabel = "Vote to start map vote"
-
 local function canVote(pl)
     return IsValid(pl) and GetGlobalBool("PH_MapVoteAvailable", false)
         and GetConVar("fretta_voting_enabled"):GetBool() and GetConVar("fretta_voting_gamemode"):GetBool()
@@ -271,43 +272,48 @@ local function canVote(pl)
 end
 
 local function addActions(frame, gm)
-    frame.teams = button(frame, frame.joining and "Choose Team" or "Change Team", "group", function()
+    frame.teams = button(frame, frame.joining and T("menu.choose_team") or T("menu.change_team"), "group", function()
         frame:Close()
         if not frame.joining then gm:ShowTeam() end
     end)
-    frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
-    frame.vote = button(frame, voteLabel, "map", function()
+    frame.cancel = button(frame, T("common.close"), "cross", function() frame:Close() end)
+    frame.vote = button(frame, T("menu.vote"), "map", function()
         local pl = LocalPlayer()
         if frame.joining or not canVote(pl) or pl:GetNWBool("WantsVote", false) then return end
         frame:Close()
         RunConsoleCommand("voteforchange")
     end)
-    frame.vote:SetTooltip("Request a vote between rounds. You'll choose a map when voting opens.")
-    frame.classButton = button(frame, "Change Class", "user", function()
+    frame.vote:SetTooltip(T("menu.vote_tip"))
+    frame.classButton = button(frame, T("menu.class"), "user", function()
         local pl = LocalPlayer()
         if frame.joining or not hasClasses(gm, pl) then return end
         frame:Close()
         gm:ShowClassChooser(pl:Team())
     end)
-    frame.selector = button(frame, "Prop Selector", "box", function()
+    frame.selector = button(frame, T("common.selector"), "box", function()
         if frame.joining or not canChooseProp(LocalPlayer()) then return end
         frame:Close()
         gm:RequestPropSelector()
     end)
-    frame.taunts = button(frame, "Taunts", "sound", function()
+    frame.taunts = button(frame, T("common.taunts"), "sound", function()
         if frame.joining or not canTaunt(LocalPlayer()) then return end
         frame:Close()
         gm:RequestTauntMenu()
     end)
 end
 
-local shortNames = {
-    ["How to play"] = "Guide", Controls = "Keys", ["Server rules"] = "Rules",
-    ["Roll the Dice"] = "RTD", ["Points Shop"] = "Shop", ["Player Model"] = "Model",
-    ["Moving Sprays"] = "Sprays", ["Server settings"] = "Settings", ["Taunt access"] = "Access"
-}
-
 local function fitTabs(tabs)
+    local shortNames = {
+        [T("common.guide")] = T("menu.short.guide"),
+        [T("common.controls")] = T("menu.short.controls"),
+        [T("common.rules")] = T("menu.short.rules"),
+        [T("common.dice")] = T("menu.short.dice"),
+        [T("common.shop")] = T("menu.short.shop"),
+        [T("common.models")] = T("menu.short.models"),
+        [T("common.sprays")] = T("menu.short.sprays"),
+        [T("common.settings")] = T("menu.short.settings"),
+        [T("common.access")] = T("menu.short.access")
+    }
     -- Account for the enabled features and the two extra admin tabs.
     local items = tabs:GetItems()
     local width = 11 -- 3px margins and no overlap after the last tab
@@ -331,15 +337,32 @@ local function layout(frame)
     frame:Center()
     place(frame.host, 14, 27, w-28, 34)
     place(frame.mapIcon, 14, 66, 16, 16)
-    place(frame.playerIcon, w-295, 66, 16, 16)
-    place(frame.players, w-273, 64, 110, 20)
-    place(frame.timeIcon, w-153, 66, 16, 16)
-    place(frame.clock, w-131, 64, 124, 20)
+    place(frame.playerIcon, w-323, 66, 16, 16)
+    place(frame.players, w-301, 64, 124, 20)
+    place(frame.timeIcon, w-167, 66, 16, 16)
+    place(frame.clock, w-145, 64, 138, 20)
     place(frame.tabs, 8, 94, w-16, h-138)
     fitTabs(frame.tabs)
-    place(frame.shortcut, 12, h-36, w-188, 28)
-    place(frame.cancel, w-92, h-36, 84, 28)
-    place(frame.teams, frame.joining and w-162 or w-222, h-36, frame.joining and 154 or 124, 28)
+    -- Leave enough room for translated actions and their 16px icons. An
+    -- optional class chooser shares this row on servers with extra classes.
+    local function buttonWidth(control, minimum)
+        return math.max(minimum, 34 + surface.GetTextSize(control:GetText()))
+    end
+    local cancel = buttonWidth(frame.cancel, 84)
+    local teams = buttonWidth(frame.teams, frame.joining and 154 or 124)
+    local x = w-8-teams-(frame.joining and 0 or cancel+6)
+    place(frame.shortcut, 12, h-36, x-26, 28)
+    place(frame.cancel, w-8-cancel, h-36, cancel, 28)
+    place(frame.teams, x, h-36, teams, 28)
+    frame.selectorWidth = buttonWidth(frame.selector, 118)
+    frame.tauntWidth = buttonWidth(frame.taunts, 88)
+    frame.classButton:SetText(T("menu.class"))
+    frame.classWidth = buttonWidth(frame.classButton, 118)
+    if frame.classWidth + frame.selectorWidth + frame.tauntWidth + 26 > x then
+        frame.classButton:SetText(T("menu.short.class"))
+        frame.classButton:SetTooltip(T("menu.class"))
+        frame.classWidth = buttonWidth(frame.classButton, 70)
+    end
 end
 
 local function refreshMap(frame, pl)
@@ -352,7 +375,7 @@ local function refreshMap(frame, pl)
     if show then
         local requested = pl:GetNWBool("WantsVote", false)
         frame.vote:SetEnabled(not requested)
-        frame.vote:SetText(requested and "Vote requested" or voteLabel)
+        frame.vote:SetText(requested and T("menu.vote_sent") or T("menu.vote"))
         -- Keep the button still when a request is acknowledged.
         available = available-frame.voteWidth-10
     end
@@ -365,7 +388,7 @@ end
 local function refresh(frame, gm)
     local pl = LocalPlayer()
     frame.host:SetText(GetHostName())
-    frame.players:SetText(player.GetCount() .. " / " .. game.MaxPlayers() .. " players")
+    frame.players:SetText(T("menu.players", player.GetCount(), game.MaxPlayers()))
     frame.clock:SetText(timeLeft(gm))
     refreshMap(frame, pl)
     updateGuide(frame, gm)
@@ -380,9 +403,9 @@ local function refresh(frame, gm)
             x = x + width + 6
         end
     end
-    action(frame.classButton, hasClasses(gm, pl), 118)
-    action(frame.selector, canChooseProp(pl), 118)
-    action(frame.taunts, canTaunt(pl), 88)
+    action(frame.classButton, hasClasses(gm, pl), frame.classWidth)
+    action(frame.selector, canChooseProp(pl), frame.selectorWidth)
+    action(frame.taunts, canTaunt(pl), frame.tauntWidth)
     frame.nextUpdate = RealTime() + 0.25
 end
 
@@ -416,11 +439,11 @@ local function open(gm, joining, previous)
     frame.map:SetTooltip(game.GetMap())
     surface.SetFont("DermaDefault")
     frame.mapWidth = surface.GetTextSize(game.GetMap())+2
-    frame.voteWidth = surface.GetTextSize(voteLabel)+36
+    frame.voteWidth = math.max(surface.GetTextSize(T("menu.vote")), (surface.GetTextSize(T("menu.vote_sent"))))+36
     frame.playerIcon, frame.players = info("group")
     frame.timeIcon, frame.clock = info("clock")
     local key = input.LookupBinding("gm_showhelp")
-    frame.shortcut = label(frame, key and ("Press " .. key:upper() .. " to reopen this menu.") or "")
+    frame.shortcut = label(frame, key and T("menu.reopen", key:upper()) or "")
     frame.shortcut:SetBright(true)
     addPages(frame, gm, previous)
     addActions(frame, gm)
@@ -461,6 +484,10 @@ local affectsLayout = {selector=true, shop=true, dice=true, taunts=true, models=
 hook.Add("PHFeatureChanged", "PH_MainMenu", function(key)
     local frame = GAMEMODE.PHMainMenu
     if affectsLayout[key] and IsValid(frame) then frame.featuresChanged = true end
+end)
+hook.Add("PHLanguageChanged", "PH_MainMenu", function()
+    local frame = GAMEMODE.PHMainMenu
+    if IsValid(frame) then frame.featuresChanged = true end
 end)
 
 -- Fretta normally opens the team picker underneath the splash. Defer it

@@ -146,10 +146,10 @@ end
 local function check(gm, pl, manual, now, released)
     if not now or not eligible(gm, pl, released) then
         pl.PHStuck = nil
-        return false, "Unstuck is only available while you can play."
+        return false, "Unstuck is only available while you can play.", nil, "notices.unstuck_playing"
     end
     if now < (pl.PHNextRecovery or 0) then
-        return false, "Please wait before trying unstuck again."
+        return false, "Please wait before trying unstuck again.", nil, "notices.unstuck_wait"
     end
 
     local pos, prop = pl:GetPos(), pl.ph_prop
@@ -159,7 +159,7 @@ local function check(gm, pl, manual, now, released)
     if not hit.StartSolid and not hit.AllSolid then
         local requested = pl.PHStuck and pl.PHStuck.requested
         pl.PHStuck = nil
-        return false, "You aren't stuck.", requested
+        return false, "You aren't stuck.", requested, "notices.unstuck_clear"
     end
     local state = pl.PHStuck
     local shape = IsValid(prop) and prop.PHShape or nil
@@ -170,12 +170,12 @@ local function check(gm, pl, manual, now, released)
     end
     if manual then state.requested = true end
     if now - state.since < (state.requested and manualDelay or automaticDelay) then
-        return false, "Checking for a safe spot..."
+        return false, "Checking for a safe spot...", nil, "notices.unstuck_check"
     end
     local dest = findExit(pl, pos, low, high, ignore)
     pl.PHStuck = nil
     if not dest then
-        return false, "No safe spot nearby. Try again when the obstruction moves.", state.requested
+        return false, "No safe spot nearby. Try again when the obstruction moves.", state.requested, "notices.unstuck_blocked"
     end
 
     pl.PHNextRecovery = now + cooldown
@@ -184,13 +184,13 @@ local function check(gm, pl, manual, now, released)
     if IsValid(prop) and not IsValid(prop:GetParent()) then
         prop:SetPos(shape and dest - shape.offset or dest)
     end
-    return true, "You're unstuck."
+    return true, "You're unstuck.", nil, "notices.unstuck_done"
 end
 
 function GM:CheckUnstuck(pl, manual)
     if not self:FeatureEnabled("unstuck") then
         pl.PHStuck = nil
-        return false, "Unstuck is disabled on this server."
+        return false, "Unstuck is disabled on this server.", nil, "notices.unstuck_disabled"
     end
     return check(self, pl, manual, roundState(self))
 end
@@ -199,8 +199,8 @@ timer.Create("PH_Unstuck", 0.25, 0, function()
     if not GAMEMODE:FeatureEnabled("unstuck") then return end
     local now, released = roundState(GAMEMODE)
     for _, pl in player.Iterator() do
-        local moved, message, requested = check(GAMEMODE, pl, false, now, released)
-        if moved or requested then pl:ChatPrint(message) end
+        local moved, _, requested, key = check(GAMEMODE, pl, false, now, released)
+        if moved or requested then GAMEMODE.PHNotice(pl, key) end
     end
 end)
 
@@ -213,8 +213,8 @@ end)
 local function request(pl)
     if not IsValid(pl) or CurTime() < (pl.PHNextUnstuckRequest or 0) then return end
     pl.PHNextUnstuckRequest = CurTime() + 1
-    local _, message = GAMEMODE:CheckUnstuck(pl, true)
-    pl:ChatPrint(message)
+    local _, message, _, key = GAMEMODE:CheckUnstuck(pl, true)
+    if key then GAMEMODE.PHNotice(pl, key) else pl:ChatPrint(message) end
 end
 
 hook.Add("PlayerSay", "PH_Unstuck", function(pl, text)

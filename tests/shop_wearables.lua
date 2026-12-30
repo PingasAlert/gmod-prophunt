@@ -83,6 +83,7 @@ local function actor(side)
     return pl
 end
 assert(loadfile(path.."sh_shop.lua", "t", env))()
+dofile("tests/support/localization.lua")(env)
 local loadHooks = assert(loadfile(path.."cl_shop_wearables.lua", "t", env))
 loadHooks()
 local prop, other, hunter = actor(P), actor(P), actor(H)

@@ -1,5 +1,7 @@
 -- Prop Hunt's team menu. The shared rules decide what we can offer, and the
 -- server still validates each request, including Fretta's switch cooldown.
+local T, teamName = GM.PHText, GM.PHTeamName
+
 local function label(parent, bold, align)
     local text = vgui.Create("DLabel", parent)
     text:SetDark(true)
@@ -48,21 +50,21 @@ local function update(frame, gm)
         local allowed, reason = canChoose(gm, id)
         choice.button:SetEnabled(allowed)
         if id == "auto" then
-            choice.hint:SetText(playing and "You are already on a team." or choice.description)
+            choice.hint:SetText(playing and T("round.on_team") or choice.description)
         else
             local count = team.NumPlayers(id)
-            choice.title:SetText(team.GetName(id) .. " (" .. count .. (count == 1 and " Player)" or " Players)"))
+            choice.title:SetText(T(count == 1 and "round.player" or "round.players", teamName(id), count))
             local here = current == id
-            local selected = id == TEAM_SPECTATOR and "Spectating" or "Current team"
+            local selected = T(id == TEAM_SPECTATOR and "round.spectating" or "round.current_team")
             choice.button:SetText(here and selected or choice.action)
             if not allowed and not here and playing and not inRound and gm:TeamHasEnoughPlayers(id, pl) then
-                reason = "Switching would unbalance the teams."
+                reason = T("round.unbalanced")
             end
             choice.hint:SetText((not here and reason) or choice.description)
         end
     end
     if inRound and not playing then
-        frame.status:SetText("Round in progress. Join now to spawn next round.")
+        frame.status:SetText(T("round.in_progress"))
     else
         frame.status:SetText(frame.shortcut)
     end
@@ -155,22 +157,22 @@ function GM:ShowTeam()
     self.PHTeamPicker = frame
     frame:SetSkin("Default")
     frame:SetIcon("icon16/group.png")
-    frame:SetTitle("Choose Team")
+    frame:SetTitle(T("round.choose_team"))
     frame:SetScreenLock(true)
     frame.choices = {}
-    addChoice(frame, self, TEAM_HUNTERS, "Join Hunters", "Find and eliminate the disguised Props.")
-    addChoice(frame, self, TEAM_PROPS, "Join Props", "Hide as a prop and survive until time runs out.")
+    addChoice(frame, self, TEAM_HUNTERS, T("round.join_hunters"), T("round.hunters_goal"))
+    addChoice(frame, self, TEAM_PROPS, T("round.join_props"), T("round.props_goal"))
     if self.AllowAutoTeam then
-        addChoice(frame, self, "auto", "Auto-assign", "Join the smaller team. Ties are decided at random.", "arrow_switch")
+        addChoice(frame, self, "auto", T("round.auto"), T("round.auto_hint"), "arrow_switch")
     end
     if self.AllowSpectating then
-        addChoice(frame, self, TEAM_SPECTATOR, "Spectate", "Watch without joining either team.", "eye")
+        addChoice(frame, self, TEAM_SPECTATOR, T("round.spectate"), T("round.spectate_hint"), "eye")
     end
     frame.status = vgui.Create("DLabel", frame)
     local bind = input.LookupBinding("gm_showteam")
-    frame.shortcut = bind and ("Press " .. bind:upper() .. " to reopen team selection.") or ""
+    frame.shortcut = bind and T("round.reopen_team", bind:upper()) or ""
     frame.cancel = vgui.Create("DButton", frame)
-    frame.cancel:SetText("Close")
+    frame.cancel:SetText(T("common.close"))
     frame.cancel.DoClick = function() frame:Close() end
 
     local baseThink = frame.Think

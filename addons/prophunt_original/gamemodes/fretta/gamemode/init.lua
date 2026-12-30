@@ -374,7 +374,11 @@ function GM:OnPlayerChangedTeam( ply, oldteam, newteam )
 		ply.LastTeamChange = CurTime()
 		self:BecomeObserver( ply )
 		if ( self:InRound() && !ply:IsBot() ) then
-			ply:ChatPrint( "Round in progress. You'll spawn at the start of the next round." )
+			if self.PHNotice then
+				self.PHNotice(ply, "notices.next_round")
+			else
+				ply:ChatPrint( "Round in progress. You'll spawn at the start of the next round." )
+			end
 		end
 	elseif ( oldteam == TEAM_SPECTATOR ) then
 		if ( !self.NoAutomaticSpawning ) then ply:Spawn() end

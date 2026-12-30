@@ -85,15 +85,14 @@ t.On("recovery_ready", function(_,pl)
             filter={pl,pl.ph_prop}, mask=MASK_PLAYERSOLID,
             collisiongroup=COLLISION_GROUP_PLAYER_MOVEMENT}).StartSolid
     end
-    local meta, replies = FindMetaTable("Player"), {}
-    local original = meta.ChatPrint
-    function meta:ChatPrint(text)
-        if text == "Checking for a safe spot..." or text == "You're unstuck." then
-            table.insert(replies,{recipient=self,text=text})
+    local original, replies = GAMEMODE.PHNotice, {}
+    function GAMEMODE.PHNotice(recipient, key, ...)
+        if key == "notices.unstuck_check" or key == "notices.unstuck_done" then
+            table.insert(replies,{recipient=recipient,text=key})
         end
-        return original(self,text)
+        return original(recipient, key, ...)
     end
-    t.Cleanup(function() meta.ChatPrint = original end)
+    t.Cleanup(function() GAMEMODE.PHNotice = original end)
     block = frozen("models/hunter/blocks/cube1x1x1.mdl",before+Vector(50,0,25))
     block:SetPos(before+Vector(high.x-block:OBBMins().x-7,0,25))
     t.After(0.1,function()
@@ -106,8 +105,8 @@ t.On("recovery_ready", function(_,pl)
                 t.Log(reply.text)
                 t.Check(reply.recipient == pl, "private reply " .. i)
             end
-            t.Check(#replies==2 and replies[1].text=="Checking for a safe spot..."
-                and replies[2].text=="You're unstuck.", "both status messages")
+            t.Check(#replies==2 and replies[1].text=="notices.unstuck_check"
+                and replies[2].text=="notices.unstuck_done", "both status messages")
             t.Check(dist>0 and dist<=48 and not embedded() and pl.PHNextRecovery>CurTime(),
                 "safe recovery and cooldown")
             t.Check(pl:Health()==hp and IsValid(pl.ph_prop), "unchanged health and live disguise")

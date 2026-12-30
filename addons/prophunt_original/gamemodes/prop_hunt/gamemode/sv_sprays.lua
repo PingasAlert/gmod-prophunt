@@ -228,15 +228,15 @@ hook.Add("PlayerSay", "PH_Sprays", function(pl, text)
     if cmd ~= "!mspray" and cmd ~= "!movingspray" and cmd ~= "!clearmsprays" then return end
     if not ready(pl, "PHNextSprayCommand", 0.5) then return "" end
     if not GAMEMODE:FeatureEnabled("sprays") then
-        pl:ChatPrint("Moving Sprays are disabled.")
+        GAMEMODE.PHNotice(pl, "picker.sprays_off")
         return ""
     end
     if cmd == "!clearmsprays" then
         if pl:IsAdmin() or pl:IsListenServerHost() then
             GAMEMODE:ResetSprays()
-            pl:ChatPrint("All moving sprays cleared.")
+            GAMEMODE.PHNotice(pl, "notices.sprays_cleared")
         else
-            pl:ChatPrint("Only admins can clear everyone's sprays.")
+            GAMEMODE.PHNotice(pl, "notices.sprays_admin")
         end
     else
         net.Start("PH_SprayOpen")

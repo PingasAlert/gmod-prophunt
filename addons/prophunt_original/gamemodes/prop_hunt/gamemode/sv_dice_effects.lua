@@ -111,7 +111,7 @@ local function sonar(pl, radius)
             count = count + 1
         end
     end
-    pl:ChatPrint(("Sonar found %d %s within %d units."):format(count, count == 1 and "enemy" or "enemies", radius))
+    GAMEMODE.PHNotice(pl, count == 1 and "notices.sonar_one" or "notices.sonar_many", count, radius)
 end
 
 function GM:PulseDiceEffect(pl, effect, roll, now)

@@ -16,20 +16,27 @@ function GM:TeamHasEnoughPlayers(id, ply)
     return team.NumPlayers(id) > remaining
 end
 
+-- Keep the English verdict for server callers and its key for the recipient.
+local T = CLIENT and GM.PHText
+local function denied(key, message)
+    return false, T and T(key) or message, key
+end
+
 function GM:PropHuntTeamChoice(ply, id)
-    if not IsValid(ply) or not ply:IsPlayer() then return false, "Player unavailable." end
-    if not playing(id) and id ~= TEAM_SPECTATOR then return false, "Unknown team." end
-    if not team.Joinable(id) then return false, "This team is unavailable." end
-    if ply:Team() == id then return false, "You are already on this team." end
+    if not IsValid(ply) or not ply:IsPlayer() then return denied("round.unavailable_player", "Player unavailable.") end
+    if not playing(id) and id ~= TEAM_SPECTATOR then return denied("round.unknown_team", "Unknown team.") end
+    if not team.Joinable(id) then return denied("round.unavailable_team", "This team is unavailable.") end
+    if ply:Team() == id then return denied("round.already_joined", "You are already on this team.") end
     if id == TEAM_SPECTATOR then
-        if not self.AllowSpectating then return false, "Spectating is disabled." end
+        if not self.AllowSpectating then return denied("round.no_spectators", "Spectating is disabled.") end
         return true
     end
     if playing(ply:Team()) and GetGlobalBool("InRound", false) then
-        return false, "You can change sides between rounds."
+        return denied("round.between_rounds", "You can change sides between rounds.")
     end
     if self:TeamHasEnoughPlayers(id, ply) then
-        return false, "Join " .. team.GetName(opposite(id)) .. " to keep the teams balanced."
+        return denied(opposite(id) == TEAM_HUNTERS and "round.balance_hunters" or "round.balance_props",
+            "Join " .. team.GetName(opposite(id)) .. " to keep the teams balanced.")
     end
     return true
 end
@@ -128,9 +135,11 @@ function GM:OnRoundResult(result)
 end
 
 function GM:PlayerCanJoinTeam(ply, id)
-    local allowed, reason = self:PropHuntTeamChoice(ply, id)
+    local allowed, reason, key = self:PropHuntTeamChoice(ply, id)
     if not allowed then
-        if IsValid(ply) and ply:IsPlayer() then ply:ChatPrint(reason) end
+        if IsValid(ply) and ply:IsPlayer() then
+            if key then self.PHNotice(ply, key) else ply:ChatPrint(reason) end
+        end
         return false
     end
     -- Keep Fretta's existing team-switch cooldown and normal join/class flow.
@@ -177,9 +186,9 @@ function GM:PreparePropHuntTeams(number)
             end
             if correct then
                 ply.PHBalanceRound = number
-                ply:ChatPrint("Team balance placed you on " .. team.GetName(target) .. ".")
+                self.PHNotice(ply, target == TEAM_HUNTERS and "notices.to_hunters" or "notices.to_props")
             elseif swap then
-                ply:ChatPrint("Teams have been swapped!")
+                self.PHNotice(ply, "notices.swapped")
             end
         end
     end

@@ -186,6 +186,7 @@ local function newClient()
         surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*6,14 end},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
+    dofile("tests/support/localization.lua")(env)
     assert(loadfile(root.."cl_derma.lua","t",env))()
     assert(loadfile(root.."cl_keybinds.lua","t",env))()
     assert(loadfile(root.."sh_dice.lua","t",env))()

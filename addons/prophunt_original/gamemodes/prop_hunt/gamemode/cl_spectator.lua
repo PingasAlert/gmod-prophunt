@@ -1,11 +1,12 @@
 -- Fretta owns the camera, target selection and key presses. Only describe
 -- the current view here, including the gap while a lost target is replaced.
+local T, teamName = GM.PHText, GM.PHTeamName
 local modes = {
-    [OBS_MODE_CHASE] = "Chase camera",
-    [OBS_MODE_IN_EYE] = "First person",
-    [OBS_MODE_ROAMING] = "Free roam",
-    [OBS_MODE_DEATHCAM] = "Death camera",
-    [OBS_MODE_FREEZECAM] = "Freeze camera"
+    [OBS_MODE_CHASE] = "round.chase",
+    [OBS_MODE_IN_EYE] = "round.first_person",
+    [OBS_MODE_ROAMING] = "round.roam",
+    [OBS_MODE_DEATHCAM] = "round.death_cam",
+    [OBS_MODE_FREEZECAM] = "round.freeze_cam"
 }
 
 local function observer(pl)
@@ -62,9 +63,9 @@ end
 
 local function key(action)
     local bind = input.LookupBinding(action)
-    if not bind then return "Unbound" end
-    if bind:lower() == "mouse1" then return "Left click" end
-    if bind:lower() == "mouse2" then return "Right click" end
+    if not bind then return T("round.unbound") end
+    if bind:lower() == "mouse1" then return T("round.mouse1") end
+    if bind:lower() == "mouse2" then return T("round.mouse2") end
     return bind:upper()
 end
 
@@ -76,17 +77,17 @@ local function update(panel, pl, mode, target, side)
         local col = side and team.GetColor(side) or Color(220, 220, 220)
         panel.header:SetBackgroundColor(Color(102+0.6*col.r, 102+0.6*col.g, 102+0.6*col.b))
     end
-    panel.title:SetText(target and ("Watching " .. target:Nick()) or "Spectating")
-    panel.team:SetText(side and team.GetName(side) or "")
-    panel.mode:SetText(modes[mode])
+    panel.title:SetText(target and T("round.watching", target:Nick()) or T("round.spectating"))
+    panel.team:SetText(side and teamName(side) or "")
+    panel.mode:SetText(T(modes[mode]))
     local choose = input.LookupBinding("gm_showteam")
-    local status = spectator and (choose and (choose:upper() .. " to choose a team") or "Choose a team in the main menu")
-        or "You'll play next round"
-    local controls = "Change view [" .. key("+jump") .. "]"
+    local status = spectator and (choose and T("round.choose_key", choose:upper()) or T("round.choose_main"))
+        or T("round.next_round")
+    local controls = T("round.view", key("+jump"))
     if target or (roam and hasTarget(pl)) then
-        controls = "Next [" .. key("+attack") .. "]     Previous [" .. key("+attack2") .. "]     " .. controls
+        controls = T("round.cycle", key("+attack"), key("+attack2"), controls)
     elseif roam then
-        controls = spectator and "No players to follow" or "No living teammates to follow"
+        controls = T(spectator and "round.no_players" or "round.no_teammates")
     end
     panel.status:SetText(status)
     panel.controls:SetText(controls)

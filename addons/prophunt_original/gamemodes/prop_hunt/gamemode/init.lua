@@ -8,6 +8,17 @@ AddCSLuaFile("cl_team_picker.lua")
 AddCSLuaFile("prop_hunt/settings.lua")
 include("sh_client_files.lua")
 
+-- Loose multiplayer installs have no Workshop dependency. Only send our
+-- catalogues, never other add-ons' strings in the shared resource folder.
+if resource then
+    for _, code in ipairs({"en", "es-es", "de", "fr", "ru", "pt-br"}) do
+        local folder = "resource/localization/" .. code .. "/"
+        for _, name in ipairs(file.Find(folder .. "prophunt_*.properties", "GAME")) do
+            resource.AddSingleFile(folder .. name)
+        end
+    end
+end
+
 
 -- If there is a mapfile send it to the client (sometimes servers want to change settings for certain maps)
 if file.Exists("../gamemodes/prop_hunt/gamemode/maps/"..game.GetMap()..".lua", "LUA") then
@@ -17,6 +28,7 @@ end
 
 -- Include the required lua files
 include("sh_init.lua")
+include("sv_notices.lua")
 include("sv_accounts.lua")
 include("sv_player_models.lua")
 include("sh_dice.lua")
@@ -145,7 +157,7 @@ function GM:PlayerUse(pl, ent)
 		local copied, reason = self:TryPropDisguise(pl, ent)
 		if not copied then
 			if reason && CurTime() >= (pl.PHNextCopyHint or 0) then
-				pl:ChatPrint(reason)
+				self.PHPropNotice(pl, reason)
 				pl.PHNextCopyHint = CurTime() + 1
 			end
 			return false

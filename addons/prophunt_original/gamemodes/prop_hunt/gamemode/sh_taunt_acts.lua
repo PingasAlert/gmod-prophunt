@@ -20,28 +20,34 @@ local acts = {
 }
 GM.PHTauntActs = acts
 
+-- The server also uses these checks to authorize native act commands.
+local T = GM.PHText
+local function deny(key, reason)
+    return false, T and T(key) or reason
+end
+
 -- Previewing never touches the live player. The hidden Prop owner and
 -- the separately posed ph_prop must both stay out of native taunts.
 function GM:CanPerformTauntAct(pl, index)
     local act = acts[index]
-    if not act or not act.activity then return false, "Choose an animation." end
-    if not self:FeatureEnabled("taunts") then return false, "Taunts are disabled." end
+    if not act or not act.activity then return deny("picker.choose_act", "Choose an animation.") end
+    if not self:FeatureEnabled("taunts") then return deny("picker.taunts_disabled", "Taunts are disabled.") end
     if not GetGlobalBool("InRound", false) or GetGlobalBool("IsEndOfGame", false)
         or not IsValid(pl) or not pl:IsPlayer() or not pl:Alive() or pl:IsObserver() then
-        return false, "Join a round to perform an animation."
+        return deny("picker.join_act", "Join a round to perform an animation.")
     end
-    if pl:Team() ~= TEAM_HUNTERS then return false, "Only Hunters can perform animations." end
+    if pl:Team() ~= TEAM_HUNTERS then return deny("picker.hunters_only", "Only Hunters can perform animations.") end
     if pl.PHHunterHiding or CurTime() < GetGlobalFloat("RoundStartTime", 0) + HUNTER_BLINDLOCK_TIME then
-        return false, "Wait for Hunter release."
+        return deny("picker.wait_release", "Wait for Hunter release.")
     end
-    if pl:IsFrozen() then return false, "Wait until you can move." end
-    if pl:IsPlayingTaunt() then return false, "An animation is already playing." end
+    if pl:IsFrozen() then return deny("picker.wait_move", "Wait until you can move.") end
+    if pl:IsPlayingTaunt() then return deny("picker.already_acting", "An animation is already playing.") end
     -- Some rigs resolve missing acts to the default sequence. Sequence
     -- zero is only valid when it actually carries the requested activity.
     local sequence = pl:SelectWeightedSequence(act.activity)
     if not sequence or sequence < 0 or pl:GetSequenceActivity(sequence) ~= act.activity
         or pl:SequenceDuration(sequence) <= 0 then
-        return false, "Your model lacks this animation."
+        return deny("picker.model_lacks", "Your model lacks this animation.")
     end
     return true
 end

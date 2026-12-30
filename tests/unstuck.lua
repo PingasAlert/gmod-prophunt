@@ -17,6 +17,7 @@ local tick, now, start = nil, 100, 100
 local stuck, sealed, traces, moves = true, false, 0, 0
 local ceiling
 local gm = {PHRoundGeneration=1}
+dofile("tests/support/notices.lua")(gm)
 function gm:FeatureEnabled(key) assert(key=="unstuck") return not self.disabled end
 local pl = {team=2,pos=vec(0,0,0),ph_prop={}}
 function pl:Alive() return not self.dead end

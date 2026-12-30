@@ -1,4 +1,5 @@
 -- Map names, totals and the local player's choice all come from the server.
+local T = GM.PHText
 local nextRepair = 0
 local function sync()
     nextRepair = RealTime() + 1
@@ -138,7 +139,7 @@ local function addMap(frame, index, map)
     row.name = label(row, false)
     row.name:Dock(FILL)
     row.name:DockMargin(12, 0, 8, 0)
-    row.name:SetText(map:lower() == game.GetMap():lower() and map .. "   (Replay)" or map)
+    row.name:SetText(map:lower() == game.GetMap():lower() and T("round.replay", map) or map)
     function row:DoClick()
         if not IsValid(frame) or not frame:IsVisible() or frame.winner ~= 0 or frame.choice == index then return end
         local now = RealTime()
@@ -160,9 +161,9 @@ local function layout(frame)
     frame:SetSize(w, h)
     frame:SetPos(math.floor((sw-w)/2), math.min(math.floor((sh-h)/2), sh-h-88))
     frame.heading:SetPos(12, 28)
-    frame.heading:SetSize(w-176, 28)
-    frame.clock:SetPos(w-156, 28)
-    frame.clock:SetSize(144, 28)
+    frame.heading:SetSize(w-212, 28)
+    frame.clock:SetPos(w-192, 28)
+    frame.clock:SetSize(180, 28)
     frame.list:SetPos(8, 58)
     frame.list:SetSize(w-16, h-100)
     frame.status:SetPos(12, h-36)
@@ -180,21 +181,21 @@ local function update(frame)
     local won = frame.winner ~= 0
     local closed = won or seconds == 0
     frame.seconds = seconds
-    frame.clock:SetText((won and "Changing in " or "Voting ends in ") .. util.ToMinutesSeconds(seconds))
-    frame.heading:SetText(won and "Next map: " .. frame.maps[frame.winner] or "Choose the next map")
+    frame.clock:SetText(T(won and "round.changing" or "round.voting_ends", util.ToMinutesSeconds(seconds)))
+    frame.heading:SetText(won and T("round.next_map", frame.maps[frame.winner]) or T("round.choose_map"))
     if won then
-        frame.status:SetText("Voting has ended.")
+        frame.status:SetText(T("round.voted"))
     elseif closed then
-        frame.status:SetText("Waiting for the result...")
+        frame.status:SetText(T("round.wait_result"))
     elseif frame.choice ~= 0 then
-        frame.status:SetText("Vote recorded. Click another map to change your vote.")
+        frame.status:SetText(T("round.vote_recorded"))
     else
-        frame.status:SetText("Click a map to vote. You can change your vote until time runs out.")
+        frame.status:SetText(T("round.vote_hint"))
     end
     for index, row in ipairs(frame.rows) do
         local selected = index == frame.choice
         row:SetEnabled(not closed and not selected)
-        row.mark:SetText(index == frame.winner and "Winner" or selected and "Your vote" or "")
+        row.mark:SetText(index == frame.winner and T("round.winner") or selected and T("round.your_vote") or "")
     end
 end
 
@@ -212,7 +213,7 @@ local function create(gm, id, maps)
     gm.PHMapVote = frame
     frame.id, frame.maps, frame.rows = id, maps, {}
     frame:SetSkin("Default")
-    frame:SetTitle("Map Vote")
+    frame:SetTitle(T("round.map_vote"))
     frame:SetIcon("icon16/map.png")
     frame:SetScreenLock(true)
     frame:SetDeleteOnClose(false)
@@ -224,8 +225,8 @@ local function create(gm, id, maps)
     frame.status = label(frame, true)
     frame.status:SetFont("DermaDefault")
     frame.dismiss = vgui.Create("DButton", frame)
-    frame.dismiss:SetText("Minimize")
-    frame.dismiss:SetTooltip("Hide the ballot and keep your vote.")
+    frame.dismiss:SetText(T("round.minimize"))
+    frame.dismiss:SetTooltip(T("round.hide_vote"))
     frame.dismiss.DoClick = function() frame:Close() end
     local baseThink = frame.Think
     function frame:Think()
@@ -252,7 +253,7 @@ end
 local function setCounts(frame, choice, counts)
     frame.choice = choice
     for i, count in ipairs(counts) do
-        frame.rows[i].count:SetText(count .. (count == 1 and " vote" or " votes"))
+        frame.rows[i].count:SetText(T(count == 1 and "round.vote" or "round.votes", count))
     end
 end
 
@@ -311,8 +312,8 @@ hook.Add("HUDPaint", "PH_MapVote", function()
     local frame = GAMEMODE.PHMapVote
     if not IsValid(frame) or frame:IsVisible() then return end
     local key = input.LookupBinding("gm_showhelp")
-    local reopen = key and "Press " .. key:upper() or "Run gm_showhelp"
-    local title = frame.winner ~= 0 and "Next map: " .. frame.maps[frame.winner] or "Map vote"
-    local hint = title .. "   " .. util.ToMinutesSeconds(remaining(frame)) .. "   " .. reopen .. " to reopen"
+    local reopen = key and T("round.reopen_vote", key:upper()) or T("round.reopen_command")
+    local title = frame.winner ~= 0 and T("round.next_map", frame.maps[frame.winner]) or T("round.map_vote")
+    local hint = title .. "   " .. util.ToMinutesSeconds(remaining(frame)) .. "   " .. reopen
     draw.SimpleTextOutlined(hint, "DermaDefaultBold", ScrW()/2, 32, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 end)

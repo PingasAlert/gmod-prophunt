@@ -1,6 +1,17 @@
 -- IDs are stored on the server. Keep them stable even when moving a row.
 local shop = {kill=1, death=1, win=5, loss=5, items={}}
 GM.PHShop = shop
+-- The shop state and the server's reward API use these English values.
+-- Translate recognized results on the recipient only. Keep custom reasons.
+shop.rewards = {
+    ["Round win"]="shop.win", ["Round loss"]="shop.loss", Draw="shop.draw",
+    ["Round result"]="shop.result", Reward="shop.reward"
+}
+shop.accountErrors = {
+    ["A Steam account is required to save GPoints."]="shop.need_steam",
+    ["Refund pending. Retry to refresh your account."]="shop.refund",
+    ["Could not load your Points Shop data."]="shop.load_error"
+}
 shop.categories = {
     {slot="badge", name="Badges", items={
         {id=1, name="Cardboard Box", icon="icon16/package.png",         price=10},

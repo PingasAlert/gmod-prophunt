@@ -1,5 +1,6 @@
 -- Manual controls from the custom ULX Taunt Menu, using stock Derma.
 local keys = GM.PHKeys
+local T, lower = GM.PHText, GM.PHLower
 local nextOpen = 0
 local cached
 
@@ -26,10 +27,10 @@ local function updateShortcut(frame)
     local key = keys.Name("taunts")
     if frame.shortcutName ~= key then
         frame.shortcutName = key
-        frame.shortcut:SetText("Open this menu with " .. key)
-        frame.pin:SetTooltip("Return to play with the list visible. Press " .. key .. " to use it again.")
+        frame.shortcut:SetText(T("picker.open_with", key))
+        frame.pin:SetTooltip(T("picker.pin_hint", key))
     end
-    frame:SetTitle(frame.pinned and "Taunt Menu  -  Press " .. key .. " to return" or "Taunt Menu")
+    frame:SetTitle(frame.pinned and T("picker.pinned", key) or T("picker.taunt_menu"))
 end
 
 local function setPinned(frame, pinned)
@@ -43,11 +44,11 @@ end
 
 local function animationState(frame)
     local index = frame.animation.selected
-    if not index then return false, "No animations available for this model." end
+    if not index then return false, T("picker.unsupported") end
     local allowed, reason = GAMEMODE:CanPerformTauntAct(LocalPlayer(), index)
     if not allowed then return false, reason end
-    if CurTime() < (frame.actPendingUntil or 0) then return false, "Starting animation..." end
-    return true, "Ready to perform"
+    if CurTime() < (frame.actPendingUntil or 0) then return false, T("picker.starting") end
+    return true, T("picker.ready_act")
 end
 
 local function update(frame)
@@ -64,17 +65,17 @@ local function update(frame)
     frame.play:SetEnabled(selected and ready and not frame.pinned)
     local status
     if frame.empty then
-        status = "No taunts available for your team."
+        status = T("picker.empty")
     elseif remaining > 0 then
-        status = "Next taunt in " .. remaining .. "s"
+        status = T("picker.cooldown", remaining)
     elseif not ready then
-        status = "Playing..."
+        status = T("picker.playing")
     elseif frame.noResults:IsVisible() then
-        status = "No matching taunts."
+        status = T("picker.no_taunts")
     elseif selected then
-        status = "Ready to play"
+        status = T("picker.ready")
     else
-        status = "Select a taunt or double-click to play."
+        status = T("picker.choose_taunt")
     end
     frame.status:SetText(status)
 end
@@ -141,7 +142,7 @@ end
 local function filter(frame, resetScroll)
     local list = frame.list
     local text = frame.search:GetText()
-    local query = text:lower():match("^%s*(.-)%s*$")
+    local query = lower(text):match("^%s*(.-)%s*$")
     query = query:match("^prop_hunt/taunts/(.+)$") or query:gsub("^phe_taunts/", "")
     local favoritesOnly = frame.favorites:GetChecked()
     local matches, starred = 0, 0
@@ -158,18 +159,19 @@ local function filter(frame, resetScroll)
         frame.selected = nil
     end
     local count = #list.Lines
-    frame.nameColumn:SetName("Taunts (" .. matches .. (matches == count and "" or " of " .. count) .. ")")
-    frame.favorites:SetText("Favorites only (" .. starred .. ")")
+    local shown = matches == count and matches or T("picker.count", matches, count)
+    frame.nameColumn:SetName(T("common.taunts") .. " (" .. shown .. ")")
+    frame.favorites:SetText(T("picker.favorites", starred))
     frame.clear:SetEnabled(text ~= "")
     frame.noResults:SetVisible(matches == 0)
     if matches == 0 then
-        local hint = "No matches. Try a different search."
+        local hint = T("picker.empty_search")
         if frame.empty then
-            hint = "No taunts are available for " .. (frame.side == TEAM_PROPS and "Props." or "Hunters.")
+            hint = T("picker.empty_team", frame.side == TEAM_PROPS and T("common.props") or T("common.hunters"))
         elseif favoritesOnly and starred == 0 then
-            hint = "Turn off Favorites only and click a star to add a taunt."
+            hint = T("picker.no_favorites")
         elseif favoritesOnly then
-            hint = "No matching favorites. Clear the search or show all taunts."
+            hint = T("picker.favorites_search")
         end
         frame.noResults:SetText(hint)
     end
@@ -189,8 +191,8 @@ local function addStar(frame, row)
     local function refresh()
         local saved = frame.saved[row.fileName]
         star:SetColor(saved and gold or dim)
-        star:SetTooltip(saved and "Remove from favorites" or "Add to favorites")
-        row:SetSortValue(3, (saved and "0" or "1") .. row.fileName:lower())
+        star:SetTooltip(saved and T("picker.unstar") or T("picker.star"))
+        row:SetSortValue(3, (saved and "0" or "1") .. row.fileKey)
     end
     function star:DoClick()
         if not current(frame) or not row:IsVisible() then return end
@@ -212,10 +214,10 @@ end
 local function addFilters(frame)
     local page = frame.audio
     frame.search = vgui.Create("DTextEntry", page)
-    frame.search:SetPlaceholderText("Search taunts by name or folder")
+    frame.search:SetPlaceholderText(T("picker.search_taunts"))
     frame.search:SetUpdateOnType(true)
     frame.search.OnValueChange = function() filter(frame, true) end
-    frame.clear = button(page, "Clear", "cross", function()
+    frame.clear = button(page, T("picker.clear"), "cross", function()
         frame.search:SetText("")
         filter(frame, true)
     end)
@@ -279,13 +281,13 @@ end
 
 local function layoutAudio(frame, w, h)
     if w < 400 or h < 120 then return end
-    place(frame.search, 8, 8, w-242, 24)
-    place(frame.clear, w-228, 8, 80, 24)
-    place(frame.favorites, w-136, 12, 128, 16)
+    place(frame.search, 8, 8, w-272, 24)
+    place(frame.clear, w-258, 8, 80, 24)
+    place(frame.favorites, w-166, 12, 158, 16)
     place(frame.list, 8, 38, w-16, h-80)
     place(frame.noResults, 16, 60, w-32, h-104)
-    place(frame.pitch, 12, h-36, w-130, 28)
-    place(frame.reset, w-110, h-35, 102, 25)
+    place(frame.pitch, 12, h-36, w-190, 28)
+    place(frame.reset, w-170, h-35, 162, 25)
 end
 
 local function layout(frame)
@@ -336,14 +338,14 @@ local function open(token, wait, clips)
     tabs:SetFadeTime(0)
     frame.tabs = tabs
     frame.audio = vgui.Create("DPanel", tabs)
-    frame.audioTab = tabs:AddSheet("Audio", frame.audio, "icon16/sound.png").Tab
+    frame.audioTab = tabs:AddSheet(T("picker.audio"), frame.audio, "icon16/sound.png").Tab
     local list = vgui.Create("DListView", frame.audio)
     frame.list = list
     list:SetMultiSelect(false)
     list:SetDataHeight(20)
-    frame.nameColumn = list:AddColumn("Taunts")
-    list:AddColumn("Length"):SetFixedWidth(74)
-    list:AddColumn("Favorite"):SetFixedWidth(68)
+    frame.nameColumn = list:AddColumn(T("common.taunts"))
+    list:AddColumn(T("picker.length")):SetFixedWidth(74)
+    list:AddColumn(T("picker.favorite")):SetFixedWidth(84)
     addFilters(frame)
     local byName, names = {}, {}
     for i, clip in ipairs(clips) do
@@ -352,18 +354,19 @@ local function open(token, wait, clips)
         names[i] = fileName
         local name = fileName:sub(1, -5):gsub("_", " ")
         -- Show exact filenames when two clips would otherwise share a label.
-        local previous = byName[name:lower()]
+        local nameKey, fileKey = lower(name), lower(fileName)
+        local previous = byName[nameKey]
         if previous then
             previous:SetColumnText(1, previous.fileName)
-            previous:SetSortValue(1, previous.fileName:lower())
+            previous:SetSortValue(1, previous.fileKey)
         end
         local label = previous and fileName or name
         local row = list:AddLine(label, lengthText(tenths))
-        byName[name:lower()] = row
+        byName[nameKey] = row
         row.tauntIndex = i
-        row.fileName = fileName
-        row.searchText = fileName:lower() .. "\n" .. name:lower()
-        row:SetSortValue(1, label:lower())
+        row.fileName, row.fileKey = fileName, fileKey
+        row.searchText = fileKey .. "\n" .. nameKey
+        row:SetSortValue(1, previous and fileKey or nameKey)
         row:SetSortValue(2, tenths)
         row:SetTooltip(path)
     end
@@ -374,35 +377,35 @@ local function open(token, wait, clips)
     function list:DoDoubleClick(_, row) play(frame, row) end
 
     frame.pitch = vgui.Create("DNumSlider", frame.audio)
-    frame.pitch:SetText("Pitch")
+    frame.pitch:SetText(T("picker.pitch"))
     frame.pitch:SetDark(true)
     frame.pitch:SetMin(50)
     frame.pitch:SetMax(255)
     frame.pitch:SetDecimals(0)
     frame.pitch:SetDefaultValue(100)
-    frame.reset = button(frame.audio, "Reset pitch", "arrow_refresh", function() frame.pitch:SetValue(100) end)
+    frame.reset = button(frame.audio, T("picker.reset_pitch"), "arrow_refresh", function() frame.pitch:SetValue(100) end)
     function frame.audio:PerformLayout(w, h) layoutAudio(frame, w, h) end
 
     frame.shortcut = vgui.Create("DCheckBoxLabel", frame)
     frame.shortcut:SetConVar("ulx_tauntmenu_c_bind")
-    frame.pin = button(frame, "Keep on screen", "application_double", function()
+    frame.pin = button(frame, T("picker.pin"), "application_double", function()
         if keys.Enabled("taunts") then setPinned(frame, true) end
     end)
     frame.status = vgui.Create("DLabel", frame)
     frame.status:SetBright(true)
-    frame.play = button(frame, "Play selected", "control_play_blue", function()
+    frame.play = button(frame, T("picker.play"), "control_play_blue", function()
         if frame.showAnimation then perform(frame) else play(frame, frame.selected) end
     end)
-    frame.cancel = button(frame, "Close", "cross", function() frame:Close() end)
+    frame.cancel = button(frame, T("common.close"), "cross", function() frame:Close() end)
     frame.animation = GAMEMODE:CreateTauntAnimation(tabs, function() update(frame) end)
-    frame.animationTab = tabs:AddSheet("Animation", frame.animation, "icon16/user.png").Tab
+    frame.animationTab = tabs:AddSheet(T("picker.animation"), frame.animation, "icon16/user.png").Tab
     function tabs:OnActiveTabChanged(_, new)
         frame.showAnimation = new == frame.animationTab
         if frame.showAnimation then
             if vgui.GetKeyboardFocus() == frame.search then frame.search:KillFocus() end
             frame.animation:RefreshModel(previewModel(frame))
         end
-        frame.play:SetText(frame.showAnimation and "Perform animation" or "Play selected")
+        frame.play:SetText(frame.showAnimation and T("picker.perform") or T("picker.play"))
         update(frame)
     end
     layout(frame)
@@ -446,7 +449,7 @@ net.Receive("PH_TauntReset", function()
     local frame = GAMEMODE.PHTauntMenu
     if not IsValid(frame) or token ~= frame.token then return end
     frame:Close()
-    chat.AddText("Taunt access changed. Reopen the Taunt Menu.")
+    chat.AddText(T("picker.access_changed"))
 end)
 
 hook.Add("Think", "PH_TauntKey", function()

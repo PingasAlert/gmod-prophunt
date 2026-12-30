@@ -165,7 +165,7 @@ reconcile = function(pl, account)
         account.balance = account.balance + delta
         if not persist(pl, account) then return nil, "Refund pending. Retry to refresh your account." end
         applyEquipment(pl, account)
-        pl:ChatPrint("Points Shop refund  +" .. delta .. " GPoints")
+        GAMEMODE.PHNotice(pl, "shop.refunded", delta)
     end
     return account
 end
@@ -195,19 +195,22 @@ function GM:AdjustGPoints(pl, amount, reason)
         or not unsigned(math.abs(amount)) or amount == 0 then return false end
     local account, err = readAccount(pl)
     if not account or account.balance > maxValue - amount then
-        pl:ChatPrint(err or "GPoints balance is full.")
+        self.PHNotice(pl, err and (shop.accountErrors[err] or "shop.load_error") or "shop.full")
         return false
     end
     amount = math.max(-account.balance, amount)
     if amount == 0 then return true end
     account.balance = account.balance + amount
-    local message = string.format("%s  %+d %s", reason or "Round result", amount,
-        math.abs(amount) == 1 and "GPoint" or "GPoints")
+    reason = reason or "Round result"
+    local delta = string.format("%+d %s", amount, math.abs(amount) == 1 and "GPoint" or "GPoints")
+    local message = reason .. "  " .. delta
     if not save(pl, account, message) then
-        pl:ChatPrint("Your GPoints change could not be saved.")
+        self.PHNotice(pl, "shop.points_error")
         return false
     end
-    pl:ChatPrint(message .. "  (" .. account.balance .. " total)")
+    local result = shop.rewards[reason]
+    if result then self.PHNotice(pl, result, delta, account.balance)
+    else self.PHNotice(pl, "shop.custom_reward", delta, account.balance, reason) end
     return true
 end
 
@@ -227,7 +230,7 @@ hook.Add("PlayerSay", "PH_Shop", function(pl, text)
     if human(pl) and CurTime() >= (pl.PHNextShopOpen or 0) then
         pl.PHNextShopOpen = CurTime() + 0.5
         if not GAMEMODE:FeatureEnabled("shop") then
-            pl:ChatPrint("The Points Shop is disabled.")
+            GAMEMODE.PHNotice(pl, "shop.closed")
             return ""
         end
         net.Start("PH_OpenShop")

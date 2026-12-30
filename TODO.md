@@ -227,6 +227,14 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 7.7 [Compare package sizes and image quality](docs/phase7.md#77-package-size-and-image-quality). Keep all 32 original backgrounds after timing GMod menu changes.
 - [x] 7.8 [Repeat the benchmarks and gameplay checks on the release candidate](docs/phase7.md#78-release-candidate-checks).
 
+## Phase 8 — [Language support](docs/phase8.md)
+
+- [x] 8.1 Use the player's GMod language for English, Spanish (Spain), German, French, Russian and Brazilian Portuguese. Include an English fallback when resource downloads are blocked.
+- [x] 8.2 Translate F1, team selection, HUD, scoreboard, map voting, spectating and gameplay notifications. Keep server commands and player names intact.
+- [x] 8.3 Translate the Prop Selector, all 413 model descriptions, 39 fallback lines, taunt labels, sprays, shop, dice and F1 administration. Preserve custom content and ownership.
+- [x] 8.4 Validate translation keys, substitutions, source content, fallback and GMA packaging.
+- [ ] 8.5 Review the translations with native speakers and check a mixed-language round with friends.
+
 ## Friends playtest feedback
 
 ### Gameplay fixes

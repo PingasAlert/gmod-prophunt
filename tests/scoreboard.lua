@@ -106,6 +106,7 @@ local env=setmetatable({
     surface={SetFont=noop,GetTextSize=function(s) return #s*7,14 end},
     math=setmetatable({Clamp=function(v,a,b) return math.max(a,math.min(b,v)) end},{__index=math}),
 },{__index=_G})
+dofile("tests/support/localization.lua")(env)
 assert(loadfile(path.."sh_shop.lua","t",env))()
 assert(loadfile(path.."cl_scoreboard.lua","t",env))()
 
@@ -266,7 +267,7 @@ other.removed=true
 prop.id=S
 local choosing,joining=add("Waiting",U),add("Joining",C)
 refresh()
-one("Spectator Crate")
+one("Spectators Crate")
 one("Unassigned Waiting")
 one("Connecting Joining")
 one("Hunters (0 Players)")
@@ -366,9 +367,9 @@ for _,p in ipairs(members) do p.removed=true end
 local watchers={}
 for i=1,3 do watchers[i]=add(("Observer%02d"):format(i)..string.rep("x",20),S) end
 refresh()
-one("Spectator "..watchers[1].name..", "..watchers[2].name)
+one("Spectators "..watchers[1].name..", "..watchers[2].name)
 press("End")
-one("Spectator "..watchers[3].name)
+one("Spectators "..watchers[3].name)
 one(me.name)
 gm:ScoreboardHide()
 print("PASS TAB scoreboard, shop badges, HUD clearance, narrow and wide layouts, remapped paging, live stats, ties, role swaps and observers")

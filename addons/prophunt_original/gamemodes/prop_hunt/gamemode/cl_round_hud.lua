@@ -1,4 +1,5 @@
 -- These notices are independent of Fretta's bottom info bar.
+local T = GM.PHText
 local noticeHeight = 32
 local function makeNotice()
     local panel = vgui.Create("DPanel")
@@ -43,6 +44,7 @@ local function setup()
 end
 hook.Add("InitPostEntity", "PH_HUDNotices", setup)
 hook.Add("OnReloaded", "PH_HUDNotices", setup)
+hook.Add("PHLanguageChanged", "PH_HUDNotices", setup)
 
 local function show(panel, image, message, x, y, align)
     if panel.image ~= image then
@@ -74,11 +76,11 @@ local function updateRelease(panel, now)
         local seconds = math.ceil(remaining)
         if panel.seconds ~= seconds then
             panel.seconds = seconds
-            panel.countdown = "Hunters released in " .. util.ToMinutesSeconds(seconds)
+            panel.countdown = T("round.release", util.ToMinutesSeconds(seconds))
         end
         show(panel, "icon16/time.png", panel.countdown, 20, 20)
     elseif remaining > -7 then
-        show(panel, "icon16/flag_green.png", "Ready or not, here we come!", 20, 20)
+        show(panel, "icon16/flag_green.png", T("round.ready"), 20, 20)
     else
         hide(panel)
     end
@@ -89,23 +91,23 @@ local function updateDice(panel, pl, release)
     if not effect then hide(panel) return end
     if panel.effect ~= effect or panel.seconds ~= seconds then
         panel.effect, panel.seconds = effect, seconds
-        panel.countdown = effect.name .. "   " .. util.ToMinutesSeconds(seconds)
+        panel.countdown = GAMEMODE.PHDiceName(effect) .. "   " .. util.ToMinutesSeconds(seconds)
     end
     local y = release:IsVisible() and 20 + noticeHeight + 6 or 20
     show(panel, effect.good and "icon16/add.png" or "icon16/delete.png", panel.countdown, 20, y)
 end
 
 local function showOrbit(panel, w, h)
-    local key = input.LookupBinding("+attack2") or "secondary attack"
+    local key = input.LookupBinding("+attack2") or false
     if panel.binding ~= key then
         panel.binding = key
-        local action = string.lower(key) == "mouse2" and "Right-click" or string.upper(key)
-        panel.hint = action .. " to exit orbit"
+        local action = not key and T("round.secondary") or key:lower() == "mouse2" and T("round.right_click") or key:upper()
+        panel.hint = T("round.orbit", action)
     end
     show(panel, "icon16/arrow_rotate_clockwise.png", panel.hint, w / 2, h - 106 - noticeHeight / 2, "center")
 end
 
-local function tauntCountdown(panel, remaining, icon, prefix, x, y)
+local function tauntCountdown(panel, remaining, icon, key, x, y)
     local seconds = math.ceil(remaining)
     if seconds <= 0 then
         hide(panel)
@@ -113,7 +115,7 @@ local function tauntCountdown(panel, remaining, icon, prefix, x, y)
     end
     if panel.seconds ~= seconds then
         panel.seconds = seconds
-        panel.countdown = prefix .. util.ToMinutesSeconds(seconds)
+        panel.countdown = T(key, util.ToMinutesSeconds(seconds))
     end
     show(panel, icon, panel.countdown, x, y, "right")
     return y - noticeHeight - 6
@@ -142,8 +144,8 @@ local function updatePropNotices(notices, pl, now)
         return
     end
     -- Keep both rows above the orbit hint even at 640x480.
-    local y = tauntCountdown(notices.manual, clock.manual - now, "icon16/sound.png", "Manual taunt in ", w - 20, h - 160)
-    tauntCountdown(notices.auto, clock.auto - now, "icon16/time.png", "Auto taunt in ", w - 20, y)
+    local y = tauntCountdown(notices.manual, clock.manual - now, "icon16/sound.png", "round.manual", w - 20, h - 160)
+    tauntCountdown(notices.auto, clock.auto - now, "icon16/time.png", "round.automatic", w - 20, y)
 end
 
 hook.Add("Think", "PH_HUDNotices", function()

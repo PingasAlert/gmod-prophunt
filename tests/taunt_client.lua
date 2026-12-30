@@ -278,6 +278,7 @@ local env=setmetatable({
     hook={Add=function(_,name,fn) hooks[name]=fn end},
     vgui={Create=create,GetKeyboardFocus=function() return focus end,CursorVisible=function() return blocked.cursor end}
 },{__index=_G})
+dofile("tests/support/localization.lua")(env)
 assert(loadfile(root.."cl_derma.lua","t",env))()
 assert(loadfile(root.."cl_taunts.lua","t",env))()
 
@@ -808,4 +809,17 @@ tick(0.6)
 round=round+1
 f.play:DoClick()
 assert(not valid(f) and #acts==2 and #sent==0,"stale animation after round end")
+input={{16,75},{"float",0},{10,2},
+    {"string","phe_taunts/Écho_ЁЖ.ogg"},{16,9},
+    {"string","prop_hunt/taunts/écho_ёж.wav"},{16,15}}
+receivers.PH_TauntList()
+f=gm.PHTauntMenu
+first,second=table.unpack(f.list.Lines)
+assert(first.columns[1]=="Écho_ЁЖ.ogg" and second.columns[1]=="écho_ёж.wav")
+assert(first.sort[1]=="écho_ёж.ogg" and first.sort[3]=="1écho_ёж.ogg")
+typeQuery("ÉCHO ёж")
+visible(true,true)
+typeQuery("ёж.WAV")
+visible(false,true)
+assert(first.fileName=="Écho_ЁЖ.ogg" and second.fileName=="écho_ёж.wav")
 print("PASS Taunt Menu Audio and Animation tabs, layout, input, playback, cooldown, pinning, search, favorites, saved preferences and stale offers")

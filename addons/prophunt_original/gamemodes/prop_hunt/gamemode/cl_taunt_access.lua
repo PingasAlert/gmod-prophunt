@@ -1,5 +1,7 @@
 -- Keep the server order in items. Filtering and scrolling only change the view.
-local columns = {"Hunters", "Props", "Auto"}
+local T, lower = GM.PHText, GM.PHLower
+local columns = {"common.hunters", "common.props", "admin.access.auto"}
+local descriptions = {"admin.access.hunters", "admin.access.props", "admin.access.automatic"}
 local stride = 24
 
 local function current()
@@ -32,8 +34,8 @@ local function update(panel, note, failed)
     for _, header in ipairs(panel.headers) do
         header:SetEnabled(ready and #panel.matches > 0)
     end
-    local hint = changed == 0 and "These permissions apply to all maps."
-        or changed .. (changed == 1 and " taunt changed." or " taunts changed.")
+    local hint = changed == 0 and T("admin.access.global")
+        or T(changed == 1 and "admin.access.changed_one" or "admin.access.changed", changed)
     panel.status:SetText(note and note ~= "" and note or hint)
     panel.status:SetTextColor(failed and Color(140, 28, 24) or Color(36, 36, 36))
     panel.first = nil
@@ -43,11 +45,11 @@ local function makeRow(panel)
     local row = vgui.Create("DPanel", panel.grid)
     row.name = label(row, "")
     row.boxes = {}
-    for col, title in ipairs(columns) do
+    for col, description in ipairs(descriptions) do
         local flag = 2 ^ (col-1)
         local box = vgui.Create("DCheckBox", row)
         row.boxes[col] = box
-        box:SetTooltip(col == 3 and "Automatic taunts for Props" or "Manual taunts for " .. title)
+        box:SetTooltip(T(description))
         function box:OnChange(value)
             if panel.pending or not panel.revision or not row.item then return end
             setAllowed(row.item, flag, value)
@@ -91,7 +93,7 @@ end
 
 local function filter(panel, reset)
     local text = panel.search:GetText()
-    local needle = text:lower():match("^%s*(.-)%s*$")
+    local needle = lower(text):match("^%s*(.-)%s*$")
     needle = needle:match("^prop_hunt/taunts/(.+)$") or needle:gsub("^phe_taunts/", "")
     panel.matches = {}
     for _, item in ipairs(panel.items) do
@@ -101,9 +103,9 @@ local function filter(panel, reset)
     end
     local count, total = #panel.matches, #panel.items
     panel.clear:SetEnabled(text ~= "")
-    panel.count:SetText(count .. " of " .. total .. " taunts      Click a column to toggle matches.")
+    panel.count:SetText(T("admin.access.matches", count, total))
     panel.empty:SetVisible(count == 0 and panel.revision ~= nil)
-    panel.empty:SetText(total == 0 and "No taunts installed." or "No matching taunts.")
+    panel.empty:SetText(total == 0 and T("admin.access.none") or T("admin.access.no_matches"))
     panel.grid:SetTall(math.max(1, count * stride))
     if reset then panel.list:GetVBar():SetScroll(0) end
     for _, header in ipairs(panel.headers) do
@@ -122,7 +124,7 @@ local function request(panel, save)
     local id = ((GAMEMODE.PHTauntAccessID or 0) + 1) % 4294967296
     GAMEMODE.PHTauntAccessID = id
     panel.requestID, panel.pending = id, true
-    update(panel, save and "Saving taunt access..." or "Loading taunts...")
+    update(panel, save and T("admin.access.saving") or T("admin.access.loading"))
     net.Start(save and "PH_TauntAccessSave" or "PH_TauntAccessOpen")
     net.WriteUInt(id, 32)
     if save then
@@ -133,8 +135,25 @@ local function request(panel, save)
     net.SendToServer()
     timer.Simple(5, function()
         if current() ~= panel or panel.requestID ~= id then return end
-        fail(panel, "No reply. Reload to check taunt access.")
+        fail(panel, T("admin.access.timeout"))
     end)
+end
+
+-- Match only stock replies. Custom server notes and the catalog's sound
+-- names must stay literal, even when they contain a placeholder.
+local replies = {
+    ["Check taunt_access.json and run ph_taunt_access_reload on the server."] = "admin.access.check_file",
+    ["Taunt access changed. Review the latest settings."] = "admin.access.stale",
+    ["No changes to save."] = "admin.access.unchanged",
+    ["Could not save taunt access. Check the server files."] = "admin.access.save_failed",
+    ["Taunt access saved for all maps."] = "admin.access.saved",
+}
+local function replyText(message)
+    local key = replies[message]
+    if key == "admin.access.check_file" then
+        return T(key, "taunt_access.json", "ph_taunt_access_reload")
+    end
+    return key and T(key) or message
 end
 
 net.Receive("PH_TauntAccessResult", function()
@@ -143,18 +162,19 @@ net.Receive("PH_TauntAccessResult", function()
     if not panel or panel.requestID ~= id then return end
     local ok, message = net.ReadBool(), net.ReadString()
     local revision, count = net.ReadUInt(32), net.ReadUInt(10)
-    if count > 512 then fail(panel, "Invalid taunt list. Reload to try again.") return end
+    if count > 512 then fail(panel, T("admin.access.invalid")) return end
     local items = {}
     for i = 1, count do
         local path, mask = net.ReadString(), net.ReadUInt(3)
         local name = path:match("^prop_hunt/taunts/(.+)$") or path:gsub("^phe_taunts/", "")
+        local search = lower(name)
         items[i] = {path=path, name=name, mask=mask, saved=mask,
-            search=name:lower() .. "\n" .. name:lower():gsub("_", " ")}
+            search=search .. "\n" .. search:gsub("_", " ")}
     end
     panel.pending, panel.requestID = false, nil
     panel.revision, panel.items = revision, items
     filter(panel, false)
-    update(panel, message, not ok)
+    update(panel, replyText(message), not ok)
 end)
 
 function GM:AddTauntAccessTab(frame)
@@ -163,14 +183,14 @@ function GM:AddTauntAccessTab(frame)
     frame.tauntAccess = panel
     panel.items, panel.rows, panel.headers = {}, {}, {}
     panel.search = vgui.Create("DTextEntry", panel)
-    panel.search:SetPlaceholderText("Search by file or folder")
+    panel.search:SetPlaceholderText(T("admin.access.search"))
     panel.search:SetUpdateOnType(true)
     panel.search.OnValueChange = function() filter(panel, true) end
-    panel.clear = button(panel, "Clear", "cross", "Clear search", function()
+    panel.clear = button(panel, T("admin.clear"), "cross", T("menu.model.clear"), function()
         panel.search:SetText("")
         filter(panel, true)
     end)
-    local hint = label(panel, "Auto plays only for Props.")
+    local hint = label(panel, T("admin.access.auto_hint"))
     panel.count = label(panel, "")
     panel.list = vgui.Create("DScrollPanel", panel)
     panel.grid = vgui.Create("Panel", panel.list)
@@ -180,7 +200,7 @@ function GM:AddTauntAccessTab(frame)
     panel.empty:SetContentAlignment(5)
     for col, title in ipairs(columns) do
         local flag = 2 ^ (col-1)
-        panel.headers[col] = button(panel, title, nil, "Toggle this column for all matching taunts", function()
+        panel.headers[col] = button(panel, T(title), nil, T("admin.access.toggle"), function()
             if panel.pending or not panel.revision then return end
             local enable = false
             for _, item in ipairs(panel.matches) do
@@ -192,27 +212,27 @@ function GM:AddTauntAccessTab(frame)
     end
     panel.status = label(panel, "")
     panel.status:SetWrap(true)
-    panel.reload = button(panel, "Reload", "arrow_rotate_clockwise", "Discard edits and fetch the latest permissions",
+    panel.reload = button(panel, T("admin.reload"), "arrow_rotate_clockwise", T("admin.access.reload_tip"),
         function() request(panel, false) end)
-    panel.save = button(panel, "Save for all maps", "disk", "Save all changes, including filtered-out taunts",
+    panel.save = button(panel, T("admin.access.save"), "disk", T("admin.access.save_tip"),
         function() request(panel, true) end)
     function panel:PerformLayout(w, h)
-        place(self.search, 8, 8, w-274, 24)
-        place(self.clear, w-260, 8, 78, 24)
-        place(hint, w-170, 8, 162, 24)
+        place(self.search, 8, 8, w-310, 24)
+        place(self.clear, w-296, 8, 88, 24)
+        place(hint, w-200, 8, 192, 24)
         place(self.count, 12, 38, w-258, 22)
         for col, header in ipairs(self.headers) do place(header, w-238+(col-1)*72, 38, 68, 22) end
         local listHeight = math.floor((h-108) / stride) * stride
         place(self.list, 8, 64, w-16, listHeight)
         place(self.empty, 8, 64, w-16, listHeight)
-        place(self.status, 12, h-38, w-272, 30)
-        place(self.reload, w-250, h-36, 92, 28)
-        place(self.save, w-152, h-36, 144, 28)
+        place(self.status, 12, h-38, w-300, 30)
+        place(self.reload, w-282, h-36, 110, 28)
+        place(self.save, w-166, h-36, 158, 28)
         self.first = nil
     end
     filter(panel, true)
     update(panel)
-    panel.tab = tabs:AddSheet("Taunt access", panel, "icon16/sound.png").Tab
+    panel.tab = tabs:AddSheet(T("common.access"), panel, "icon16/sound.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
         if previous then previous(self, old, new) end

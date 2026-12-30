@@ -16,6 +16,7 @@ function color.__eq(a,b) return a.r==b.r and a.g==b.g and a.b==b.b and a.a==b.a 
 local white, faint, custom = Color(255,255,255,255),Color(0,127,255,1),Color(31,9,200,188)
 local H,P,now,start = 1,2,100,100
 local gm = {active=true}
+dofile("tests/support/notices.lua")(gm)
 local files = {}
 for i=1,14 do files[i]="art"..i..".png" end
 assert(loadfile(root.."sh_sprays.lua","t",setmetatable({

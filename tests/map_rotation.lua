@@ -46,7 +46,6 @@ local function start(files,name)
         IsValid=function(pl) return pl~=nil end,
         CurTime=function() return now end,
         SetGlobalBool=function(k,v) flags[k]=v end,
-        PrintMessage=function(_,line) announcements[#announcements+1]=line end,
         GetConVar=function(k)
             assert(vars[k]~=nil,k)
             return {GetFloat=function() return vars[k] end,GetBool=function() return vars[k] end}
@@ -64,6 +63,7 @@ local function start(files,name)
             changed=v
         end
     },{__index=_G})
+    dofile("tests/support/notices.lua")(gm, function(line) announcements[#announcements+1]=line end)
     assert(loadfile(root.."prop_hunt/gamemode/sv_map_vote.lua","t",env))()
     hooks.InitPostEntity()
 end

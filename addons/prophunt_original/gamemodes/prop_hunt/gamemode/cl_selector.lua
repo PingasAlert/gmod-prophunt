@@ -1,6 +1,7 @@
 -- Adapted from the project's custom Prop Selector. Model IDs and the number
 -- of changes left come from the server. A card never sends a model path.
 local keys = GM.PHKeys
+local T, english, lower = GM.PHText, GM.PHEnglish, GM.PHLower
 local selector, details
 local nextRequest = 0
 
@@ -157,27 +158,79 @@ local function modelPreview(parent, rotate)
     return preview
 end
 
--- The map icon already marks the source. Use the same title in both views.
+-- Only curated names have translation keys. Keep auto-generated map and
+-- Workshop filenames intact, omitting their source prefixes on the cards.
 local function displayName(data)
+    if not data.name:find(":", 1, true) then
+        local key = "picker.prop." .. data.name:lower():gsub(" ", "_")
+        return english(key) == data.name and T(key) or data.name
+    end
     return (data.name:gsub("^Map Prop:%s*", ""):gsub("^Prop:%s*", ""))
+end
+
+local function materialName(value)
+    if value == "Map prop material" then return T("picker.material.default") end
+    return (value:gsub("[^/]+", function(part)
+        local key = "picker.material." .. part:lower()
+        return english(key) == part and T(key) or part
+    end))
+end
+
+local function weightText(value)
+    if value == "Map detected" then return T("picker.weight.map") end
+    if value == "Auto detected" then return T("picker.weight.auto") end
+    if value == "Static map prop" then return T("picker.weight.static") end
+    return value
+end
+
+-- Generated map and Workshop props share stock lines across many paths.
+-- Match the server's exact text instead of guessing from its model name.
+local generated
+local function generatedFlavor(text)
+    if not generated then
+        generated = {}
+        local function index(suffix)
+            local key = "lore.generated." .. suffix
+            local source = english(key)
+            if source then generated[source] = key end
+        end
+        local words = "bag snow ice eye spooky soda can drink box crate chair table desk barrel drum "
+            .. "bucket bottle glass plant tree rock paper lamp clock toilet fridge vending"
+        for word in words:gmatch("%S+") do index(word) end
+        for i = 1, 12 do index(i) end
+    end
+    local key = generated[text]
+    return key and T(key) or text
+end
+
+local function flavor(data)
+    local path = data.model:lower():match("^models/([%w_/-]+)%.mdl$")
+    if path then
+        local slug = path:gsub("/", "."):gsub("-", "_")
+        local key = "lore." .. slug
+        if not english(key) then key = "stories." .. slug end
+        -- A host may have written its own description for this same prop.
+        if english(key) == data.lore then return T(key) end
+    end
+    return generatedFlavor(data.lore)
 end
 
 local function showInfo(data, title)
     if IsValid(details) then details:Close() end
-    details = window("Prop details", 300, 340)
+    details = window(T("picker.details"), 300, 340)
     details.OnClose = function() details = nil end
     layoutDetails()
     details:MakePopup()
     surface.PlaySound("buttons/button15.wav")
 
-    local choose = button(details, "Choose prop", "accept", function()
+    local choose = button(details, T("picker.choose"), "accept", function()
         send("PH_SelectorChoose", data.id)
     end)
     choose:Dock(BOTTOM)
     choose:DockMargin(3, 8, 18, 3)
     choose:SetTall(28)
     choose:SetEnabled(selector.grid.canChoose)
-    choose:SetTooltip(selector.grid.canChoose and "Costs one change" or "No changes left this round")
+    choose:SetTooltip(selector.grid.canChoose and T("picker.cost") or T("picker.no_changes"))
 
     local panel = vgui.Create("DPanel", details)
     panel:Dock(FILL)
@@ -209,15 +262,16 @@ local function showInfo(data, title)
     local stats = vgui.Create("Panel", scroll)
     stats:Dock(TOP)
     stats:DockMargin(0, 0, 6, 8)
-    local keys = label(stats, "Max health\nMaterial\nWeight", "DermaDefaultBold")
+    local keys = label(stats, T("picker.stats"), "DermaDefaultBold")
     keys:SizeToContents()
     keys:Dock(LEFT)
     keys:DockMargin(0, 0, 14, 0)
     stats:SetTall(keys:GetTall())
-    label(stats, data.health .. " HP\n" .. data.material .. "\n" .. data.weight, "DermaDefault"):Dock(FILL)
-    line(data.lore)
+    local values = {T("picker.health", data.health), materialName(data.material), weightText(data.weight)}
+    label(stats, table.concat(values, "\n"), "DermaDefault"):Dock(FILL)
+    line(flavor(data))
     line(data.model)
-    local path = button(scroll, "Copy model path", "page_copy", function()
+    local path = button(scroll, T("picker.copy_path"), "page_copy", function()
         SetClipboardText(data.model)
         surface.PlaySound("buttons/button14.wav")
     end)
@@ -228,9 +282,13 @@ end
 local function fitName(name, width)
     surface.SetFont("DermaDefaultBold")
     if surface.GetTextSize(name) <= width then return name end
-    for i = #name-1, 1, -1 do
-        local shortened = name:sub(1, i) .. "..."
-        if surface.GetTextSize(shortened) <= width then return shortened end
+    for i = #name, 2, -1 do
+        -- Trim only at UTF-8 character boundaries.
+        local byte = name:byte(i)
+        if byte < 128 or byte >= 192 then
+            local shortened = name:sub(1, i-1) .. "..."
+            if surface.GetTextSize(shortened) <= width then return shortened end
+        end
     end
     return "..."
 end
@@ -258,8 +316,8 @@ local function createCard(grid)
             preview:ShowModel(data.model)
             map:SetVisible(data.name:find("^Map Prop:") ~= nil)
         end
-        local health = data.health .. " HP"
-        local description = health .. "  ·  " .. data.material
+        local health = T("picker.health", data.health)
+        local description = health .. "  ·  " .. materialName(data.material)
         surface.SetFont("DermaDefault")
         hp:SetText(surface.GetTextSize(description) <= w-32 and description or health)
         hp:SizeToContents()
@@ -295,12 +353,12 @@ local function toolbar(frame, models, filter)
 
     local search = vgui.Create("DTextEntry", row)
     frame.search = search
-    search:SetPlaceholderText("Search props, materials or paths")
+    search:SetPlaceholderText(T("picker.search"))
     search:SetUpdateOnType(true)
     local clear = vgui.Create("DImageButton", row)
     clear:SetImage("icon16/cross.png")
     clear:SetSize(16, 16)
-    clear:SetTooltip("Clear search")
+    clear:SetTooltip(T("picker.clear_search"))
     clear:SetVisible(false)
     function clear:DoClick()
         search:SetText("")
@@ -312,25 +370,25 @@ local function toolbar(frame, models, filter)
     frame.material = material
     material:SetSortItems(false)
     local savedMaterial = GAMEMODE:GetMenuPreference("selectorMaterial", "")
-    material:AddChoice("All materials", "", true)
+    material:AddChoice(T("picker.materials"), "", true)
     local seen, materials = {}, {}
     for _, item in ipairs(models) do
         if not seen[item.material] then
-            seen[item.material] = true
+            seen[item.material] = materialName(item.material)
             materials[#materials+1] = item.material
         end
     end
-    table.sort(materials)
-    for _, value in ipairs(materials) do material:AddChoice(value, value, value == savedMaterial) end
+    table.sort(materials, function(a, b) return seen[a] < seen[b] end)
+    for _, value in ipairs(materials) do material:AddChoice(seen[value], value, value == savedMaterial) end
 
     local sort = vgui.Create("DComboBox", row)
     frame.sort = sort
     sort:SetSortItems(false)
     local savedSort = GAMEMODE:GetMenuPreference("selectorSort", "catalog")
-    sort:AddChoice("Catalog order", "catalog", true)
-    sort:AddChoice("Name (A-Z)", "name", savedSort == "name")
-    sort:AddChoice("Lowest HP", "low", savedSort == "low")
-    sort:AddChoice("Highest HP", "high", savedSort == "high")
+    sort:AddChoice(T("picker.catalog"), "catalog", true)
+    sort:AddChoice(T("picker.alphabetic"), "name", savedSort == "name")
+    sort:AddChoice(T("picker.low"), "low", savedSort == "low")
+    sort:AddChoice(T("picker.high"), "high", savedSort == "high")
 
     function row:PerformLayout(w)
         local compact = w < 570
@@ -383,7 +441,7 @@ local function catalogue(frame, models, usesLeft)
             sorted, nameKeys = {}, {}
             for i, item in ipairs(models) do
                 sorted[i] = item
-                nameKeys[item] = title(item):lower()
+                nameKeys[item] = lower(title(item))
             end
         end
         table.sort(sorted, function(a, b)
@@ -403,13 +461,14 @@ local function catalogue(frame, models, usesLeft)
         if needle == "" then return true end
         -- Keep source prefixes searchable even though cards omit them.
         if not searches[item] then
-            searches[item] = (item.name .. " " .. item.material .. " " .. item.model):lower()
+            searches[item] = lower(item.name .. " " .. item.material .. " " .. item.model
+                .. "\n" .. title(item) .. " " .. materialName(item.material))
         end
         return searches[item]:find(needle, 1, true)
     end
 
     local function filter()
-        local needle = frame.search:GetText():lower():match("^%s*(.-)%s*$")
+        local needle = lower(frame.search:GetText()):match("^%s*(.-)%s*$")
         local _, material = frame.material:GetSelected()
         local _, sort = frame.sort:GetSelected()
         local n = 0
@@ -420,8 +479,9 @@ local function catalogue(frame, models, usesLeft)
             end
         end
         for i = n + 1, #filtered do filtered[i] = nil end
-        local count = n == #models and n or n .. " of " .. #models
-        frame:SetTitle("Prop Selector  (" .. count .. (#models == 1 and " prop)" or " props)"))
+        local count = n == #models and n or T("picker.count", n, #models)
+        local titleKey = #models == 1 and "picker.single" or "picker.multiple"
+        frame:SetTitle(T(titleKey, T("common.selector"), count))
         scroll:GetVBar():SetScroll(0)
         lastRow = nil
     end
@@ -438,7 +498,7 @@ local function catalogue(frame, models, usesLeft)
     grid:Dock(TOP)
     frame.grid = grid
     grid.canChoose = usesLeft > 0
-    local empty = label(grid, #models == 0 and "No eligible props available" or "No matching props", "DermaDefault")
+    local empty = label(grid, #models == 0 and T("picker.none") or T("picker.no_matches"), "DermaDefault")
     empty:Dock(FILL)
     empty:SetContentAlignment(5)
 
@@ -494,11 +554,11 @@ local function footer(frame, usesLeft)
 
     local status = vgui.Create("DLabel", row)
     status:SetFont("DermaDefaultBold")
-    status:SetText(usesLeft .. (usesLeft == 1 and " change" or " changes") .. " left")
+    status:SetText(T(usesLeft == 1 and "picker.change" or "picker.changes", usesLeft))
     status:SetBright(true)
     status:SizeToContents()
     local hint = vgui.Create("DLabel", row)
-    hint:SetText(usesLeft > 0 and "Click to choose. Right-click for details." or "Click a prop to see its details.")
+    hint:SetText(usesLeft > 0 and T("picker.click") or T("picker.inspect"))
     hint:SizeToContents()
     local toggle = vgui.Create("DCheckBoxLabel", row)
     toggle:SetConVar("ph_propselector_p_bind")
@@ -506,17 +566,17 @@ local function footer(frame, usesLeft)
         local key = keys.Name("selector")
         if self.shortcutName == key then return end
         self.shortcutName = key
-        toggle:SetText(key .. " shortcut")
+        toggle:SetText(T("picker.shortcut", key))
         toggle:SizeToContents()
         row:InvalidateLayout()
     end
     frame:UpdateShortcut()
 
-    local replace = button(row, "Replace aimed prop", "arrow_switch", function() send("PH_SelectorReplace") end)
-    replace:SetTooltip("Take the place of the prop in your sights. Costs one change.")
+    local replace = button(row, T("picker.replace"), "arrow_switch", function() send("PH_SelectorReplace") end)
+    replace:SetTooltip(T("picker.replace_hint"))
     replace:SetEnabled(usesLeft > 0)
-    local reset = button(row, "Reset to default", "arrow_undo", function() send("PH_SelectorReset") end)
-    reset:SetTooltip("Return to your starting model at your current health percentage. Costs one change.")
+    local reset = button(row, T("picker.reset"), "arrow_undo", function() send("PH_SelectorReset") end)
+    reset:SetTooltip(T("picker.reset_hint"))
     reset:SetEnabled(usesLeft > 0)
 
     function row:PerformLayout(w)
@@ -539,7 +599,7 @@ end
 
 local function open(usesLeft, models)
     if IsValid(selector) then selector:Close() end
-    selector = window("Prop Selector", 420, 384)
+    selector = window(T("common.selector"), 420, 384)
     layoutWindows()
     selector:MakePopup()
     selector.round = GetGlobalInt("RoundNumber", 0)

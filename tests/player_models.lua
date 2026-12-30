@@ -1,6 +1,7 @@
 -- Lua 5.4. Drive server registration, spawn choices and the real catalog protocol.
 local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_player_models.lua"
 local gm, hooks, channels, receivers, timers = {}, {}, {}, {}, {}
+dofile("tests/support/notices.lua")(gm)
 function gm:FeatureEnabled(key) assert(key=="models") return not self.disabled end
 local now, packet, probes, removed = 0, nil, 0, 0
 local checked, registry = {}, {

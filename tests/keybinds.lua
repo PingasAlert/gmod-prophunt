@@ -33,6 +33,7 @@ local env=setmetatable({
     vgui={GetKeyboardFocus=function() return state.focus end,CursorVisible=function() return false end},
     chat={IsOpen=function() return state.chat end}
 },{__index=_G})
+dofile("tests/support/localization.lua")(env)
 local function loadKeys()
     assert(loadfile(path,"t",env))()
     return assert(gm.PHKeys)

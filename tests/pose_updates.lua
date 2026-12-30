@@ -8,6 +8,7 @@ local roster
 local positions, angles, traces, sends = 0, 0, 0, 0
 local blocked, enabled = false, true
 local function noop() end
+gm.PHNotice = noop
 local vec, ang = {}, {}
 vec.__index=vec
 function vec:Sub(b) self.x,self.y,self.z=self.x-b.x,self.y-b.y,self.z-b.z end

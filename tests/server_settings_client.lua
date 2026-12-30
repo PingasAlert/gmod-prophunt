@@ -65,6 +65,8 @@ local env=setmetatable({
 },{__index=_G})
 function env.include(path) return assert(loadfile(root.."lua/"..path,"t",env))() end
 local rules=env.include("prop_hunt/settings.lua")
+local phrases={}
+dofile("tests/support/localization.lua")(env,phrases)
 assert(loadfile(root.."gamemodes/prop_hunt/gamemode/cl_derma.lua","t",env))()
 assert(loadfile(root.."gamemodes/prop_hunt/gamemode/cl_server_settings.lua","t",env))()
 
@@ -211,4 +213,48 @@ reply(true,"Applied",request.values,12)
 p.saveMap:DoClick()
 reply(false,"Timed out")
 assert(not p.saveMap:IsEnabled() and p.reload:IsEnabled())
-print("PASS server settings tab, numeric edits, temporary apply, map save, stale revisions and timeout recovery")
+
+-- Switch the mounted phrases after creating the panel. Only the F1 display
+-- should change. Request values, commands and custom text remain literal.
+for line in io.lines(root.."resource/localization/fr/prophunt_settings.properties") do
+    local id,value=line:match("^(prophunt%.[^=]+)=(.*)$")
+    if id then phrases[id]=value:gsub("\\:",":") end
+end
+phrases["prophunt.admin.review"]="Vérifiez vos modifications."
+phrases["prophunt.admin.reloaded"]="Valeurs actualisées."
+phrases["prophunt.admin.hunt_time"]="Laissez 5 secondes."
+phrases["prophunt.admin.field.hide"]="Cachette"
+phrases["prophunt.admin.integer"]="{1} entre {2} et {3}"
+local function status(ok,message,expected)
+    p.reload:DoClick()
+    reply(ok,message,saved,12)
+    assert(p.status:GetText()==expected,p.status:GetText())
+end
+local T=gm.PHText
+status(false,"No reply. Reload to check the server settings.",T("settings.timeout"))
+status(false,"Invalid settings received. Reload to try again.",T("settings.invalid"))
+status(false,diskError,T("settings.profiles","ph_config_reload"))
+assert(p.status:GetText():find("ph_config_reload",1,true))
+status(true,"Saved for future games on ph_test-2.","Paramètres enregistrés pour les prochaines parties sur ph_test-2.")
+status(false,"Unknown setting: server_1",T("settings.unknown","server_1"))
+status(false,"Prop Selector must be 0 or 1.",T("settings.toggle","ph_selector_enabled"))
+status(false,"hide must be an integer from 3 to 120.","Cachette entre 3 et 120")
+status(false,"pointsWin must be an integer from 0 to 1000.","ph_gpoints_win entre 0 et 1000")
+for _,message in ipairs({"Saved for future games on {1}.","Save failed. Host override 100% {1}",
+    "hide must be an integer from 4 to 17."}) do
+    status(false,message,message)
+end
+typeInto(inputs.hide,"")
+assert(p.status:GetText()=="Cachette entre 3 et 120")
+typeInto(inputs.hide,"26")
+inputs.duration:SetValue(30)
+assert(p.status:GetText()=="Laissez 5 secondes.")
+inputs.hide:SetValue(25)
+p.apply:DoClick()
+local stale="Settings changed. Review values."
+reply(false,stale,saved,13)
+assert(p.status:GetText()==T("settings.stale").." Vérifiez vos modifications." and inputs.hide:GetValue()==25)
+p.reload:DoClick()
+reply(false,stale,saved,14)
+assert(p.status:GetText()==T("settings.stale").." Valeurs actualisées.")
+print("PASS server settings tab, numeric edits, temporary apply, map save, stale revisions, timeout and localization")

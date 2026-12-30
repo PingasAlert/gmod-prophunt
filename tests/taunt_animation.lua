@@ -66,6 +66,7 @@ local env=setmetatable({
     util={GetModelInfo=function(path) if path~="broken" then return {} end end}
 },{__index=_G})
 local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_taunt_animation.lua"
+dofile("tests/support/localization.lua")(env)
 assert(loadfile(path,"t",env))()
 local tabs=create("DPropertySheet")
 local page=gm:CreateTauntAnimation(tabs,function() changes=changes+1 end)

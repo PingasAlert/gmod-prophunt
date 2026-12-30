@@ -65,6 +65,8 @@ local env=setmetatable({
     timer={Simple=function(seconds,fn) assert(seconds==5) table.insert(timers,fn) end}
 },{__index=_G})
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+local phrases={}
+dofile("tests/support/localization.lua")(env,phrases)
 assert(loadfile(root.."cl_derma.lua","t",env))()
 assert(loadfile(root.."cl_taunt_access.lua","t",env))()
 
@@ -208,4 +210,32 @@ p.reload:DoClick()
 permitted=false
 reply(packet[1],true,"",6,sounds)
 assert(p.revision==5 and p.pending,"reply accepted after lost permissions")
+permitted=true
+p=open()
+local messages={
+    {"check_file",false,"Check taunt_access.json and run ph_taunt_access_reload on the server."},
+    {"stale",false,"Taunt access changed. Review the latest settings."},
+    {"unchanged",true,"No changes to save."},
+    {"save_failed",false,"Could not save taunt access. Check the server files."},
+    {"saved",true,"Taunt access saved for all maps."},
+}
+for _,case in ipairs(messages) do
+    local suffix,ok,source=table.unpack(case)
+    local key="prophunt.admin.access."..suffix
+    reply(packet[1],ok,source,6,sounds)
+    assert(p.status:GetText()==source,"English fallback changed "..key)
+    p.reload:DoClick()
+    phrases[key]=suffix=="check_file" and "Exécutez {2} après vérification de {1}." or "Traduit "..suffix
+    reply(packet[1],ok,source,6,sounds)
+    local expected=suffix=="check_file"
+        and "Exécutez ph_taunt_access_reload après vérification de taunt_access.json." or "Traduit "..suffix
+    assert(p.status:GetText()==expected,"untranslated message "..key)
+    p.reload:DoClick()
+end
+local custom="No changes to save. 100% {1}"
+local clip="Été/ЁЖ_100%_{1}.ogg"
+reply(packet[1],false,custom,6,{{clip,7}})
+search(p,"été/ёж 100%")
+assert(p.status:GetText()==custom and #p.matches==1 and p.rows[1].name:GetText()==clip)
+assert(p.rows[1].name.tip=="phe_taunts/"..clip)
 print("PASS F1 taunt access, filtered bulk edits, scrolling, layout, request order, permissions and late replies")

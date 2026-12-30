@@ -3,6 +3,7 @@
 local file = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/sv_selector.lua"
 local benchmark = arg and arg[1] == "--benchmark"
 local gm, hooks, recv, players, rows = {}, {}, {}, {}, {}
+dofile("tests/support/notices.lua")(gm)
 local now, builds, encodes, compressed, full, reused = 0, 0, 0, 0, 0, 0
 local input, packet, oversized
 local function noop() end

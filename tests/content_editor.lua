@@ -71,6 +71,13 @@ local env=setmetatable({
         ReadString=read,ReadUInt=read,ReadBool=read
     }
 },{__index=_G})
+-- Mount only French replies so existing English labels also exercise fallback.
+local mounted = {}
+for line in io.lines("addons/prophunt_original/resource/localization/fr/prophunt_editor.properties") do
+    local key, value = line:match("^([^=]+)=(.*)$")
+    if key then mounted[key] = value:gsub("\\:", ":") end
+end
+dofile("tests/support/localization.lua")(env,mounted)
 for _,name in ipairs({"cl_derma","sh_shop","sh_sprays","sh_dice","sh_content","cl_content","cl_content_editor"}) do
     assert(loadfile(root..name..".lua","t",env))()
 end
@@ -112,7 +119,8 @@ allowed=true
 local f=gm:OpenContentEditor()
 assert(f==gm:OpenContentEditor() and f.add.disabled and f.reload.disabled)
 request("badge","list","")
-reply(true)
+reply(true,"Changes are saved across maps.")
+assert(f.status:GetText() == mounted["prophunt.editor.persist"])
 assert(not f.add.disabled and f.toggle.disabled and f.archive.disabled)
 local function sizes()
     for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
@@ -145,7 +153,8 @@ f.toggle:DoClick()
 f.toggle:DoClick()
 request("badge","disable","2")
 states["badge/2"]="disabled"
-reply(true)
+reply(true,"Detective is disabled.")
+assert(f.status:GetText() == "« Detective » est désactivé.")
 assert(f.search:GetText()=="detective" and f.list.VBar:GetScroll()==37)
 assert(f.selected.id==2 and f.list.lines[1].selected and f.toggle:GetText()=="Enable")
 f.toggle:DoClick()
@@ -166,7 +175,8 @@ f.archive:DoClick()
 button("Remove and refund"):DoClick()
 request("badge","refund","2")
 states["badge/2"]="removed"
-reply(true)
+reply(true,"Detective removed. Owners receive refunds on account access.")
+assert(f.status:GetText() == gm.PHText("editor.refund", "Detective"))
 assert(f.archive.disabled and f.toggle:GetText()=="Restore")
 f.toggle:DoClick()
 request("badge","restore","2")
@@ -190,6 +200,16 @@ for _,group in ipairs(c.groups) do
         button("Add"):DoClick()
         assert(not sent)
         fields.file:SetText("extras/bird.png")
+        for _, case in ipairs({
+            {"Missing materials/prop_hunt/sprays/extras/bird.png", "Fichier manquant : materials/prop_hunt/sprays/extras/bird.png"},
+            {"Duplicate spray file extras/bird.png", "Fichier de tag en double : extras/bird.png"},
+            {"Duplicate spray file extras/bird.png (custom)", "Duplicate spray file extras/bird.png (custom)"}
+        }) do
+            button("Add"):DoClick()
+            request(group,"add")
+            reply(false,case[1])
+            assert(f.status:GetText()==case[2])
+        end
         button("Add"):DoClick()
         local row=request(group,"add")
         assert(row.file=="extras/bird.png")
@@ -226,7 +246,17 @@ for _,group in ipairs(c.groups) do
             button("Add"):DoClick()
             request(group,"add")
             reply(false,"Name already taken")
+            assert(f.status:GetText()=="Name already taken")
             assert(fields==f.form.fields and fields.price:GetText()=="35" and not button("Add").disabled)
+            for _, case in ipairs({
+                {"invalid item at row 4", "editor.shop_invalid"},
+                {"duplicate at row 4", "editor.shop_duplicate"}
+            }) do
+                button("Add"):DoClick()
+                request(group,"add")
+                reply(false,"Shop: " .. case[1] .. ". Check the name, price and asset path.")
+                assert(f.status:GetText()==gm.PHText(case[2],4))
+            end
             fields.name:SetText("Gold Leaf")
         elseif group=="trail" then
             fields.width:SetText("14")
@@ -256,7 +286,12 @@ for _,group in ipairs(c.groups) do
         items[#items+1]=row
         assert(gm.PHShop.ValidateCustom(encode(items)))
     end
-    reply(true)
+    if group=="badge" then
+        reply(true, "Added item #100.")
+        assert(f.status:GetText()=="Article n° 100 ajouté.")
+    else
+        reply(true)
+    end
     assert(not f.form and not f.pending)
     if group=="spray" or group=="rtd" then
         if group=="spray" then
@@ -276,7 +311,16 @@ f.reload:DoClick()
 request("badge","list","")
 timers[#timers]()
 sent=nil
-assert(not f.reload.disabled and f.status:GetText():find("No reply"))
+assert(not f.reload.disabled and f.status:GetText()==mounted["prophunt.editor.timeout"])
+local original = c.Send
+c.Send = function() return false,"Waiting for the previous change." end
+f.reload:DoClick()
+assert(f.status:GetText()==mounted["prophunt.editor.busy"] and not f.pending)
+c.Send = original
+f.reload:DoClick()
+local diagnostic = "Check prop_hunt/content.json and reload the map. Invalid file."
+reply(false, diagnostic)
+assert(f.status:GetText()==diagnostic)
 allowed=false
 f.toggle:DoClick()
 f:Think()

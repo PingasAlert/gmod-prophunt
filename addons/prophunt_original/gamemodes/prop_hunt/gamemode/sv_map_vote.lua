@@ -66,15 +66,13 @@ function GM:VoteForChange(pl)
     pl:SetNWBool("WantsVote", true)
     local left = needed()
     local wait = math.ceil(grace:GetFloat() - CurTime())
-    local message = pl:Nick() .. " requested a map vote. "
     if left > 0 then
-        message = message .. left .. " more needed."
+        self.PHNotice(nil, "notices.map_needed", pl:Nick(), left)
     elseif wait > 0 then
-        message = message .. "Voting can start between rounds in " .. wait .. " seconds."
+        self.PHNotice(nil, "notices.map_grace", pl:Nick(), wait)
     else
-        message = message .. "Voting will start between rounds."
+        self.PHNotice(nil, "notices.map_ready", pl:Nick())
     end
-    PrintMessage(HUD_PRINTTALK, message)
 end
 
 concommand.Add("voteforchange", function(pl) GAMEMODE:VoteForChange(pl) end)
@@ -131,8 +129,8 @@ function GM:EndOfGame(allowVote)
     -- the pending ballot once the match has actually ended.
     SetGlobalBool("PH_MapVotePending", voting and #player.GetHumans() > 0 or false)
     gamemode.Call("OnEndOfGame", voting)
-    PrintMessage(HUD_PRINTTALK, voting and "Map voting starts shortly."
-        or "Next map: " .. fallback(self.PHMapPool))
+    if voting then self.PHNotice(nil, "notices.map_soon")
+    else self.PHNotice(nil, "round.next_map", fallback(self.PHMapPool)) end
 
     timer.Create("PH_MapVoteStart", self.VotingDelay, 1, function()
         SetGlobalBool("PH_MapVotePending", false)

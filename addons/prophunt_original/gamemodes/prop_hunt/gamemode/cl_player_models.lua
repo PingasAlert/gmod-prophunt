@@ -1,10 +1,15 @@
 -- These preferences belong to Prop Hunt. A new choice takes effect on the
 -- next spawn, without changing cl_playermodel or the current disguise.
+local T, lower = GM.PHText, GM.PHLower
 local hunter = CreateClientConVar("ph_hunter_model", "", true, true)
 local prop = CreateClientConVar("ph_prop_use_hunter_model", "0", true, true)
-local random = {key="", name="Random (classic four)", path="models/player/combine_soldier.mdl"}
+local random = {key="", path="models/player/combine_soldier.mdl"}
 local perPage = 60
 local nextRequest = 0
+
+local function displayName(entry)
+    return entry == random and T("menu.model.random") or entry.name
+end
 
 local function savedHunter()
     return GAMEMODE:GetMenuPreference("hunterModel", hunter:GetString())
@@ -17,7 +22,7 @@ local function current()
 end
 
 local function status(panel, message)
-    panel.status:SetText(message or "Changes apply on your next spawn.")
+    panel.status:SetText(message or T("menu.model.spawn"))
     panel.status:SetTextColor(message and Color(125, 36, 22) or Color(36, 36, 36))
 end
 
@@ -43,8 +48,8 @@ local function preview(panel, entry)
     model:SetLookAt(Vector(0, 0, z))
     model:SetCamPos(Vector(distance, -distance*0.42, z+6))
     model:SetVisible(true)
-    panel.caption:SetText(entry.name)
-    panel.caption:SetTooltip(entry.name)
+    panel.caption:SetText(displayName(entry))
+    panel.caption:SetTooltip(displayName(entry))
     return true
 end
 
@@ -59,26 +64,26 @@ local function display(panel, page)
     panel.prev:SetEnabled(page > 1)
     panel.next:SetEnabled(page < pages)
     local first, last = (page-1)*perPage + 1, math.min(count, page*perPage)
-    panel.count:SetText(count == 0 and "No matching models." or first .. " - " .. last .. " of " .. count)
+    panel.count:SetText(count == 0 and T("menu.model.none") or T("menu.model.range", first, last, count))
     local list = panel.list
     list:Clear()
     list.VBar:SetScroll(0)
     local saved = savedHunter()
     for i = first, last do
         local entry = matches[i]
-        local line = list:AddLine(entry.name)
+        local line = list:AddLine(displayName(entry))
         line.entry = entry
-        line:SetTooltip(entry == random and "Combine, Prison Guard, Elite or Police" or entry.path)
+        line:SetTooltip(entry == random and T("menu.model.four") or entry.path)
         line:SetSelected(entry.key == saved)
     end
 end
 
 local function filter(panel)
     if not panel.catalog then return end
-    local needle = panel.search:GetText():lower():match("^%s*(.-)%s*$")
+    local needle = lower(panel.search:GetText()):match("^%s*(.-)%s*$")
     panel.matches = {}
     for _, entry in ipairs(panel.catalog) do
-        if entry.name:lower():find(needle, 1, true)
+        if lower(displayName(entry)):find(needle, 1, true)
             or (entry ~= random and entry.path:lower():find(needle, 1, true)) then
             panel.matches[#panel.matches+1] = entry
         end
@@ -88,9 +93,9 @@ end
 
 local function valid(key, path)
     if type(key) ~= "string" or type(path) ~= "string" then return false end
-    local lower = path:lower()
+    local normalized = path:lower()
     return #key <= 127 and key:find("%S") and not key:find('[%c/\\;"]') and not key:lower():match("%.mdl$")
-        and #path <= 240 and lower:match("^models/.+%.mdl$") and lower ~= "models/error.mdl"
+        and #path <= 240 and normalized:match("^models/.+%.mdl$") and normalized ~= "models/error.mdl"
         and not path:find('[%c\\:*?"<>|;]') and not path:find("//", 1, true)
         and not path:find("..", 1, true) and not path:find("/./", 1, true)
 end
@@ -106,15 +111,15 @@ local function show(panel, catalog)
         if entry.key == saved then
             if preview(panel, entry) then status(panel) else
                 panel.preview:SetVisible(false)
-                panel.caption:SetText(entry.name)
-                status(panel, "Your saved model is missing on this computer.")
+                panel.caption:SetText(displayName(entry))
+                status(panel, T("menu.model.local_missing"))
             end
             return
         end
     end
     -- Keep an unavailable preference intact for the next server.
     preview(panel, random)
-    status(panel, "Your saved model isn't on this server. Using Random.")
+    status(panel, T("menu.model.remote_missing"))
 end
 
 local function invalidate()
@@ -129,7 +134,7 @@ local function invalidate()
     panel.prev:SetEnabled(false)
     panel.next:SetEnabled(false)
     panel.reload:SetEnabled(true)
-    panel.count:SetText("Reload to refresh models.")
+    panel.count:SetText(T("menu.model.refresh"))
 end
 hook.Add("InitPostEntity", "PH_ModelCatalog", function()
     nextRequest = 0
@@ -143,8 +148,8 @@ end)
 local function failed(panel)
     panel.pending = nil
     panel.reload:SetEnabled(true)
-    panel.count:SetText("Reload to try again.")
-    status(panel, "Could not load the server's models.")
+    panel.count:SetText(T("menu.model.retry"))
+    status(panel, T("menu.model.failed"))
 end
 
 local function request(panel, reload)
@@ -154,7 +159,7 @@ local function request(panel, reload)
     local ticket = {}
     panel.pending = ticket
     panel.reload:SetEnabled(false)
-    panel.count:SetText("Loading models...")
+    panel.count:SetText(T("menu.model.loading"))
     local function send()
         if panel ~= current() or panel.pending ~= ticket then return end
         nextRequest = RealTime() + 1.1
@@ -208,7 +213,7 @@ function GM:AddPlayerModelsTab(frame)
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.models = panel
-    panel.title = label(panel, "Hunter model", "DermaDefaultBold")
+    panel.title = label(panel, T("menu.model.hunter"), "DermaDefaultBold")
     panel.status = label(panel, "")
     panel.status:SetContentAlignment(6)
     status(panel)
@@ -220,28 +225,28 @@ function GM:AddPlayerModelsTab(frame)
     panel.caption = label(panel, "", "DermaDefaultBold")
     panel.caption:SetContentAlignment(5)
     panel.search = vgui.Create("DTextEntry", panel)
-    panel.search:SetPlaceholderText("Search by model name or path")
+    panel.search:SetPlaceholderText(T("menu.model.search"))
     panel.search:SetUpdateOnType(true)
     panel.search.OnValueChange = function() filter(panel) end
-    panel.clear = button(panel, "", "cross", "Clear search", function()
+    panel.clear = button(panel, "", "cross", T("menu.model.clear"), function()
         panel.search:SetText("")
         filter(panel)
     end)
-    panel.reload = button(panel, "", "arrow_rotate_clockwise", "Reload server models", function() request(panel, true) end)
+    panel.reload = button(panel, "", "arrow_rotate_clockwise", T("menu.model.reload"), function() request(panel, true) end)
     panel.list = vgui.Create("DListView", panel)
     panel.list:SetMultiSelect(false)
     panel.list:SetSortable(false)
     panel.list:SetHideHeaders(true)
     panel.list:SetHeaderHeight(0)
     panel.list:SetDataHeight(18)
-    panel.list:AddColumn("Hunter model")
+    panel.list:AddColumn(T("menu.model.hunter"))
     function panel.list:OnRowSelected(index, line)
         if current() ~= panel or self:GetLine(index) ~= line then return end
         local entry = line.entry
         if not preview(panel, entry) then
             local saved = savedHunter()
             for _, row in ipairs(self:GetLines()) do row:SetSelected(row.entry.key == saved) end
-            status(panel, "Model unavailable on this computer. Choice unchanged.")
+            status(panel, T("menu.model.unavailable"))
             return
         end
         GAMEMODE:SetMenuPreference("hunterModel", entry.key)
@@ -249,12 +254,12 @@ function GM:AddPlayerModelsTab(frame)
         status(panel)
     end
     panel.count = label(panel, "")
-    panel.prev = button(panel, "", "arrow_left", "Previous page", function() display(panel, panel.page-1) end)
-    panel.next = button(panel, "", "arrow_right", "Next page", function() display(panel, panel.page+1) end)
+    panel.prev = button(panel, "", "arrow_left", T("menu.model.previous"), function() display(panel, panel.page-1) end)
+    panel.next = button(panel, "", "arrow_right", T("menu.model.next"), function() display(panel, panel.page+1) end)
     panel.prev:SetEnabled(false)
     panel.next:SetEnabled(false)
     panel.prop = vgui.Create("DCheckBoxLabel", panel)
-    panel.prop:SetText("Use my Hunter model as a Prop")
+    panel.prop:SetText(T("menu.model.prop"))
     panel.prop:SetDark(true)
     panel.prop:SetChecked(self:GetMenuPreference("propUseHunter", prop:GetBool()))
     function panel.prop:OnChange(value)
@@ -262,7 +267,7 @@ function GM:AddPlayerModelsTab(frame)
         GAMEMODE:SetMenuPreference("propUseHunter", value)
         prop:SetBool(value)
     end
-    panel.detail = label(panel, "Before copying a prop and after a reset.")
+    panel.detail = label(panel, T("menu.model.detail"))
     function panel:PerformLayout(w, h)
         -- Keep the preview in portrait orientation, even in a short window.
         local previewW = math.floor(math.min(w * 0.4, (h-60) * 0.9))
@@ -282,7 +287,7 @@ function GM:AddPlayerModelsTab(frame)
         place(self.detail, left+24, h-26, w-left-34, 20)
     end
 
-    panel.tab = tabs:AddSheet("Player Model", panel, "icon16/user_suit.png").Tab
+    panel.tab = tabs:AddSheet(T("common.models"), panel, "icon16/user_suit.png").Tab
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
         if previous then previous(self, old, new) end

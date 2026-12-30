@@ -1,6 +1,9 @@
 -- Register files on the server and execute them in this order on the client.
 local loader = SERVER and AddCSLuaFile or include
 
+if SERVER then AddCSLuaFile("cl_english.lua") end
+loader("cl_localization.lua")
+loader("cl_notices.lua")
 loader("cl_derma.lua") -- sh_init loads the team picker.
 loader("sh_init.lua")
 loader("sh_ulx_convars.lua")

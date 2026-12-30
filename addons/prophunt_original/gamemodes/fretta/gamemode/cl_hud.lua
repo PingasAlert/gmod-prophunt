@@ -14,6 +14,7 @@ local ObserveMode = 0
 local ObserveTarget = NULL
 local InVote = false
 local VotePending = false
+local LanguageRevision
 
 local function votePending()
 	-- The map pool or voting setting can change during the score screen.
@@ -33,6 +34,7 @@ function GM:HUDNeedsUpdate()
 
 	local pl = LocalPlayer()
 	if ( !IsValid( pl ) ) then return false end
+	if ( LanguageRevision != self.PHLanguageRevision ) then return true end
 
 	if ( Class != pl:GetNWString( "Class", "Default" ) ) then return true end
 	if ( Alive != pl:Alive() ) then return true end
@@ -57,6 +59,7 @@ end
 
 function GM:OnHUDUpdated()
 	local pl = LocalPlayer()
+	LanguageRevision = self.PHLanguageRevision
 	Class = pl:GetNWString( "Class", "Default" )
 	Alive = pl:Alive()
 	Team = pl:Team()
@@ -74,6 +77,11 @@ end
 
 function GM:OnHUDPaint()
 
+end
+
+-- Fretta can run on its own or under another derived mode.
+local function translated( key, fallback )
+	return GAMEMODE.PHText and GAMEMODE.PHText( key ) or fallback
 end
 
 local function topMessage( text )
@@ -96,7 +104,7 @@ function GM:RefreshHUD()
 		-- Fretta opens the scoreboard above this slot. Replace any leftover
 		-- round result, waiting text or timer until the ballot takes over.
 		local notice = vgui.Create( "DHudElement" )
-		notice:SetText( "Map vote imminent" )
+		notice:SetText( translated( "round.imminent", "Map vote imminent" ) )
 		GAMEMODE:AddHUDItem( notice, 2 )
 		return
 	end
@@ -106,7 +114,7 @@ function GM:RefreshHUD()
 	elseif ( RoundResult != 0 ) then
 		GAMEMODE:UpdateHUD_RoundResult( RoundResult, Alive )
 	elseif ( WaitingForPlayers ) then
-		topMessage( "Waiting for players to join" )
+		topMessage( translated( "round.wait_players", "Waiting for players to join" ) )
 	elseif ( IsObserver ) then
 		GAMEMODE:UpdateHUD_Observer( WaitingToRespawn, InRound, ObserveMode, ObserveTarget )
 	elseif ( !Alive ) then
@@ -189,13 +197,13 @@ end
 
 function GM:UpdateHUD_Dead( bWaitingToSpawn, InRound )
 	if not InRound and GAMEMODE.RoundBased then
-		topMessage( "Waiting for round start" )
+		topMessage( translated( "round.wait_start", "Waiting for round start" ) )
 	elseif bWaitingToSpawn then
-		GAMEMODE:AddHUDItem( countdown( "SPAWN IN", respawnDeadline ), 8 )
+		GAMEMODE:AddHUDItem( countdown( translated( "round.spawn", "SPAWN IN" ), respawnDeadline ), 8 )
 	elseif InRound then
-		GAMEMODE:AddHUDItem( countdown( "TIME", roundDeadline ), 8 )
+		GAMEMODE:AddHUDItem( countdown( translated( "round.time", "TIME" ), roundDeadline ), 8 )
 	elseif Team ~= TEAM_SPECTATOR and not Alive then
-		topMessage( "Press Fire to Spawn" )
+		topMessage( translated( "round.press_fire", "Press Fire to Spawn" ) )
 	end
 end
 
@@ -210,9 +218,10 @@ function GM:UpdateHUD_Alive( InRound )
 		
 			local TeamIndicator = vgui.Create( "DHudUpdater" );
 				TeamIndicator:SizeToContents()
-				TeamIndicator:SetValueFunction( function() 
-													return team.GetName( LocalPlayer():Team() )
-												end )
+				TeamIndicator:SetValueFunction( function()
+					local id = LocalPlayer():Team()
+					return GAMEMODE.PHTeamName and GAMEMODE.PHTeamName( id ) or team.GetName( id )
+				end )
 				TeamIndicator:SetColorFunction( function() 
 													return team.GetColor( LocalPlayer():Team() )
 												end )
@@ -226,10 +235,10 @@ function GM:UpdateHUD_Alive( InRound )
 			local RoundNumber = vgui.Create( "DHudUpdater" );
 				RoundNumber:SizeToContents()
 				RoundNumber:SetValueFunction( function() return GetGlobalInt( "RoundNumber", 0 ) end )
-				RoundNumber:SetLabel( "ROUND" )
+				RoundNumber:SetLabel( translated( "round.label", "ROUND" ) )
 			Bar:AddItem( RoundNumber )
 			
-			Bar:AddItem( countdown( "TIME", roundDeadline ) )
+			Bar:AddItem( countdown( translated( "round.time", "TIME" ), roundDeadline ) )
 
 		end
 		

@@ -36,7 +36,7 @@ function GM:SetupPropRotation(pl)
     prop:SetLagCompensated(true)
     self:UpdatePropPose(pl, prop)
     if pl.usesNewRotation then
-        pl:ChatPrint("Press Reload to lock or unlock your rotation.")
+        self.PHNotice(pl, "notices.rotation")
     end
 end
 
@@ -51,7 +51,7 @@ hook.Add("KeyPress", "PH_RotationLock", function(pl, key)
     if not pl.lockRotation then
         GAMEMODE:UpdatePropPose(pl, prop)
     end
-    pl:PrintMessage(HUD_PRINTCENTER, pl.lockRotation and "Rotation locked" or "Rotation unlocked")
+    GAMEMODE.PHNotice(pl, pl.lockRotation and "notices.locked" or "notices.unlocked")
 end)
 
 -- Use the native checks directly in the two per-tick loops. The iterator

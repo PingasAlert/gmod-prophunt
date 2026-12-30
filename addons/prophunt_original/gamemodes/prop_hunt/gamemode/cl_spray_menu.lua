@@ -1,4 +1,5 @@
 local sprays = GM.PHSprays
+local T, findText = GM.PHText, GM.PHFindText
 local design = CreateClientConVar("ph_spray_design", "", true, false)
 local tint = CreateClientConVar("ph_spray_color", "255 255 255 255", true, false)
 local motion = CreateClientConVar("ph_spray_motion", sprays.Motions[sprays.DefaultMotion], true, false)
@@ -92,11 +93,11 @@ local function current(f)
 end
 
 local function missing(index)
-    if not index then return "No spray designs are enabled on this server." end
+    if not index then return T("picker.none_enabled") end
     if index == sprays.Personal then
-        return "Set your spray in Options > Multiplayer or choose another design."
+        return T("picker.set_personal")
     end
-    return "This design isn't installed on your computer."
+    return T("picker.not_on_pc")
 end
 
 local function update(f)
@@ -105,7 +106,7 @@ local function update(f)
     f.place:SetEnabled(ready and f.available and f.tint.a > 0 and can)
     if f.active ~= sprays.HasActive then
         f.active = sprays.HasActive
-        f.place:SetText(f.active and "Replace spray" or "Place spray")
+        f.place:SetText(f.active and T("picker.replace_spray") or T("picker.place"))
     end
     f.remove:SetEnabled(ready and sprays.HasActive)
     local timer = kind == "cooldown" and reason or ""
@@ -113,10 +114,10 @@ local function update(f)
         f.timerText = timer
         f.cooldown:SetText(timer)
     end
-    local status = f.pending or (f.tint.a == 0 and "Raise opacity above zero to place your spray.")
+    local status = f.pending or (f.tint.a == 0 and T("picker.opacity"))
         or (RealTime() < f.untilTime and f.message)
         or (not f.available and missing(f.index))
-        or (kind == "cooldown" and "") or reason or "Ready to place."
+        or (kind == "cooldown" and "") or reason or T("picker.place_ready")
     if f.feedback ~= status then
         f.feedback = status
         f.status:SetText(status)
@@ -124,11 +125,18 @@ local function update(f)
     end
 end
 
+-- Preserve custom artwork labels and saved keys, including legacy entries.
+local function designName(entry)
+    if entry.custom then return entry.name end
+    return findText("picker.art." .. entry.key) or entry.name
+end
+
 local function selectDesign(f, index)
     local entry = sprays.Catalog[index]
     f.index, f.available = index, entry and sprays.Available(index) or false
-    f.name:SetText(entry and entry.name or "No designs available")
-    f.name:SetTooltip(entry and entry.name or "")
+    local title = entry and designName(entry)
+    f.name:SetText(title or T("picker.no_designs"))
+    f.name:SetTooltip(title or "")
     update(f)
 end
 
@@ -138,13 +146,17 @@ local function bindTile(b, index, entry, position)
     b.available = entry and sprays.Available(index) or false
     if not entry then return end
     b:SetEnabled(b.available)
-    local title = entry.name
+    local title = designName(entry)
+    local caption = title
     if entry.shortName then
         surface.SetFont("DermaDefault")
-        if surface.GetTextSize(title) > b:GetWide()-8 then title = entry.shortName end
+        if surface.GetTextSize(title) > b:GetWide()-8 then
+            caption = findText("picker.brief." .. entry.key) or entry.shortName
+        end
     end
-    b:SetText(title)
-    b:SetTooltip(b.available and (entry.name .. (entry.custom and " (server design)" or "")) or missing(index))
+    b:SetText(caption)
+    local hint = entry.custom and T("picker.custom", title) or title
+    b:SetTooltip(b.available and hint or missing(index))
 end
 
 -- The native spray can finish downloading or be disabled while this
@@ -179,11 +191,11 @@ local function gallery(f)
         if f.available then
             sprays.Draw(f.index, w/2, h/2, math.min(w,h)-12, CurTime(), f.tint, nil, f.motion)
         elseif f.index then
-            local text = f.index == sprays.Personal and "No personal spray" or "Not installed"
+            local text = f.index == sprays.Personal and T("picker.no_personal") or T("picker.missing")
             draw.SimpleText(text, "DermaDefaultBold", w/2, h/2, color_black, 1, 1)
         end
     end
-    f.colorTitle = label(f.body, "Color and opacity", true)
+    f.colorTitle = label(f.body, T("picker.color"), true)
     f.mixer = vgui.Create("DColorMixer", f.body)
     f.mixer:SetAlphaBar(true)
     f.mixer:SetWangs(true)
@@ -197,10 +209,10 @@ local function gallery(f)
         tint:SetString(value)
         update(f)
     end
-    f.reset = button(f.body, "Reset color", "arrow_refresh", function()
+    f.reset = button(f.body, T("picker.reset_color"), "arrow_refresh", function()
         if current(f) then f.mixer:SetColor(Color(255,255,255,255)) end
     end)
-    f.reset:SetTooltip("Show the design's original colors at full opacity.")
+    f.reset:SetTooltip(T("picker.color_hint"))
     f.heading = label(f.body, "", true)
     f.strip = vgui.Create("Panel", f.body)
     f.bar = vgui.Create("DHScrollBar", f.body)
@@ -215,10 +227,10 @@ local function gallery(f)
         local start = math.floor(scroll/f.step)
         local lead = start*f.step-scroll
         local boundary = f.stock*f.step-scroll
-        local heading = #f.visible == 0 and "Moving Sprays"
-            or boundary <= gap and "Server designs"
-            or boundary >= f.strip:GetWide() and "Garry's Mod sprays"
-            or "Game and server sprays"
+        local heading = #f.visible == 0 and T("common.sprays")
+            or boundary <= gap and T("picker.server_designs")
+            or boundary >= f.strip:GetWide() and T("picker.stock_designs")
+            or T("picker.mixed_designs")
         if heading ~= f.source then
             f.source = heading
             f.heading:SetText(heading)
@@ -255,7 +267,7 @@ local function gallery(f)
             if self.available then
                 sprays.Draw(self.index, w/2, (h-16)/2, math.min(w,h-16)-10, CurTime(), f.tint, nil, f.motion)
             else
-                local text = self.index == sprays.Personal and "No spray" or "Not installed"
+                local text = self.index == sprays.Personal and T("picker.no_spray") or T("picker.missing")
                 draw.SimpleText(text, "DermaDefault", w/2, (h-16)/2, color_black, 1, 1)
             end
             if self.index == f.index then outline(w, h) end
@@ -266,11 +278,11 @@ end
 local function motionPicker(f)
     local saved = GAMEMODE:GetMenuPreference("sprayMotion", motion:GetString())
     f.motion = sprays.DefaultMotion
-    f.motionLabel = label(f, "Motion", true, not f.frame)
+    f.motionLabel = label(f, T("picker.motion"), true, not f.frame)
     f.motionBox = vgui.Create("DComboBox", f)
     f.motionBox:SetSortItems(false)
     for index, name in ipairs(sprays.Motions) do
-        f.motionBox:AddChoice(name)
+        f.motionBox:AddChoice(T("picker.motion." .. name:lower()))
         if name == saved then f.motion = index end
     end
     f.motionBox:ChooseOptionID(f.motion)
@@ -289,7 +301,7 @@ local function submit(f, remove)
         if not sprays.HasActive then return end
     elseif not f.available or f.tint.a == 0 or not sprays.CanPlace() then return update(f) end
     f.removing = remove
-    f.pending = remove and "Removing spray..." or "Placing spray..."
+    f.pending = remove and T("picker.removing") or T("picker.placing")
     f.untilTime = RealTime()+5
     update(f)
     if remove then sprays.Remove() else sprays.Place(f.index, f.tint, f.motion) end
@@ -299,15 +311,15 @@ local function build(f)
     GAMEMODE.PHSprayMenu = f
     f.untilTime, f.tint = 0, savedColor()
     if f.frame then
-        f.aim = label(f, "Aim at a nearby wall or floor. Everyone sees your spray until you replace it or the round ends.")
+        f.aim = label(f, T("picker.aim"))
     else
         f:SetSkin("Default")
         f:SetScreenLock(true)
-        f:SetTitle("Moving Sprays")
+        f:SetTitle(T("common.sprays"))
         f:SetIcon("icon16/paintbrush.png")
-        f.aim = label(f, "Aim at a nearby wall or floor before opening this menu.", true, true)
-        f.rules = label(f, "Everyone sees your spray until the round ends. A new spray replaces your previous one.", false, true)
-        f.cancel = button(f, "Close", "cross", function() f:Close() end)
+        f.aim = label(f, T("picker.aim_first"), true, true)
+        f.rules = label(f, T("picker.spray_rules"), false, true)
+        f.cancel = button(f, T("common.close"), "cross", function() f:Close() end)
     end
     f.body = vgui.Create("DPanel", f)
     gallery(f)
@@ -315,9 +327,9 @@ local function build(f)
     f.status:SetContentAlignment(6)
     f.cooldown = label(f, "", false, not f.frame)
     f.cooldown:SetContentAlignment(6)
-    f.remove = button(f, "Remove mine", "delete", function() submit(f, true) end)
+    f.remove = button(f, T("picker.remove"), "delete", function() submit(f, true) end)
     motionPicker(f)
-    f.place = button(f, "Place spray", "paintbrush", function() submit(f, false) end)
+    f.place = button(f, T("picker.place"), "paintbrush", function() submit(f, false) end)
     function f:RefreshCatalog()
         if not current(self) then return end
         -- Only the gallery is compacted. Tiles still submit the server's
@@ -344,7 +356,7 @@ local function build(f)
         if action == 1 and pending then
             -- A delayed reply should never dismiss a different F1 page.
             if not self.frame or self.frame.tabs:GetActiveTab() == self.tab then self:Close() end
-            notification.AddLegacy("Spray placed.", NOTIFY_GENERIC, 2)
+            notification.AddLegacy(T("picker.placed"), NOTIFY_GENERIC, 2)
             return
         end
         -- The live clock supersedes a server rejection's frozen countdown.
@@ -352,7 +364,11 @@ local function build(f)
             self.untilTime = 0
             return update(self)
         end
-        self.message = message ~= "" and message or (action == 2 and "Spray removed." or "Try again.")
+        if message == "" then
+            self.message = action == 2 and T("picker.removed") or T("picker.try_again")
+        else
+            self.message = message
+        end
         self.untilTime = RealTime()+3
         update(self)
     end
@@ -367,7 +383,7 @@ local function build(f)
         if GetGlobalBool("InGamemodeVote", false) then self:Close() return end
         if not self.frame and (self.sw ~= ScrW() or self.sh ~= ScrH()) then layout(self) end
         if self.pending and RealTime() >= self.untilTime then
-            self:SprayStatus(3, "No response. Try again.")
+            self:SprayStatus(3, T("picker.no_response"))
             sprays.Request()
         end
         refreshPersonal(self)
@@ -393,7 +409,7 @@ function GM:AddSpraysTab(frame)
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.sprays, panel.frame = panel, frame
-    panel.tab = tabs:AddSheet("Moving Sprays", panel, "icon16/paintbrush.png").Tab
+    panel.tab = tabs:AddSheet(T("common.sprays"), panel, "icon16/paintbrush.png").Tab
     function panel:Close()
         if not current(self) then return end
         self:OnClose()

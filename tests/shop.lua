@@ -80,6 +80,7 @@ local function player(id)
     end
     return pl
 end
+dofile("tests/support/notices.lua")(gm)
 for _,name in ipairs({"sv_accounts","sh_shop","sv_shop"}) do assert(loadfile(root..name..".lua","t",env))() end
 local shop=gm.PHShop
 local function request(pl,action,id,revision,bits)

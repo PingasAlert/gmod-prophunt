@@ -1,13 +1,14 @@
 -- Local shortcuts only. Never rewrite a player's Garry's Mod bindings.
+local T = GM.PHText
 local keys = {}
 GM.PHKeys = keys
 
 local actions = {
-    selector = {title = "Prop Selector", default = KEY_P, toggle = "ph_propselector_p_bind"},
-    taunts = {title = "Taunt Menu", default = KEY_C, toggle = "ulx_tauntmenu_c_bind"},
-    sprays = {title = "Moving Sprays", default = KEY_G, toggle = "ph_sprays_bind"},
-    previous = {title = "Previous scoreboard page", default = KEY_PAGEUP},
-    next = {title = "Next scoreboard page", default = KEY_PAGEDOWN}
+    selector = {title = "common.selector", default = KEY_P, toggle = "ph_propselector_p_bind"},
+    taunts = {title = "menu.key.taunts", default = KEY_C, toggle = "ulx_tauntmenu_c_bind"},
+    sprays = {title = "common.sprays", default = KEY_G, toggle = "ph_sprays_bind"},
+    previous = {title = "menu.key.previous", default = KEY_PAGEUP},
+    next = {title = "menu.key.next", default = KEY_PAGEDOWN}
 }
 for id, action in pairs(actions) do
     action.key = CreateClientConVar("ph_key_" .. id, tostring(action.default), true, false)
@@ -30,9 +31,10 @@ end
 
 function keys.Name(id)
     local code = keys.Code(id)
-    if code == KEY_PAGEUP then return "Page Up" end
-    if code == KEY_PAGEDOWN then return "Page Down" end
-    return (input.GetKeyName(code) or "Unknown"):upper()
+    if code == KEY_PAGEUP then return T("menu.key.page_up") end
+    if code == KEY_PAGEDOWN then return T("menu.key.page_down") end
+    local name = input.GetKeyName(code)
+    return name and name:upper() or T("menu.key.unknown")
 end
 
 function keys.Sync(id)
@@ -43,13 +45,13 @@ end
 local function conflict(id, code)
     for other, entry in pairs(actions) do
         if other ~= id and keys.Code(other) == code then
-            return keys.Name(other) .. " is already assigned to " .. entry.title .. "."
+            return T("menu.key.conflict", keys.Name(other), T(entry.title))
         end
     end
     local cmd = input.LookupKeyBinding(code)
     if cmd and cmd ~= "" and not (code == KEY_P and cmd == "headtrack_reset_home_pos")
         and not (code == KEY_C and cmd == "+menu_context") then
-        return "Garry's Mod already uses that key. Choose another."
+        return T("menu.key.bound")
     end
 end
 
@@ -63,21 +65,21 @@ end
 
 function keys.Label(id)
     local enabled, problem = keys.Enabled(id)
-    if problem then return keys.Name(id) .. " (in use)", 0 end
-    if not enabled then return "Disabled", 0 end
+    if problem then return T("menu.key.used", keys.Name(id)), 0 end
+    if not enabled then return T("menu.key.disabled"), 0 end
     return keys.Name(id), keys.Code(id)
 end
 
 function keys.Set(id, code)
     local action = actions[id]
     if code == 0 then
-        if not action.enabled then return false, "Choose a key for each scoreboard page direction." end
+        if not action.enabled then return false, T("menu.key.required") end
         -- The checkbox in the corresponding menu can restore this same key.
         action.enabled:SetBool(false)
         return true
     end
     if not keyboard(code) or not input.GetKeyName(code) then
-        return false, "Choose an available keyboard key."
+        return false, T("menu.key.invalid")
     end
     local problem = conflict(id, code)
     if problem then return false, problem end
@@ -121,5 +123,5 @@ function keys.Pressed(id)
 end
 
 -- The Controls tab uses the same labels and defaults as the input handlers.
-function keys.Title(id) return actions[id].title end
+function keys.Title(id) return T(actions[id].title) end
 function keys.Default(id) return actions[id].default end

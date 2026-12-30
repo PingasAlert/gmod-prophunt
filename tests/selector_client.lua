@@ -134,6 +134,8 @@ local env=setmetatable({
           Decompress=function(s) assert(s=="compressed") return "json" end,
           JSONToTable=function(s) assert(s=="json") return {table.unpack(models)} end},
 },{__index=_G})
+local phrases={}
+dofile("tests/support/localization.lua")(env,phrases)
 assert(loadfile(root.."cl_derma.lua","t",env))()
 assert(loadfile(root.."cl_selector.lua","t",env))()
 local function press(key)
@@ -617,3 +619,38 @@ assert(#sent==before and not find("DFrame"),"selector disabled during a round")
 gm.disabled=false
 show(1)
 assert(find("DFrame"))
+
+-- Stock text can be translated even for generated Workshop props. Keep
+-- filenames, custom labels and modified lore intact, including punctuation.
+phrases["prophunt.picker.prop.pop_can"]="Банка"
+phrases["prophunt.picker.material.metal"]="Металл"
+phrases["prophunt.lore.generated.bag"]="Ручки выдержат ещё один поход."
+phrases["prophunt.lore.generated.12"]="Из щели виден весь коридор."
+phrases["prophunt.lore.props_junk.popcan01a"]="Газировка"
+phrases["prophunt.stories.props_c17.playgroundtick_tack_toe_block01a"]="Крестики-нолики"
+models={
+    {id=1,name="Pop Can",model="models/props_junk/popcan01a.mdl",health=1,material="Metal",weight="1 lb",lore=canLore},
+    {id=2,name="POP_CAN",model="models/test/other.mdl",health=1,material="METAL",weight="1 lb",lore="100% {1}"},
+    {id=3,name="Map Prop: Bag",model="models/addon/bolsa-bag.mdl",health=1,material="Paper",weight="1 lb",
+        lore=assert(gm.PHEnglish("lore.generated.bag"))},
+    {id=4,name="Prop: Foo",model="models/addon/foo.mdl",health=1,material="Paper",weight="1 lb",
+        lore=assert(gm.PHEnglish("lore.generated.12"))},
+    {id=5,name="Prop: Block",model="models/props_c17/playgroundtick-tack-toe_block01a.mdl",health=1,
+        material="Wood",weight="1 lb",lore=assert(gm.PHEnglish("stories.props_c17.playgroundtick_tack_toe_block01a"))}
+}
+frame=show(2)
+filter(frame,"БАНКА") order(1)
+filter(frame,"МЕТАЛЛ") order(1)
+filter(frame,"pop_can") order(2)
+filter(frame,"")
+for i,text in ipairs({"Газировка","100% {1}","Ручки выдержат ещё один поход.","Из щели виден весь коридор.","Крестики-нолики"}) do
+    local card=find("DButton",i)
+    if i==2 then assert(card.title=="POP_CAN") end
+    card:DoRightClick()
+    assert(find("DLabel",text):GetText()==text)
+end
+models[1].lore="Custom line for Pop Can."
+frame=show(1)
+find("DButton",1):DoRightClick()
+assert(find("DLabel","custom line for pop can."))
+print("PASS translated stock and generated prop lore, custom server text and Cyrillic search")

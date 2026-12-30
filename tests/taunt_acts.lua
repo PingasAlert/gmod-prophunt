@@ -27,6 +27,7 @@ local function loadActs(server)
         GetGlobalFloat=function(key) assert(key=="RoundStartTime") return 100 end,
         CurTime=function() return now end
     }, {__index=function(_, key) return constants[key] or _G[key] end})
+    if not server then dofile("tests/support/localization.lua")(env) end
     assert(loadfile(path, "t", env))()
     return gm
 end

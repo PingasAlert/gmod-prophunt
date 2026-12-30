@@ -1,3 +1,4 @@
+local T = GM.PHText
 -- No trail entities or accessory models are attached to a player. Only this
 -- client keeps movement samples, and it never samples another player's Prop.
 local trails, materials, hats = {}, {}, {}
@@ -260,7 +261,7 @@ function GM:CreateShopWearablePreview(parent, isActive, onHint)
         if not item or item.missing or item.slot ~= "hat" then
             self.item, self.key = nil, nil
             loadRig(nil)
-            hint(item and "Preview unavailable" or "")
+            hint(item and T("shop.no_preview") or "")
         end
     end
 
@@ -286,16 +287,16 @@ function GM:CreateShopWearablePreview(parent, isActive, onHint)
             loadRig(live and key or savedPath(key, catalog))
             rig = self:GetEntity()
         end
-        if not IsValid(rig) then return hint("Preview unavailable") end
+        if not IsValid(rig) then return hint(T("shop.no_preview")) end
         if live then
             rig:SetSkin(pl:GetSkin())
             for i = 0, rig:GetNumBodyGroups()-1 do rig:SetBodygroup(i, pl:GetBodygroup(i)) end
         end
         rig:SetupBones()
         self.head = headPosition(rig)
-        if not self.head then return hint("Preview unavailable") end
+        if not self.head then return hint(T("shop.no_preview")) end
         if not IsValid(self.hat) then self.hat = makeHat(self.item) end
-        if not self.hat then return hint("Preview unavailable") end
+        if not self.hat then return hint(T("shop.no_preview")) end
 
         local low, high = self.hat:GetModelBounds()
         local top = self.item.height + high.z*self.item.scale
@@ -304,7 +305,7 @@ function GM:CreateShopWearablePreview(parent, isActive, onHint)
         local focus = self.head + Vector(0, 0, math.max(0, (top-16)*0.5))
         self:SetLookAt(focus)
         self:SetCamPos(focus + Vector(distance, -distance*0.42, 6))
-        hint(key == "" and "Classic Hunter" or "")
+        hint(key == "" and T("shop.classic") or "")
     end
 
     function preview:LayoutEntity() end

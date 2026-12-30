@@ -56,6 +56,7 @@ local env=setmetatable({
     RealTime=function() return now end, CurTime=function() return now end,
     hook={Add=function(event,name,fn) hooks[event]=fn end}
 },{__index=_G})
+dofile("tests/support/localization.lua")(env)
 -- Exercise Fretta's real rebuild checks. Only the static observer HUD
 -- needs rebuilding when the camera changes.
 do

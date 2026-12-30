@@ -79,6 +79,7 @@ local env=setmetatable({
         end}
 },{__index=_G})
 local function reload()
+    dofile("tests/support/localization.lua")(env)
     assert(loadfile(file:gsub("cl_round_hud","cl_derma"),"t",env))()
     assert(loadfile(file:gsub("cl_round_hud","sh_dice"),"t",env))()
     assert(loadfile(file:gsub("cl_round_hud","cl_dice"),"t",env))()

@@ -61,7 +61,8 @@ function GM:FinishSelectorChange(pl)
     local uses, key = quota(self, pl)
     uses[key] = (uses[key] or 0) + 1
     pl.PHSelectorOffer = nil
-    return true, "Selector changes left this round: " .. self:SelectorUsesLeft(pl)
+    local left = self:SelectorUsesLeft(pl)
+    return true, "Selector changes left this round: " .. left, left
 end
 
 -- Keep one presentation snapshot, never a map entity or a player's choices.
@@ -156,7 +157,7 @@ function GM:OpenSelector(pl, cachedID)
     if not IsValid(pl) or CurTime() < (pl.PHNextSelectorOpen or 0) then return end
     pl.PHNextSelectorOpen = CurTime() + 0.6
     local payload, reason = self:PrepareSelector(pl, cachedID)
-    if not payload then pl:ChatPrint(reason) return end
+    if not payload then self.PHPropNotice(pl, reason) return end
     net.Start(payload == "" and "PH_SelectorReuse" or "PH_SelectorOpen")
     net.WriteUInt(self:SelectorUsesLeft(pl), 8)
     if payload == "" then
@@ -184,8 +185,9 @@ end)
 local function request(pl, action, arg)
     if not IsValid(pl) or CurTime() < (pl.PHNextSelectorAction or 0) then return end
     pl.PHNextSelectorAction = CurTime() + 0.25
-    local _, message = action(GAMEMODE, pl, arg)
-    if message then pl:ChatPrint(message) end
+    local changed, message, left = action(GAMEMODE, pl, arg)
+    if changed and left then GAMEMODE.PHNotice(pl, "notices.selector_left", left)
+    elseif message then GAMEMODE.PHPropNotice(pl, message) end
 end
 
 net.Receive("PH_SelectorChoose", function(bits, pl)

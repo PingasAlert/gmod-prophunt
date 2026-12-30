@@ -47,6 +47,7 @@ local function client(missingChannel)
             SendToServer=function() sent[#sent+1]=assert(packet) packet=nil end
         }
     },{__index=_G})
+    dofile("tests/support/localization.lua")(env)
     for _,name in ipairs({"sh_shop","sh_sprays","sh_preferences","cl_preferences"}) do
         assert(loadfile(root..name..".lua","t",env))()
     end

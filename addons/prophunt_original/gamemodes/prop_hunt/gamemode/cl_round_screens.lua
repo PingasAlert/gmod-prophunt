@@ -1,5 +1,6 @@
 -- Team results come from Fretta. A round ending without a result is
 -- normal in solo practice and is distinct from a simultaneous elimination.
+local T, teamName = GM.PHText, GM.PHTeamName
 local DRAW = 1001
 local function playing(side)
     return side == TEAM_HUNTERS or side == TEAM_PROPS
@@ -12,7 +13,8 @@ function GM:UpdateHUD_RoundResult(result, alive)
     end
 end
 
-local width = 384
+local width
+local margin = 84
 local function label(parent, x, y, w, h, font, align)
     local text = vgui.Create("DLabel", parent)
     text:SetDark(true)
@@ -34,7 +36,7 @@ local function scoreBox(parent, side, x)
     box:SetPos(x, 44)
     box:SetSize(w, 36)
     box:SetBackgroundColor(tint(side))
-    label(box, 12, 0, w-72, 36, "DermaDefaultBold", 4):SetText(team.GetName(side))
+    label(box, 12, 0, w-72, 36, "DermaDefaultBold", 4):SetText(teamName(side))
     box.score = label(box, w-66, 0, 54, 36, "DermaLarge", 6)
     return box
 end
@@ -49,6 +51,14 @@ end
 local function setup()
     local gm = GAMEMODE
     if IsValid(gm.PHRoundScreen) then gm.PHRoundScreen:Remove() end
+    -- Reserve the widest translated title up front so the score boxes
+    -- stay centered and the panel doesn't jump between start and result.
+    surface.SetFont("DermaLarge")
+    width = 384
+    for _, key in ipairs({"round.hunter", "round.prop", "round.hunters_win", "round.props_win", "round.draw"}) do
+        local pixels = surface.GetTextSize(T(key))
+        width = math.max(width, 2*margin + 2*math.ceil(pixels/2) + 8)
+    end
     local panel = vgui.Create("DPanel")
     gm.PHRoundScreen = panel
     panel:SetSkin("Default")
@@ -63,7 +73,6 @@ local function setup()
     panel.icon:SetPos(12, 10)
     panel.icon:SetSize(16, 16)
     -- Equal space on each side keeps the title centered over the objective.
-    local margin = 84
     panel.title = label(panel.header, margin, 0, width-2*margin, 36, "DermaLarge", 5)
     panel.round = label(panel.header, width-margin, 0, margin-12, 36, "DermaDefaultBold", 6)
     panel.hint = label(panel, 8, 36, width-16, 34, "DermaDefault", 5)
@@ -72,11 +81,12 @@ local function setup()
 end
 hook.Add("InitPostEntity", "PH_RoundScreen", setup)
 hook.Add("OnReloaded", "PH_RoundScreen", setup)
+hook.Add("PHLanguageChanged", "PH_RoundScreen", setup)
 
 local function content(panel, round, side, result)
     local ending = result ~= 0
     panel:SetSize(width, ending and 88 or 70)
-    panel.round:SetText("Round " .. round)
+    panel.round:SetText(T("round.number", round))
     panel.hunters:SetVisible(ending)
     panel.props:SetVisible(ending)
     panel.hint:SetVisible(not ending)
@@ -84,19 +94,18 @@ local function content(panel, round, side, result)
         local draw = result == DRAW
         panel.header:SetBackgroundColor(Color(235, 235, 235))
         panel.icon:SetImage(draw and "icon16/flag_yellow.png" or "icon16/award_star_gold_1.png")
-        panel.title:SetText(draw and "It's a draw!" or (team.GetName(result) .. " win!"))
+        panel.title:SetText(T(draw and "round.draw" or result == TEAM_HUNTERS and "round.hunters_win" or "round.props_win"))
     elseif side == TEAM_HUNTERS then
         panel.header:SetBackgroundColor(tint(side))
         panel.icon:SetImage("icon16/magnifier.png")
-        panel.title:SetText("You're a Hunter")
-        panel.hint:SetText("When the blindfold lifts, find and eliminate the Props.")
+        panel.title:SetText(T("round.hunter"))
+        panel.hint:SetText(T("round.hunter_hint"))
     else
         panel.header:SetBackgroundColor(tint(side))
         panel.icon:SetImage("icon16/box.png")
-        panel.title:SetText("You're a Prop")
+        panel.title:SetText(T("round.prop"))
         local use = input.LookupBinding("+use")
-        panel.hint:SetText(use and ("Press " .. use:upper() .. " to copy an object, then hide.")
-            or "Copy an object with Use, then hide.")
+        panel.hint:SetText(use and T("round.copy", use:upper()) or T("round.copy_unbound"))
     end
     panel.number, panel.side, panel.result = round, side, result
 end

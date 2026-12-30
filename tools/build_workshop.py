@@ -10,6 +10,11 @@ import subprocess
 from tempfile import TemporaryDirectory
 import zlib
 
+if __package__:
+    from . import localization
+else:
+    import localization
+
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "addons/prophunt_original"
@@ -18,6 +23,7 @@ PACK = PH + "gamemode/sv_taunt_pack.lua"
 SOUND = PH + "content/sound/"
 RUNTIME = (
     "addon.json", "lua/prop_hunt/settings.lua", "materials/prop_hunt/maps/*.jpg",
+    "resource/localization/*/prophunt_*.properties",
     "gamemodes/fretta/fretta.txt", "gamemodes/fretta/gamemode/*.lua",
     PH + "prop_hunt.txt", PH + "icon24.png", PH + "logo.png", PH + "backgrounds/*.jpg",
     PH + "gamemode/*.lua", PH + "entities/entities/*.lua",
@@ -69,6 +75,7 @@ def package_files(with_classic=False, workshop_id=None):
             raise ValueError(f"Review new add-on file before packaging: {name}")
         files[name] = read_source(ADDON / name)
 
+    localization.check_package(files)
     manifest = PH + "prop_hunt.txt"
     files[manifest] = package_manifest(files[manifest], workshop_id)
     files[PH + "license.txt"] = read_source(ADDON / "COPYNG")

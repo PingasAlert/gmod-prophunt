@@ -5,6 +5,7 @@ local catalog = {
     {path="taunts/woohoo.wav", key="classic | woohoo.wav", menuName="Classic | Woohoo.wav", duration=2.67}
 }
 local gm = {PHRoundGeneration=1}
+dofile("tests/support/notices.lua")(gm)
 function gm:FeatureEnabled(key) assert(key=="taunts") return not self.disabled end
 function gm:InRound() return not self.between end
 local now, plays, messages = 50, {}, {}

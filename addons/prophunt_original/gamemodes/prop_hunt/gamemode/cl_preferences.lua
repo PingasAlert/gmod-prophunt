@@ -1,6 +1,7 @@
 -- Keep the server profile in memory. Only a player's explicit edits change
 -- archived client controls, so joining a server never rewrites another PC.
 local prefs = GM.PHPreferences
+local T = GM.PHText
 local values, stars, pending, waiting = {}, {}, {}, {}
 local ready, connected, scheduled = false, false, false
 local archived = {
@@ -28,7 +29,7 @@ end
 local function unavailable()
     if ready and not connected then return end
     connected = false
-    chat.AddText("Prop Hunt could not save menu preferences on this server. Changes will last for this session.")
+    chat.AddText(T("menu.save_failed"))
     finish()
 end
 

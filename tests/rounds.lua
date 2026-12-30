@@ -4,6 +4,7 @@ local modes = "addons/prophunt_original/gamemodes/"
 local gm = {RoundBased=true, RoundLimit=4, RoundPreStartTime=0, RoundLength=120,
     RoundPostLength=3, PHConfig={startRound=function() end}}
 local features = {swap=false} -- Fixed roles for this fixture. teams.lua covers role changes.
+dofile("tests/support/notices.lua")(gm)
 function gm:FeatureEnabled(key) return features[key] ~= false end
 local H, P = 1, 2
 local now, globals, timers, hooks = 0, {}, {}, {}

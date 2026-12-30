@@ -113,6 +113,7 @@ local env=setmetatable({
     input={LookupBinding=function(cmd) assert(cmd=="gm_showhelp") return "f1" end},
     TOP=1,RIGHT=2,FILL=3,LEFT=4
 },{__index=_G})
+dofile("tests/support/localization.lua")(env)
 assert(loadfile(path,"t",env))()
 hooks.InitPostEntity()
 expect("PH_MapVoteSync")

@@ -99,6 +99,7 @@ local env=setmetatable({
     notification={AddLegacy=function() notices=notices+1 end}
 },{__index=_G})
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
+dofile("tests/support/localization.lua")(env)
 assert(loadfile(root.."cl_derma.lua","t",env))()
 assert(loadfile(root.."cl_spray_menu.lua","t",env))()
 local function check(panel)

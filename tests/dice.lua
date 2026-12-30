@@ -3,6 +3,7 @@ local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local H, P = 1, 2
 local now, start, round = 100, 100, 7
 local gm = {PHRoundGeneration=1, active=true}
+dofile("tests/support/notices.lua")(gm)
 function gm:FeatureEnabled(key) assert(key=="dice") return not self.disabled end
 function gm:InRound() return self.active end
 function gm:HasLiveDisguise(pl) return pl.ph_prop ~= nil end
@@ -549,6 +550,7 @@ local clientEnv=setmetatable({GM=client,GAMEMODE=client,CLIENT=true,SERVER=false
         end,
         ReadFloat=function() return table.remove(packet,1) end
     }},{__index=env})
+dofile("tests/support/localization.lua")(clientEnv)
 for _,file in ipairs({"sh_dice.lua","cl_derma.lua","cl_dice.lua"}) do assert(loadfile(root..file,"t",clientEnv))() end
 assert(#client.PHDice.effects==36 and client.PHDice.loadPairs(dice.customRaw))
 for i,entry in ipairs(custom) do
