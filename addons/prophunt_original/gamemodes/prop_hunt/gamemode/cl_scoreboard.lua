@@ -1,5 +1,5 @@
 -- TAB stays a passive HUD panel until a click requests player controls.
-local keys = GM.PHKeys
+local keys, ui = GM.PHKeys, GM.PHDerma
 local T, teamName = GM.PHText, GM.PHTeamName
 
 -- These panels are placed manually. Keep polling live scores, but don't
@@ -73,13 +73,16 @@ local function newCard(parent)
     card.profile:SetText(T("round.profile"))
     place(card.profile, 88, 44, 118, 28)
     card.profile.DoClick = function()
-        if human(card.player) then card.player:ShowProfile() end
+        if not human(card.player) then return end
+        ui.Sound("click")
+        card.player:ShowProfile()
     end
     card.mute = vgui.Create("DButton", card)
     place(card.mute, 212, 44, 118, 28)
     card.mute.DoClick = function()
         local pl = card.player
         if not human(pl) or pl == LocalPlayer() then return end
+        ui.Sound("click")
         pl:SetMuted(not pl:IsMuted())
         updateCard(card, pl)
     end
@@ -102,7 +105,9 @@ local function playerButton(board, pl, x, y, w, h)
         button:SetText("")
         button.Paint = highlight
         button.DoClick = function()
-            if human(pl) then updateCard(controls.card, pl) end
+            if not human(pl) then return end
+            ui.Sound("click")
+            updateCard(controls.card, pl)
         end
     end
     button.revision = controls.revision

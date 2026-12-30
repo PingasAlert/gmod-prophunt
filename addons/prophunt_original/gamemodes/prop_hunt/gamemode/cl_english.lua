@@ -545,6 +545,7 @@ return {
     ["menu.short.shop"] = "Shop",
     ["menu.short.sprays"] = "Sprays",
     ["menu.shortcuts"] = "Prop Hunt shortcuts",
+    ["menu.sounds"] = "Menu sounds",
     ["menu.source"] = "Custom Prop Hunt source and credits (AGPLv3 or later)",
     ["menu.spectating"] = "Spectating",
     ["menu.taunt_delay"] = "Manual taunt cooldown",

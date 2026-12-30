@@ -4,7 +4,8 @@ local rules = include("prop_hunt/settings.lua")
 local fields = {}
 for _, field in ipairs(rules.fields) do fields[field.key] = field end
 
-local label, button, place = GM.PHDerma.DefaultLabel, GM.PHDerma.ButtonWithTip, GM.PHDerma.Place
+local ui = GM.PHDerma
+local label, button, place = ui.DefaultLabel, ui.ButtonWithTip, ui.Place
 
 local function fieldName(field)
     return T("admin.field." .. field.key:lower())
@@ -111,7 +112,7 @@ local function group(panel, title, keys, note)
     local rows = {}
     for _, key in ipairs(keys) do
         local field = fields[key]
-        local input = vgui.Create("DNumberWang", box)
+        local input = ui.Control("DNumberWang", box)
         input:SetDecimals(0)
         input:SetMinMax(field.min, field.max)
         local name = fieldName(field)

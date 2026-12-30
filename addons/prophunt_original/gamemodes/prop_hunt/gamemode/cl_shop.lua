@@ -153,7 +153,8 @@ net.Receive("PH_ShopState", function()
     update(panel, message)
 end)
 
-local label, button, place = GM.PHDerma.Label, GM.PHDerma.Button, GM.PHDerma.Place
+local ui = GM.PHDerma
+local label, button, place = ui.Label, ui.Button, ui.Place
 
 -- Refract materials sample the world and appear black in Derma. Use the
 -- stock flat beam textures in the swatches only.
@@ -265,6 +266,7 @@ local function itemRow(panel, item, height)
                     or GAMEMODE.PHMainMenu.tabs:GetActiveTab() ~= panel.tab then return end
                 GAMEMODE:PreviewShopSound(item.id)
             end)
+            row.preview.PHQuiet = true -- The preview itself is the feedback.
             row.preview:SetIcon("icon16/sound.png")
             row.preview:SetTooltip(T("shop.preview_tip"))
         end
@@ -295,7 +297,7 @@ end)
 -- The list only selects a preview. One separate action always operates on
 -- the selected item, including when a column has been sorted.
 local function buildWearables(panel, page)
-    local list = vgui.Create("DListView", page)
+    local list = ui.Control("DListView", page)
     page.list = list
     list:SetMultiSelect(false)
     list:SetDataHeight(24)
@@ -426,7 +428,7 @@ function GM:AddShopTab(frame)
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.shop = panel
-    local sheet = vgui.Create("DPropertySheet", panel)
+    local sheet = ui.Control("DPropertySheet", panel)
     sheet:SetFadeTime(0)
     panel.sheet, panel.categories = sheet, {}
     local saved = self:GetMenuPreference("shopCategory", "badge")
@@ -464,10 +466,11 @@ function GM:AddShopTab(frame)
     panel.confirm = button(panel, T("shop.confirm"), nil, function()
         if panel.selected and available(panel.selected) then request(panel, BUY, panel.selected.id) end
     end)
-    panel.cancel = button(panel, T("common.cancel"), nil, function()
+    local function cancelPurchase()
         panel.selected = nil
         update(panel)
-    end)
+    end
+    panel.cancel = button(panel, T("common.cancel"), nil, cancelPurchase)
     function panel:PerformLayout(w, h)
         if w < 400 or h < 120 then return end
         place(self.hint, 10, 3, w-168, 22)
@@ -487,7 +490,7 @@ function GM:AddShopTab(frame)
     local previous = tabs.OnActiveTabChanged
     function tabs:OnActiveTabChanged(old, new)
         if previous then previous(self, old, new) end
-        if old == panel.tab and panel.selected then panel.cancel:DoClick() end
+        if old == panel.tab and panel.selected then cancelPurchase() end
         if new ~= panel.tab or panel.state or panel.pending then return end
         panel.requested = true
         request(panel, OPEN, 0)

@@ -180,6 +180,7 @@ function GM:AddDiceTab(frame)
         if frame ~= GAMEMODE.PHMainMenu or not GAMEMODE:FeatureEnabled("dice") then return end
         panel:RefreshDice(LocalPlayer())
         if not self:IsEnabled() then return end
+        GAMEMODE.PHDerma.Sound("click")
         frame:Close()
         RunConsoleCommand("ph_rtd")
     end

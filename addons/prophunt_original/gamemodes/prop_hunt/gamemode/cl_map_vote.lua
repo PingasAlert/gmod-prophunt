@@ -1,5 +1,5 @@
 -- Map names, totals and the local player's choice all come from the server.
-local T = GM.PHText
+local T, ui = GM.PHText, GM.PHDerma
 local nextRepair = 0
 local function sync()
     nextRepair = RealTime() + 1
@@ -145,6 +145,7 @@ local function addMap(frame, index, map)
         local now = RealTime()
         if CurTime() >= frame.deadline or now < (frame.nextCast or 0) then return end
         frame.nextCast = now + 0.25
+        ui.Sound("click")
         net.Start("PH_MapVoteCast")
         net.WriteUInt(frame.id, 32)
         net.WriteUInt(index, 8)
@@ -202,11 +203,11 @@ end
 local function create(gm, id, maps)
     if IsValid(gm.PHMainMenu) then
         gm.PHMainMenu.skipPicker = true
-        gm.PHMainMenu:Close()
+        ui.CloseQuietly(gm.PHMainMenu)
     end
-    if IsValid(gm.PHTeamPicker) then gm.PHTeamPicker:Close() end
-    if IsValid(gm.PHTauntMenu) then gm.PHTauntMenu:Close() end
-    if PHDevMenu and IsValid(PHDevMenu.frame) then PHDevMenu.frame:Close() end
+    if IsValid(gm.PHTeamPicker) then ui.CloseQuietly(gm.PHTeamPicker) end
+    if IsValid(gm.PHTauntMenu) then ui.CloseQuietly(gm.PHTauntMenu) end
+    if PHDevMenu and IsValid(PHDevMenu.frame) then ui.CloseQuietly(PHDevMenu.frame) end
     gm:ScoreboardHide()
 
     local frame = vgui.Create("DFrame")
@@ -228,6 +229,7 @@ local function create(gm, id, maps)
     frame.dismiss:SetText(T("round.minimize"))
     frame.dismiss:SetTooltip(T("round.hide_vote"))
     frame.dismiss.DoClick = function() frame:Close() end
+    frame.btnMinim.DoClick = frame.dismiss.DoClick
     local baseThink = frame.Think
     function frame:Think()
         baseThink(self)
@@ -246,7 +248,7 @@ function GM:ShowMapVote()
     if frame.screenW ~= ScrW() or frame.screenH ~= ScrH() then layout(frame) end
     update(frame)
     frame:SetVisible(true)
-    frame:MakePopup()
+    ui.Popup(frame)
     return true
 end
 

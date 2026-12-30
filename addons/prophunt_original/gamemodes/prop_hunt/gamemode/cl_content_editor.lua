@@ -261,7 +261,7 @@ local function add(f)
         input.required, input.min, input.max, input.whole = required,min,max,whole
     end
     local function menu(key,title,choices,selected)
-        local input = field(key,title,vgui.Create("DComboBox",form))
+        local input = field(key,title,ui.Control("DComboBox",form))
         input:SetSortItems(false)
         local first = 1
         for i, choice in ipairs(choices) do
@@ -333,7 +333,7 @@ end
 function GM:OpenContentEditor()
     if not self:CanEditServerSettings() then return end
     local f = current()
-    if f then f:MakePopup() return f end
+    if f then ui.Popup(f) return f end
     f = vgui.Create("DFrame")
     self.PHContentEditor = f
     f:SetSkin("Default")
@@ -345,7 +345,7 @@ function GM:OpenContentEditor()
     f.status:SetWrap(true)
     local page = vgui.Create("DPanel",f.body)
     f.page, f.group = page, "badge"
-    f.category = vgui.Create("DComboBox",page)
+    f.category = ui.Control("DComboBox",page)
     f.category:SetSortItems(false)
     for _, group in ipairs(c.groups) do f.category:AddChoice(groupTitle(group),group) end
     f.category:ChooseOptionID(1)
@@ -364,7 +364,7 @@ function GM:OpenContentEditor()
         refresh(f,true)
     end)
     f.reload = button(page,T("admin.reload"),"arrow_rotate_clockwise",T("admin.refresh"),function() send(f,"list","") end)
-    f.list = vgui.Create("DListView",page)
+    f.list = ui.Control("DListView",page)
     f.list:SetMultiSelect(false)
     f.list:SetSortable(false)
     f.list:SetDataHeight(23)
@@ -406,7 +406,7 @@ function GM:OpenContentEditor()
     end
     layout(f)
     browse(f)
-    f:MakePopup()
+    ui.Popup(f)
     send(f,"list","")
     return f
 end

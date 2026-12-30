@@ -206,7 +206,8 @@ net.Receive("PH_PlayerModels", function()
     show(panel, ticket.entries)
 end)
 
-local label, button, place = GM.PHDerma.Label, GM.PHDerma.ButtonWithTip, GM.PHDerma.Place
+local ui = GM.PHDerma
+local label, button, place = ui.Label, ui.ButtonWithTip, ui.Place
 
 function GM:AddPlayerModelsTab(frame)
     if not self:FeatureEnabled("models") then return end
@@ -233,7 +234,7 @@ function GM:AddPlayerModelsTab(frame)
         filter(panel)
     end)
     panel.reload = button(panel, "", "arrow_rotate_clockwise", T("menu.model.reload"), function() request(panel, true) end)
-    panel.list = vgui.Create("DListView", panel)
+    panel.list = ui.Control("DListView", panel)
     panel.list:SetMultiSelect(false)
     panel.list:SetSortable(false)
     panel.list:SetHideHeaders(true)
@@ -258,7 +259,7 @@ function GM:AddPlayerModelsTab(frame)
     panel.next = button(panel, "", "arrow_right", T("menu.model.next"), function() display(panel, panel.page+1) end)
     panel.prev:SetEnabled(false)
     panel.next:SetEnabled(false)
-    panel.prop = vgui.Create("DCheckBoxLabel", panel)
+    panel.prop = ui.Control("DCheckBoxLabel", panel)
     panel.prop:SetText(T("menu.model.prop"))
     panel.prop:SetDark(true)
     panel.prop:SetChecked(self:GetMenuPreference("propUseHunter", prop:GetBool()))

@@ -1,7 +1,14 @@
 -- Lua 5.4. Drive the real map ballot from typed server snapshots.
-local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_map_vote.lua"
+local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local gm,hooks,receivers,sent={},{},{},{}
 local w,h,now,active=640,480,7,false
+local sounds,frameNumber={},1
+local open,close,cast="garrysmod/ui_click.wav","garrysmod/ui_return.wav","ui/buttonclickrelease.wav"
+local function expectSound(path)
+    assert(#sounds==(path and 1 or 0) and sounds[1]==path,
+        "expected "..(path or "silence")..", heard "..table.concat(sounds,", "))
+    sounds,frameNumber={},frameNumber+1
+end
 local modern=false
 local incoming,outgoing
 local function read(kind)
@@ -97,6 +104,8 @@ local previews={["maps/thumb/ph_loft.png"]=true,["maps/thumb/cs_library.png"]="b
 local reads=0
 local env=setmetatable({
     CLIENT=true,GM=gm,GAMEMODE=gm,net=net,IsValid=valid,vgui={Create=create},
+    surface={PlaySound=function(sound) sounds[#sounds+1]=sound end},
+    FrameNumber=function() return frameNumber end,
     hook={Add=function(event,_,fn) hooks[event]=fn end},
     ScrW=function() return w end,ScrH=function() return h end,
     CurTime=function() return now end,RealTime=function() return now end,
@@ -114,7 +123,8 @@ local env=setmetatable({
     TOP=1,RIGHT=2,FILL=3,LEFT=4
 },{__index=_G})
 dofile("tests/support/localization.lua")(env)
-assert(loadfile(path,"t",env))()
+assert(loadfile(path.."cl_derma.lua","t",env))()
+assert(loadfile(path.."cl_map_vote.lua","t",env))()
 hooks.InitPostEntity()
 expect("PH_MapVoteSync")
 hooks.OnReloaded()
@@ -149,7 +159,10 @@ for _,head in ipairs({{0,0,0},{0,0,13},{3,0,2},{0,3,2}}) do
 end
 local welcome=create("DFrame")
 gm.PHMainMenu=welcome
+gm.PHDerma.Popup(welcome,true)
+expectSound()
 local f=snapshot(145,0,0,{3,1,0})
+expectSound(open)
 assert(f:IsVisible() and f.popup and f.skin=="Default" and gm.boardHidden)
 assert(f.dismiss:GetText()=="Minimize" and f.btnMinim:IsEnabled() and f.delete==false)
 assert(not welcome:IsVisible() and welcome.skipPicker,"vote opened the team picker under the ballot")
@@ -193,8 +206,10 @@ local function resize(width,height)
 end
 resize(640,480)
 expect()
+expectSound()
 local function click(i) f.rows[i]:DoClick() end
 click(2)
+expectSound(cast)
 click(2)
 click(1)
 expect("PH_MapVoteCast,32/145,8/2")
@@ -211,13 +226,16 @@ assert(f.choice==2 and f.rows[1].count:GetText()=="3 votes","accepted reordered 
 now=11
 click(2)
 expect()
+expectSound()
 for _,size in ipairs({{1920,1080},{1280,1024},{3440,1440},{640,480}}) do
     resize(table.unpack(size))
     assert(f.choice==2 and f.rows[2].mark:GetText()=="Your vote","lost selection")
 end
 click(3)
 expect("PH_MapVoteCast,32/145,8/3")
+expectSound(cast)
 f.dismiss:DoClick()
+expectSound(close)
 assert(valid(f) and not f:IsVisible())
 now=12
 click(1)
@@ -226,12 +244,17 @@ assert(hint and hint:find("F1"),"no hint to reopen the ballot")
 tally(145,3,{3,1,1})
 assert(#incoming==0 and gm.PHMapVote==f and not f:IsVisible(),"tally reopened a dismissed ballot")
 assert(f.rows[3].count:GetText()=="1 vote" and f.deadline==30)
+expectSound()
 assert(gm:ShowMapVote())
+expectSound(open)
+assert(gm:ShowMapVote())
+expectSound()
 assert(f:IsVisible() and f.choice==3 and f.rows[3].mark:GetText()=="Your vote")
 assert(f.rows[2].mark:GetText()=="")
 expect()
 click(2)
 expect("PH_MapVoteCast,32/145,8/2")
+expectSound(cast)
 -- Missed intermediate updates are harmless. All counts are absolute.
 tally(145,2,{9,5,0})
 assert(f.rows[1].count:GetText()=="9 votes" and f.rows[3].count:GetText()=="0 votes")
@@ -243,8 +266,12 @@ f:Think()
 click(1)
 assert(not f.rows[1]:IsEnabled() and f.clock:GetText():find("00:00",1,true))
 expect()
-f:Close()
+expectSound()
+f.btnMinim:DoClick()
+expectSound(close)
+assert(not f:IsVisible())
 assert(snapshot(145,3,1,{4,1,1})==f and f:IsVisible(),"missed the result")
+expectSound(open)
 assert(f.winner==1 and f.rows[1].mark:GetText()=="Winner")
 assert(f.list.scrollTarget==f.rows[1],"winner should be visible in a scrolled list")
 assert(f.heading:GetText():find(names[1],1,true) and f.clock:GetText():find("00:05",1,true))
@@ -254,6 +281,7 @@ tally(145,2,{0,9,0})
 assert(f.choice==3 and f.winner==1 and f.rows[1].count:GetText()=="4 votes")
 click(2)
 expect()
+expectSound()
 -- A resync mid-ballot must also support a full 12-map slate at compact sizes.
 now=36
 hooks.OnReloaded()

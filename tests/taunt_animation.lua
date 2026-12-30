@@ -65,9 +65,10 @@ local env=setmetatable({
     file={Exists=function(path,area) assert(area=="GAME") return path~="missing" end},
     util={GetModelInfo=function(path) if path~="broken" then return {} end end}
 },{__index=_G})
-local path="addons/prophunt_original/gamemodes/prop_hunt/gamemode/cl_taunt_animation.lua"
+local root="addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 dofile("tests/support/localization.lua")(env)
-assert(loadfile(path,"t",env))()
+assert(loadfile(root.."cl_derma.lua","t",env))()
+assert(loadfile(root.."cl_taunt_animation.lua","t",env))()
 local tabs=create("DPropertySheet")
 local page=gm:CreateTauntAnimation(tabs,function() changes=changes+1 end)
 local preview,list=page.preview,page.list

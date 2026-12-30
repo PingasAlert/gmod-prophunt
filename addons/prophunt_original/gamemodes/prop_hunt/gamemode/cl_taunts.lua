@@ -1,5 +1,5 @@
 -- Manual controls from the custom ULX Taunt Menu, using stock Derma.
-local keys = GM.PHKeys
+local keys, ui = GM.PHKeys, GM.PHDerma
 local T, lower = GM.PHText, GM.PHLower
 local nextOpen = 0
 local cached
@@ -39,7 +39,7 @@ local function setPinned(frame, pinned)
     frame:SetKeyboardInputEnabled(not pinned)
     frame:SetZPos(pinned and 32767 or 0)
     updateShortcut(frame)
-    if not pinned then frame:MakePopup() end
+    if not pinned then ui.Popup(frame) end
 end
 
 local function animationState(frame)
@@ -117,7 +117,7 @@ local function perform(frame)
     update(frame)
 end
 
-local button, place = GM.PHDerma.Button, GM.PHDerma.Place
+local button, place = ui.Button, ui.Place
 
 -- Keep the original ULX cookie keys, including subfolders, case and extension.
 -- A server's list may contain only a subset of the player's favorites.
@@ -183,7 +183,7 @@ end
 
 local gold, dim = Color(255, 255, 255), Color(120, 120, 120, 95)
 local function addStar(frame, row)
-    local star = vgui.Create("DImageButton", row)
+    local star = ui.Control("DImageButton", row)
     row.star = star
     star:SetImage("icon16/star.png")
     star:SetStretchToFit(false)
@@ -221,7 +221,7 @@ local function addFilters(frame)
         frame.search:SetText("")
         filter(frame, true)
     end)
-    frame.favorites = vgui.Create("DCheckBoxLabel", page)
+    frame.favorites = ui.Control("DCheckBoxLabel", page)
     frame.favorites:SetDark(true)
     frame.noResults = vgui.Create("DLabel", page)
     frame.noResults:SetDark(true)
@@ -316,7 +316,7 @@ end
 
 local function open(token, wait, clips)
     if not eligible(LocalPlayer()) then return end
-    if IsValid(GAMEMODE.PHTauntMenu) then GAMEMODE.PHTauntMenu:Close() end
+    if IsValid(GAMEMODE.PHTauntMenu) then ui.CloseQuietly(GAMEMODE.PHTauntMenu) end
     local frame = vgui.Create("DFrame")
     GAMEMODE.PHTauntMenu = frame
     frame.loading = true
@@ -334,12 +334,12 @@ local function open(token, wait, clips)
         if GAMEMODE.PHTauntMenu == self then GAMEMODE.PHTauntMenu = nil end
     end
 
-    local tabs = vgui.Create("DPropertySheet", frame)
+    local tabs = ui.Control("DPropertySheet", frame)
     tabs:SetFadeTime(0)
     frame.tabs = tabs
     frame.audio = vgui.Create("DPanel", tabs)
     frame.audioTab = tabs:AddSheet(T("picker.audio"), frame.audio, "icon16/sound.png").Tab
-    local list = vgui.Create("DListView", frame.audio)
+    local list = ui.Control("DListView", frame.audio)
     frame.list = list
     list:SetMultiSelect(false)
     list:SetDataHeight(20)
@@ -386,7 +386,7 @@ local function open(token, wait, clips)
     frame.reset = button(frame.audio, T("picker.reset_pitch"), "arrow_refresh", function() frame.pitch:SetValue(100) end)
     function frame.audio:PerformLayout(w, h) layoutAudio(frame, w, h) end
 
-    frame.shortcut = vgui.Create("DCheckBoxLabel", frame)
+    frame.shortcut = ui.Control("DCheckBoxLabel", frame)
     frame.shortcut:SetConVar("ulx_tauntmenu_c_bind")
     frame.pin = button(frame, T("picker.pin"), "application_double", function()
         if keys.Enabled("taunts") then setPinned(frame, true) end
@@ -468,7 +468,7 @@ hook.Add("Think", "PH_TauntKey", function()
             local show = not IsValid(GAMEMODE.PHMainMenu)
             if frame:IsVisible() ~= show then frame:SetVisible(show) end
             if not keys.Enabled("taunts") then
-                if not show then frame:Close() return end
+                if not show then ui.CloseQuietly(frame) return end
                 setPinned(frame, false)
             end
         end
@@ -482,7 +482,12 @@ hook.Add("Think", "PH_TauntKey", function()
     end
     if not pressed or (IsValid(frame) and vgui.GetKeyboardFocus() == frame.search) then return end
     if IsValid(frame) then
-        if frame.pinned then setPinned(frame, false) else frame:Close() end
+        if frame.pinned then
+            setPinned(frame, false)
+            ui.Sound("click")
+        else
+            frame:Close()
+        end
     elseif not vgui.CursorVisible() then
         GAMEMODE:RequestTauntMenu()
     end

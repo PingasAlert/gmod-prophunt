@@ -1,6 +1,6 @@
 -- Adapted from the project's custom Prop Selector. Model IDs and the number
 -- of changes left come from the server. A card never sends a model path.
-local keys = GM.PHKeys
+local keys, ui = GM.PHKeys, GM.PHDerma
 local T, english, lower = GM.PHText, GM.PHEnglish, GM.PHLower
 local selector, details
 local nextRequest = 0
@@ -16,7 +16,7 @@ local function send(action, id)
     net.Start(action)
     if id then net.WriteUInt(id, 16) end
     net.SendToServer()
-    surface.PlaySound("buttons/button14.wav")
+    ui.Sound("select")
     if IsValid(selector) then selector:Close() end
 end
 
@@ -216,12 +216,11 @@ local function flavor(data)
 end
 
 local function showInfo(data, title)
-    if IsValid(details) then details:Close() end
+    if IsValid(details) then ui.CloseQuietly(details) end
     details = window(T("picker.details"), 300, 340)
     details.OnClose = function() details = nil end
     layoutDetails()
-    details:MakePopup()
-    surface.PlaySound("buttons/button15.wav")
+    ui.Popup(details)
 
     local choose = button(details, T("picker.choose"), "accept", function()
         send("PH_SelectorChoose", data.id)
@@ -273,7 +272,7 @@ local function showInfo(data, title)
     line(data.model)
     local path = button(scroll, T("picker.copy_path"), "page_copy", function()
         SetClipboardText(data.model)
-        surface.PlaySound("buttons/button14.wav")
+        ui.Sound("select")
     end)
     path:Dock(TOP)
     path:SetTall(24)
@@ -355,7 +354,7 @@ local function toolbar(frame, models, filter)
     frame.search = search
     search:SetPlaceholderText(T("picker.search"))
     search:SetUpdateOnType(true)
-    local clear = vgui.Create("DImageButton", row)
+    local clear = ui.Control("DImageButton", row)
     clear:SetImage("icon16/cross.png")
     clear:SetSize(16, 16)
     clear:SetTooltip(T("picker.clear_search"))
@@ -366,7 +365,7 @@ local function toolbar(frame, models, filter)
         search:RequestFocus()
     end
 
-    local material = vgui.Create("DComboBox", row)
+    local material = ui.Control("DComboBox", row)
     frame.material = material
     material:SetSortItems(false)
     local savedMaterial = GAMEMODE:GetMenuPreference("selectorMaterial", "")
@@ -381,7 +380,7 @@ local function toolbar(frame, models, filter)
     table.sort(materials, function(a, b) return seen[a] < seen[b] end)
     for _, value in ipairs(materials) do material:AddChoice(seen[value], value, value == savedMaterial) end
 
-    local sort = vgui.Create("DComboBox", row)
+    local sort = ui.Control("DComboBox", row)
     frame.sort = sort
     sort:SetSortItems(false)
     local savedSort = GAMEMODE:GetMenuPreference("selectorSort", "catalog")
@@ -560,7 +559,7 @@ local function footer(frame, usesLeft)
     local hint = vgui.Create("DLabel", row)
     hint:SetText(usesLeft > 0 and T("picker.click") or T("picker.inspect"))
     hint:SizeToContents()
-    local toggle = vgui.Create("DCheckBoxLabel", row)
+    local toggle = ui.Control("DCheckBoxLabel", row)
     toggle:SetConVar("ph_propselector_p_bind")
     function frame:UpdateShortcut()
         local key = keys.Name("selector")
@@ -598,17 +597,15 @@ local function footer(frame, usesLeft)
 end
 
 local function open(usesLeft, models)
-    if IsValid(selector) then selector:Close() end
+    if IsValid(selector) then ui.CloseQuietly(selector) end
     selector = window(T("common.selector"), 420, 384)
     layoutWindows()
-    selector:MakePopup()
     selector.round = GetGlobalInt("RoundNumber", 0)
     function selector:OnClose()
-        if IsValid(details) then details:Close() end
+        if IsValid(details) then ui.CloseQuietly(details) end
         selector = nil
-        surface.PlaySound("garrysmod/ui_return.wav")
     end
-    surface.PlaySound("garrysmod/ui_click.wav")
+    ui.Popup(selector)
     footer(selector, usesLeft)
     catalogue(selector, models, usesLeft)
 end

@@ -202,7 +202,9 @@ env.Vector=function(x,y,z) return {x=x,y=y,z=z} end
 env.player_manager={TranslatePlayerModel=function(model) return "models/player/"..model..".mdl" end}
 local bind="f2"
 env.input={LookupBinding=function(key) assert(key=="gm_showteam") return bind end}
-env.surface={PlaySound=noop}
+local sounds={}
+env.FrameNumber=function() return now end
+env.surface={PlaySound=function(path) sounds[#sounds+1]=path end}
 env.RunConsoleCommand=function(...) commands[#commands+1]={...} end
 
 -- Exercise the real layout at each mock resolution. Text widths are estimates,
@@ -239,7 +241,9 @@ local function choose(id)
     local button=frame.choices[id].button
     assert(button.class=="DButton" and button:IsEnabled())
     local n=#commands
+    local heard=#sounds
     button:DoClick()
+    assert(#sounds==heard+1 and sounds[#sounds]=="buttons/lightswitch2.wav","one sound on joining")
     assert(#commands==n+1 and not valid(frame),"one accepted click must send one command and close")
     local cmd=commands[n+1]
     if id=="auto" then
@@ -251,6 +255,7 @@ end
 
 localPlayer=add(U)
 local choices=open()
+assert(#sounds==1 and sounds[1]=="garrysmod/ui_click.wav")
 assert(choices[P].title:GetText()=="Props (3 Players)")
 assert(choices.auto.hint:GetText():find("smaller team",1,true),"Auto-assign should explain balancing")
 assert(frame.status:GetText():find("F2",1,true))
@@ -262,6 +267,7 @@ localPlayer=waiting
 active=true
 client:ShowTeam()
 assert(frame.popups==2 and frame.choices==choices,"reopen the existing picker")
+assert(#sounds==1,"refocusing should be quiet")
 assert(frame.status:GetText():find("next round",1,true),"reopen refreshes join timing immediately")
 active=false
 refresh()

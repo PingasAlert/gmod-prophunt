@@ -1,4 +1,4 @@
-local sprays = GM.PHSprays
+local sprays, ui = GM.PHSprays, GM.PHDerma
 local T, findText = GM.PHText, GM.PHFindText
 local design = CreateClientConVar("ph_spray_design", "", true, false)
 local tint = CreateClientConVar("ph_spray_color", "255 255 255 255", true, false)
@@ -24,7 +24,7 @@ local function label(parent, text, bold, bright)
     return p
 end
 
-local button, place = GM.PHDerma.Button, GM.PHDerma.Place
+local button, place = ui.Button, ui.Place
 
 local function sizeGallery(f, step, reveal)
     -- Keep the same part of the strip visible on resize and catalog sync.
@@ -196,7 +196,7 @@ local function gallery(f)
         end
     end
     f.colorTitle = label(f.body, T("picker.color"), true)
-    f.mixer = vgui.Create("DColorMixer", f.body)
+    f.mixer = ui.Control("DColorMixer", f.body)
     f.mixer:SetAlphaBar(true)
     f.mixer:SetWangs(true)
     f.mixer:SetColor(f.tint)
@@ -279,7 +279,7 @@ local function motionPicker(f)
     local saved = GAMEMODE:GetMenuPreference("sprayMotion", motion:GetString())
     f.motion = sprays.DefaultMotion
     f.motionLabel = label(f, T("picker.motion"), true, not f.frame)
-    f.motionBox = vgui.Create("DComboBox", f)
+    f.motionBox = ui.Control("DComboBox", f)
     f.motionBox:SetSortItems(false)
     for index, name in ipairs(sprays.Motions) do
         f.motionBox:AddChoice(T("picker.motion." .. name:lower()))
@@ -395,7 +395,7 @@ local function build(f)
         f:InvalidateLayout()
     else
         layout(f)
-        f:MakePopup()
+        ui.Popup(f)
     end
     sprays.Request()
     return f
@@ -405,7 +405,7 @@ function GM:AddSpraysTab(frame)
     if frame.joining or not self:FeatureEnabled("sprays") then return end
     -- Keep a single owner for catalog updates and placement replies.
     local picker = self.PHSprayMenu
-    if IsValid(picker) and not picker.frame then picker:Close() end
+    if IsValid(picker) and not picker.frame then ui.CloseQuietly(picker) end
     local tabs = frame.tabs
     local panel = vgui.Create("DPanel", tabs)
     frame.sprays, panel.frame = panel, frame
@@ -430,11 +430,11 @@ local function open(self)
     if IsValid(frame) then
         if not IsValid(frame.sprays) then return end
         frame.tabs:SetActiveTab(frame.sprays.tab)
-        frame:MakePopup()
+        ui.Popup(frame, true)
         return frame.sprays
     end
     local picker = self.PHSprayMenu
-    if IsValid(picker) and not picker.frame then picker:MakePopup() return picker end
+    if IsValid(picker) and not picker.frame then ui.Popup(picker) return picker end
     return build(vgui.Create("DFrame"))
 end
 

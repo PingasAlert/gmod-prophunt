@@ -91,7 +91,7 @@ git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o ../original-hi
 The welcome screen opens when you join. Select **Choose Team** or close the window to continue to team selection. Press **F1** during play to reopen the menu. Closing it now returns you to the game.
 
 - **How to play** explains each role, the Hunter loadout, damage penalties, health rewards and flashlights.
-- **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands.
+- **Controls** lets you [change Prop Hunt shortcuts](#keyboard-shortcuts) and check your Garry's Mod bindings and chat commands. Uncheck **Menu sounds** to silence window and button sounds on this computer. Taunts and gameplay sounds still play. You can also use `ph_menu_sounds 0` to mute the menus or `ph_menu_sounds 1` to turn them back on.
 - **Server rules** shows round timing, taunt intervals, disguise limits and credits. The menu follows the active settings. A change queued for the next round appears when it takes effect.
 - **[Roll the Dice](#roll-the-dice)** shows your team's possible outcomes, the active effect and the time until your next roll.
 - **[Points Shop](#points-shop)** shows your GPoints balance, badges, trails, death effects, Hunter cosmetics and [chat tags](#chat-tags).

@@ -38,6 +38,15 @@ function team.GetScore(id) return score[id] end
 function team.GetColor(id) return {r=100,g=150,b=255} end
 
 local w,h,now=640,480,0
+local clicks,frameNumber=0,1
+local function playSound(sound)
+    assert(sound=="ui/buttonclickrelease.wav","unexpected scoreboard sound "..sound)
+    clicks=clicks+1
+end
+local function expectClicks(count)
+    assert(clicks==count,"expected "..count.." scoreboard clicks, heard "..clicks)
+    clicks,frameNumber=0,frameNumber+1
+end
 local gm,panels,ui={Name="Prop Hunt",TeamBased=true},{},{}
 local function valid(p) return p and not p.removed and (not p.parent or valid(p.parent)) end
 local function create(class,parent)
@@ -103,11 +112,13 @@ local env=setmetatable({
     GetGlobalBool=function(key) assert(key=="InGamemodeVote") return inVote end,
     ScrW=function() return w end, ScrH=function() return h end,
     RealTime=function() return now end, CurTime=function() return now end,
-    surface={SetFont=noop,GetTextSize=function(s) return #s*7,14 end},
+    surface={PlaySound=playSound,SetFont=noop,GetTextSize=function(s) return #s*7,14 end},
+    FrameNumber=function() return frameNumber end,
     math=setmetatable({Clamp=function(v,a,b) return math.max(a,math.min(b,v)) end},{__index=math}),
 },{__index=_G})
 dofile("tests/support/localization.lua")(env)
 assert(loadfile(path.."sh_shop.lua","t",env))()
+assert(loadfile(path.."cl_derma.lua","t",env))()
 assert(loadfile(path.."cl_scoreboard.lua","t",env))()
 
 local function refresh()
@@ -403,22 +414,30 @@ local controls=board.controls
 local card=controls.card
 assert(controls.mouse and not controls.keyboard and not card:IsVisible())
 assert(controls.buttons[me] and controls.buttons[watchers[1]] and not controls.buttons[watchers[3]])
+expectClicks(0)
 controls.buttons[watchers[1]]:DoClick()
+expectClicks(1)
 assert(card:IsVisible() and card.avatar.player==watchers[1] and card.avatar.avatarSize==184)
 assert(card.mute:IsVisible() and card.mute.text=="Mute voice")
 card.mute:DoClick()
+expectClicks(1)
 assert(watchers[1]:IsMuted() and card.mute.text=="Unmute voice")
 card.mute:DoClick()
+expectClicks(1)
 assert(not watchers[1]:IsMuted() and card.mute.text=="Mute voice")
 card.profile:DoClick()
+expectClicks(1)
 assert(watchers[1].profiles==1)
 press("End")
 assert(not card:IsVisible() and not controls.buttons[watchers[1]] and controls.buttons[watchers[3]])
+expectClicks(0)
 controls.buttons[me]:DoClick()
+expectClicks(1)
 assert(card.avatar.player==me and not card.mute:IsVisible())
 card.mute:DoClick()
 assert(not me:IsMuted(), "cannot mute self")
 gm:ScoreboardHide()
+expectClicks(0)
 assert(not valid(controls) and not board.controls and not popupVisible())
 assert(not shoot(true) and not shoot(false) and shoot(true), "release before firing again")
 
@@ -431,7 +450,9 @@ refresh()
 controls=board.controls
 card=controls.card
 assert(not controls.buttons[bot] and controls.buttons[friend],"no bot profile or mute")
+expectClicks(0)
 controls.buttons[friend]:DoClick()
+expectClicks(1)
 friend.kills,friend.muted=20,true
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     w,h=size[1],size[2]
@@ -445,8 +466,10 @@ for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
     assert(card.y>=board.y+board.h and card.y+card.h<=h-96 and 2*card.x+card.w<=w)
 end
 friend.removed=true
+controls.buttons[friend]:DoClick()
 card.mute:DoClick()
 card.profile:DoClick()
+expectClicks(0)
 assert(friend.muted and not friend.profiles, "ignore disconnected players")
 refresh()
 assert(not card:IsVisible() and not controls.buttons[friend])
@@ -463,5 +486,6 @@ inVote=false
 gm:ScoreboardShow()
 assert(leftClick())
 board:Remove()
+expectClicks(0)
 assert(not popupVisible(), "no cursor after Lua refresh")
 print("PASS TAB cursor, attack suppression, avatars, profiles, mute toggles, spectator pages, resize and cleanup")

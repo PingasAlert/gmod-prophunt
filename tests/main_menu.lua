@@ -92,11 +92,17 @@ local function noop() end
 for method in ("SetTitle SetTextInset SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
     "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding " ..
     "SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
-    "SetPlaceholderText SetUpdateOnType SetMultiSelect SetSortable SetHideHeaders SetHeaderHeight " ..
-    "SetDataHeight AddColumn SetChecked"):gmatch("%S+") do ui[method]=noop end
+    "SetPlaceholderText SetUpdateOnType SetMultiSelect SetHideHeaders SetHeaderHeight " ..
+    "SetDataHeight"):gmatch("%S+") do ui[method]=noop end
+function ui:SetSortable(on) self.sortable=on end
+function ui:GetSortable() return self.sortable~=false end
+function ui:AddColumn() return {Header={DoClickInternal=noop}} end
+function ui:SetChecked(on) self.checked=on end
 
 local function clock(t) return ("%02d:%02d"):format(math.floor(t/60),math.floor(t%60)) end
-local function newClient()
+local function newClient(cookies)
+    cookies=cookies or {}
+    local saveSounds
     local gm={Name="Prop Hunt",Author="AMT",Website="https://example.org/repo",TeamBased=true,RoundBased=true,RoundLength=300,
         RoundPostLength=5,SelectClass=true,PHGuide={hunters="Lose 5 HP.",props="Hide for 30 seconds.",light="Flashlight"}}
     function gm:GetTimeLimit() return limit end
@@ -156,7 +162,23 @@ local function newClient()
             assert(k=="fretta_voting_gamemode")
             return {GetBool=function() return voting end}
         end,
-        CreateClientConVar=function(k,default)
+        cookie={
+            GetString=function(k) return cookies[k] end,
+            Set=function(k,v) cookies[k]=v end
+        },
+        cvars={AddChangeCallback=function(key,fn,id)
+            assert(key=="ph_menu_sounds" and id=="PH_MenuSounds")
+            saveSounds=fn
+        end},
+        CreateClientConVar=function(k,default,archive,userinfo,help,min,max)
+            if k=="ph_menu_sounds" then
+                assert(default=="1" and not userinfo and min==0 and max==1)
+                local enabled=true
+                return {GetBool=function() return enabled end,SetBool=function(_,v)
+                    enabled=v
+                    if saveSounds then saveSounds() end
+                end}
+            end
             if k=="ph_sprays_bind" then
                 local active=true
                 return {GetBool=function() return active end,SetBool=function(_,v) active=v end}
@@ -183,6 +205,7 @@ local function newClient()
             LookupKeyBinding=noop,IsKeyDown=noop,
             LookupBinding=function(k) return ({gm_showhelp="f1",gm_showteam="f2",
             ["+jump"]="j",["+attack"]="pgup",["+attack2"]="pgdn"})[k] end},
+        FrameNumber=function() return now end,
         surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*6,14 end},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
@@ -196,6 +219,7 @@ local function newClient()
     assert(loadfile(root.."cl_player_models.lua","t",env))()
     assert(loadfile(root.."cl_main_menu.lua","t",env))()
     assert(loadfile(root.."cl_team_picker.lua","t",env))()
+    env.GM=nil -- GMod clears the registration global before opening the first menu.
     local show=gm.ShowTeam
     function gm:ShowTeam() record("teams") show(self) end
     return gm,env
@@ -236,6 +260,58 @@ local function refresh(gm,dt)
     return f
 end
 local function visible(button) return valid(button) and button:IsVisible() end
+
+-- Model the left-button dispatch used by Derma, including tab changes.
+do
+    local cookies={}
+    local gm,env=newClient(cookies)
+    local sounds,frame={},1
+    env.FrameNumber=function() return frame end
+    env.surface.PlaySound=function(path) sounds[#sounds+1]=path end
+    local function heard(path)
+        assert(#sounds==(path and 1 or 0) and sounds[1]==path, table.concat(sounds,","))
+        frame,sounds=frame+1,{}
+    end
+    local list=gm.PHDerma.Control("DListView")
+    list:AddColumn("Price").Header:DoClickInternal()
+    heard("ui/buttonclickrelease.wav")
+    list:SetSortable(false)
+    list:AddColumn("Status").Header:DoClickInternal()
+    heard()
+    gm:ShowHelp()
+    heard("garrysmod/ui_click.wav")
+    local f=gm.PHMainMenu
+    gm:ShowHelp()
+    local tab=f.tabs:GetItems()[2].Tab
+    heard()
+    tab:DoClickInternal()
+    tab:DoClick()
+    heard("ui/buttonclickrelease.wav")
+    tab:DoClickInternal()
+    tab:DoClick()
+    gm:toggle("models",false)
+    f:Think()
+    heard()
+    f=gm.PHMainMenu
+    assert(f.menuSounds.checked and f.menuSounds:GetText()=="Menu sounds" and f.menuSounds.parent==f.tabs.Controls)
+    f.menuSounds:OnChange(false)
+    heard()
+    assert(cookies.ph_menu_sounds=="0" and not newClient(cookies).PHDerma.MenuSounds:GetBool())
+    f.cancel:DoClick()
+    heard()
+    gm:ShowHelp()
+    f=refresh(gm)
+    assert(not f.menuSounds.checked)
+    for _,kind in ipairs({"open","close","click","select","team"}) do gm.PHDerma.Sound(kind) end
+    f.resetKeys:DoClick()
+    assert(not gm.PHDerma.MenuSounds:GetBool(),"resetting keys must not unmute the menus")
+    heard()
+    f.menuSounds:OnChange(true)
+    heard("ui/buttonclickrelease.wav")
+    assert(cookies.ph_menu_sounds=="1" and newClient(cookies).PHDerma.MenuSounds:GetBool())
+    f.cancel:DoClick()
+    heard("garrysmod/ui_return.wav")
+end
 
 -- Both ways out of the welcome menu must acknowledge the splash exactly once.
 for _,close in ipairs({true,false}) do
@@ -544,6 +620,8 @@ assert(d.empty:GetText():find("No rolls") and not d.status:GetText():find("Ready
 gm.PHDice.Disabled={}
 gm.refreshDice()
 assert(#d.rows==24 and not d.empty:IsVisible() and d.roll:IsEnabled())
+local rollsHeard={}
+env.surface.PlaySound=function(path) rollsHeard[#rollsHeard+1]=path end
 start=now
 d.roll:DoClick()
 expect("")
@@ -570,8 +648,11 @@ refresh(gm,8)
 assert(not d.status:GetText():find("Quick Feet") and d.status:GetText():find("00:52"))
 refresh(gm,52)
 assert(d.roll:IsEnabled())
+assert(#rollsHeard==0,"blocked rolls and state updates should stay quiet")
 d.roll:DoClick()
 d.roll:DoClick()
+assert(#rollsHeard==1 and rollsHeard[1]=="ui/buttonclickrelease.wav","one cue for an accepted roll")
+env.surface.PlaySound=noop
 expect("ph_rtd")
 assert(not gm.PHMainMenu)
 gm:ShowHelp()

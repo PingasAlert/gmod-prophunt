@@ -2,6 +2,16 @@
 local T = GM.PHText
 local keys, ui = GM.PHKeys, GM.PHDerma
 local button, place = ui.Button, ui.Place
+-- A server-supplied gamemode can lose FCVAR_ARCHIVE. Use the same local
+-- preference store as taunt favorites, including edits from the console.
+local soundKey = "ph_menu_sounds"
+ui.MenuSounds = CreateClientConVar(soundKey, "1", false, false,
+    "Play local sounds for Prop Hunt menus and controls.", 0, 1)
+local savedSounds = cookie.GetString(soundKey)
+if savedSounds == "0" or savedSounds == "1" then ui.MenuSounds:SetBool(savedSounds == "1") end
+cvars.AddChangeCallback(soundKey, function()
+    cookie.Set(soundKey, ui.MenuSounds:GetBool() and "1" or "0")
+end, "PH_MenuSounds")
 
 local function label(parent, text, font, alignment)
     local lbl = ui.Label(parent, text, font or "DermaDefault")
@@ -99,7 +109,7 @@ local function addShortcuts(frame, controls)
         line:Dock(TOP)
         line:DockMargin(12, 4, 12, 0)
         line:SetTall(24)
-        local binder = vgui.Create("DBinder", line)
+        local binder = ui.Control("DBinder", line)
         binder:Dock(RIGHT)
         binder:SetWide(124)
         binder:SetDefaultNumber(keys.Default(id))
@@ -140,6 +150,16 @@ end
 
 local function addControls(frame, tabs, gm)
     local controls = page(tabs, T("common.controls"), "keyboard")
+    local sounds = vgui.Create("DCheckBoxLabel", controls)
+    frame.menuSounds = sounds
+    sounds:SetText(T("menu.sounds"))
+    sounds:SetDark(true)
+    sounds:Dock(TOP)
+    sounds:DockMargin(12, 6, 12, 4)
+    function sounds:OnChange(enabled)
+        ui.MenuSounds:SetBool(enabled)
+        if enabled then ui.Sound("click") end
+    end
     local function control(title, key)
         row(controls, title, 20):SetText(key)
     end
@@ -165,7 +185,7 @@ local function addControls(frame, tabs, gm)
 end
 
 local function addPages(frame, gm, previous)
-    local tabs = vgui.Create("DPropertySheet", frame)
+    local tabs = ui.Control("DPropertySheet", frame)
     -- DModelPanel draws the 3D preview at its own alpha during a tab fade.
     -- Switch pages atomically so the preview cannot cover another page.
     tabs:SetFadeTime(0)
@@ -273,7 +293,7 @@ end
 
 local function addActions(frame, gm)
     frame.teams = button(frame, frame.joining and T("menu.choose_team") or T("menu.change_team"), "group", function()
-        frame:Close()
+        ui.CloseQuietly(frame)
         if not frame.joining then gm:ShowTeam() end
     end)
     frame.cancel = button(frame, T("common.close"), "cross", function() frame:Close() end)
@@ -387,6 +407,7 @@ end
 
 local function refresh(frame, gm)
     local pl = LocalPlayer()
+    frame.menuSounds:SetChecked(ui.MenuSounds:GetBool())
     frame.host:SetText(GetHostName())
     frame.players:SetText(T("menu.players", player.GetCount(), game.MaxPlayers()))
     frame.clock:SetText(timeLeft(gm))
@@ -417,7 +438,7 @@ local function open(gm, joining, previous)
         frame:MakePopup()
         return
     end
-    if IsValid(gm.PHTeamPicker) then gm.PHTeamPicker:Close() end
+    if IsValid(gm.PHTeamPicker) then ui.CloseQuietly(gm.PHTeamPicker) end
     frame = vgui.Create("DFrame")
     gm.PHMainMenu = frame
     frame.joining = joining
@@ -476,7 +497,7 @@ local function open(gm, joining, previous)
     end
     layout(frame)
     refresh(frame, gm)
-    frame:MakePopup()
+    ui.Popup(frame, previous ~= nil)
 end
 
 local affectsLayout = {selector=true, shop=true, dice=true, taunts=true, models=true,

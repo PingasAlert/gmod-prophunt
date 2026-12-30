@@ -4,6 +4,7 @@ s.Motions, s.DefaultMotion = {"Still","Pulse","Spin","Sway","Bounce","Slide","Or
 local gm, ui, vars = {PHSprays=s}, {}, {}
 function gm:FeatureEnabled(key) assert(key=="sprays") return not self.disabled end
 local sw, sh, now, voting = 640, 480, 0, false
+local sounds,frameNumber={},1
 local calls, writes, notices, draws = {}, 0, 0, 0
 local account, updates = {}, 0
 function gm:WhenMenuPreferencesReady(callback) return callback() end
@@ -92,10 +93,12 @@ local env=setmetatable({
     GM=gm,GAMEMODE=gm, Color=color, CreateClientConVar=convar, vgui={Create=create},
     ScrW=function() return sw end, ScrH=function() return sh end,
     IsValid=function(v) return v and not v.removed end, CurTime=time,RealTime=time,
+    FrameNumber=function() return frameNumber end,
     GetGlobalBool=function(key) assert(key=="InGamemodeVote") return voting end,
     math=setmetatable({Clamp=function(n,l,h) return math.max(l, math.min(n,h)) end},{__index=math}),
     Material=noop, surface={SetDrawColor=noop,SetMaterial=noop,DrawTexturedRectUV=noop,DrawRect=noop,DrawOutlinedRect=noop,
-        SetFont=noop,GetTextSize=function(t) return #t*6,14 end}, draw={SimpleText=noop},
+        SetFont=noop,GetTextSize=function(t) return #t*6,14 end,
+        PlaySound=function(path) sounds[#sounds+1]=path end}, draw={SimpleText=noop},
     notification={AddLegacy=function() notices=notices+1 end}
 },{__index=_G})
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
@@ -135,6 +138,8 @@ gm.disabled=true
 assert(not gm:OpenSprays() and not gm.PHSprayMenu and #calls==0)
 gm.disabled=false
 local f=gm:OpenSprays()
+assert(#sounds==1 and sounds[1]=="garrysmod/ui_click.wav")
+frameNumber=frameNumber+1
 assert(gm:OpenSprays()==f and #calls==1 and calls[1]=="sync")
 assert(f.index==1 and f.bar.hidden and f.place.enabled and not f.remove.enabled and writes==0)
 assert(f.mixer.class=="DColorMixer" and f.mixer.numbers and f.mixer.alpha)
@@ -162,8 +167,12 @@ for i,name in ipairs(s.Motions) do
     check(f)
     assert(draws==7 and #calls==1)
 end
+assert(#sounds==1,"refocus, layout or programmatic motion selection played a sound")
 f.tiles[3]:DoClick()
+assert(#sounds==2 and sounds[2]=="ui/buttonclickrelease.wav")
+frameNumber=frameNumber+1
 f.mixer:SetColor(color(48,96,140,227))
+assert(#sounds==2,"changing tint played a sound")
 assert(writes==9 and f.index==3 and rgba(f.tint)=="48 96 140 227")
 assert(vars.ph_spray_color.value=="48 96 140 227")
 assert(account.sprayColor=="48 96 140 227" and account.sprayDesign=="art3")
@@ -385,11 +394,13 @@ local function mainMenu()
     return frame, tabs, frame.sprays
 end
 local syncs, prefs=#calls,writes
+sounds,frameNumber={},frameNumber+1
 local frame, tabs, panel=mainMenu()
 assert(f.removed and not gm.PHSprayMenu and not panel.body and #calls==syncs)
 assert(panel.class=="DPanel" and panel.tab and tabs.active==tabs.guide)
 tabs:SetActiveTab(panel.tab)
 assert(gm.PHSprayMenu==panel and not panel.cancel and tabs.changes==1)
+assert(#sounds==0,"moving the standalone picker into F1 played an extra sound")
 assert(#calls==syncs+1 and calls[#calls]=="sync" and writes==prefs)
 assert(panel.index==70 and panel.motionBox.text=="Slide")
 for _,size in ipairs({{592,284},{680,290},{940,550}}) do

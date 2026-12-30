@@ -127,7 +127,7 @@ local env=setmetatable({
         Round=function(n) return math.floor(n+0.5) end},{__index=math}),
     hook={Add=function(event,_,cb) hooks[event]=cb end},
     concommand={Add=function(name,cb) commands[name]=cb end},
-    CurTime=function() return now end,
+    CurTime=function() return now end,FrameNumber=function() return now end,
     surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*8,14 end},
     vgui={Create=create,CursorVisible=noop,GetKeyboardFocus=function() return valid(focus) and focus end},
     util={NetworkStringToID=function(name) assert(name=="PH_SelectorReuse") return 1 end,
@@ -232,16 +232,25 @@ order(42)
 filter(frame,"  AluMinUm ")
 order(71)
 local can=assert(find("DButton",71))
+local heard={}
+env.surface.PlaySound=function(path) heard[#heard+1]=path end
+now=now+1
 can:DoRightClick()
+assert(#heard==1 and heard[1]=="garrysmod/ui_click.wav")
 local details=assert(find("DFrame"))
 assert(details~=frame and details.skin=="Default" and #sent==2, "details shouldn't spend a change")
 assert(find("DLabel",canLore:lower()):GetText()==canLore, "right-click should show the complete flavor text")
 assert(find("DModelPanel").model==models[2].model)
 assert(find("DLabel","pop can"):GetParent()~=can and not find("DLabel","map prop:"),
     "details should use the card title without the map prefix")
+now=now+1
 find("DButton","copy model path"):DoClick()
+assert(#heard==2 and heard[2]=="buttons/button14.wav")
 assert(clipboard==models[2].model and #sent==2 and valid(details),"copying a path is local")
+now=now+1
 can:DoClick()
+assert(#heard==3 and heard[3]=="buttons/button14.wav","closing both windows should not double the selection cue")
+env.surface.PlaySound=noop
 assert(not find("DFrame") and #sent==3 and sent[3][1]=="PH_SelectorChoose" and sent[3][2]==71,
     "select the offered ID, not the filtered card index")
 

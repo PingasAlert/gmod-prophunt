@@ -10,7 +10,8 @@ local function label(parent, bold, align)
     return text
 end
 
-local place = GM.PHDerma.Place
+local ui = GM.PHDerma
+local place = ui.Place
 
 local function preview(parent, hunter)
     local model = vgui.Create("DModelPanel", parent)
@@ -87,7 +88,7 @@ local function addChoice(frame, gm, id, action, description, icon)
         else
             RunConsoleCommand("changeteam", tostring(id))
         end
-        surface.PlaySound("buttons/lightswitch2.wav")
+        ui.Sound("team")
         frame:Close()
     end
     if id == TEAM_HUNTERS or id == TEAM_PROPS then
@@ -145,7 +146,7 @@ function GM:ShowTeam()
     -- F2 can arrive while the welcome screen or F1 menu is open.
     if IsValid(self.PHMainMenu) then
         self.PHMainMenu.skipPicker = true
-        self.PHMainMenu:Close()
+        ui.CloseQuietly(self.PHMainMenu)
     end
     local frame = self.PHTeamPicker
     if IsValid(frame) then
@@ -183,5 +184,5 @@ function GM:ShowTeam()
     end
     layout(frame)
     update(frame, self)
-    frame:MakePopup()
+    ui.Popup(frame)
 end

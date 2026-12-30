@@ -247,6 +247,12 @@ for name in ("SetIcon SetScreenLock SetBright SetMin SetMax SetDecimals " ..
 end
 
 local now,round,playing=10,1,true
+local feedback,frameNumber={},1
+local function expectSound(path)
+    assert(#feedback==(path and 1 or 0) and feedback[1]==path,
+        "expected "..(path or "silence")..", heard "..table.concat(feedback,", "))
+    feedback,frameNumber={},frameNumber+1
+end
 local down,enabled,held,binding=nil,true,false,"C"
 local blocked={}
 local keys={}
@@ -269,6 +275,8 @@ local env=setmetatable({
     chat={AddText=function(message) hints[#hints+1]=message end},
     cookie=cookie,util=util,Color=function(r,g,b,a) return {r=r,g=g,b=b,a=a or 255} end,
     IsValid=valid,LocalPlayer=function() return me end,
+    surface={PlaySound=function(sound) feedback[#feedback+1]=sound end},
+    FrameNumber=function() return frameNumber end,
     ScrW=function() return w end,ScrH=function() return h end,
     CurTime=function() return now end,RealTime=function() return now end,
     GetGlobalBool=function(name) assert(name=="InRound") return playing end,
@@ -284,6 +292,7 @@ assert(loadfile(root.."cl_taunts.lua","t",env))()
 
 local function tick(delta)
     now=now+(delta or 0)
+    frameNumber=frameNumber+1
     hooks.PH_TauntKey()
 end
 local function press(key)
@@ -344,7 +353,9 @@ assert(#sent==0,"ignore C while typing, in another menu or ineligible")
 
 press()
 expect("PH_TauntOpen")
+expectSound()
 local f=open(50,0)
+expectSound("garrysmod/ui_click.wav")
 assert(valid(f) and f.skin=="Default" and #input==0)
 assert(preferenceWrites==0 and writes==0 and #starWrites==0)
 assert(not f.favorites:GetChecked() and f.list.sortColumn==nil)
@@ -374,7 +385,9 @@ assert(#sent==0,"double-click must respect the cooldown")
 tick(3.1)
 assert(f.play:IsEnabled())
 
+feedback={}
 f.pin:DoClick()
+expectSound("ui/buttonclickrelease.wav")
 assert(not f.mouse and not f.keyboard)
 assert(f.title:find("Press C") and f.pin.tooltip:find("Press C"))
 for _,size in ipairs(dofile("tests/support/display_sizes.lua")) do
@@ -387,9 +400,12 @@ end
 blocked.chat=true press() blocked.chat=false
 focus=create("TextEntry") press() focus=nil
 assert(valid(f) and not f.mouse and not f.keyboard,"typing C must not activate the pinned menu")
+expectSound()
 press()
+expectSound("ui/buttonclickrelease.wav")
 assert(valid(f) and f.mouse and f.keyboard and #sent==0,"C returns to the pinned window")
 f.pin:DoClick()
+expectSound("ui/buttonclickrelease.wav")
 gm.PHMainMenu=create("DFrame")
 binding="BACKSPACE"
 tick(1)
@@ -399,16 +415,21 @@ press("C")
 assert(f:IsVisible() and f.pinned and f.title:find("Press BACKSPACE"),"stale pinned key")
 assert(f.pin.tooltip:find("Press BACKSPACE") and f.shortcut:GetText()=="Open this menu with BACKSPACE")
 checkLayout(f)
+expectSound()
 press("BACKSPACE")
+expectSound("ui/buttonclickrelease.wav")
 assert(f.mouse and f.keyboard and not f.pinned and f.title=="Taunt Menu","remapped key did not restore input")
 f.pin:DoClick()
+expectSound("ui/buttonclickrelease.wav")
 enabled=false tick(1)
+expectSound()
 assert(f.mouse and f.keyboard and not f.pin:IsEnabled(),"disabling the shortcut releases a pinned menu")
 enabled=true
 w,h=1920,1080
 tick(1)
 checkLayout(f)
 press("BACKSPACE")
+expectSound("garrysmod/ui_return.wav")
 assert(not valid(f) and #sent==0,"remapped key closes the open menu")
 press("C")
 assert(#sent==0,"old key reopened the menu")
@@ -432,8 +453,10 @@ assert(preferences.tauntPitch==50)
 f.reset:DoClick()
 assert(preferences.tauntPitch==100)
 f.pin:DoClick()
+feedback,frameNumber={},frameNumber+1
 gm.PHMainMenu=create("DFrame")
 enabled=false tick(1)
+expectSound()
 assert(not valid(f) and not f.mouse and not f.keyboard,"disabling the pin stole focus from F1")
 gm.PHMainMenu=nil
 enabled,binding=true,"C"
@@ -539,7 +562,10 @@ local before=preferenceWrites
 first.star:DoClick()
 assert(writes==0,"opening or filtering saved the cookie")
 f.list:SelectItem(second)
+feedback,frameNumber={},frameNumber+1
+second.star:DoClickInternal()
 second.star:DoClick()
+expectSound("ui/buttonclickrelease.wav")
 visible(false,false)
 assert(preferenceWrites==before,"re-sorting after starring saved the sort order again")
 assert(#starWrites==1 and starWrites[1][1]=="sub/Short.ogg" and starWrites[1][2]==false)
@@ -688,6 +714,7 @@ assert(objects[saved]["sub/Short.ogg"] and not objects[saved]["sub/Short.Mp3"],
 -- Consume the whole packet while waiting for the profile. Neither a stale
 -- callback nor a retired window may save preferences, stars or play a clip.
 local stale=f
+feedback,frameNumber={},frameNumber+1
 pending={}
 before=preferenceWrites
 local retired=open(67,0)
@@ -696,9 +723,11 @@ retired.list:DoDoubleClick(1,retired.list.Lines[1])
 f=open(68,0)
 assert(not valid(retired) and #input==0 and #pending==2)
 pending[1]()
+expectSound()
 assert(not f:IsVisible() and gm.PHTauntMenu==f)
 preferences={tauntSort=-2,tauntPitch=180,tauntFavoritesOnly=true}
 pending[2]()
+expectSound("garrysmod/ui_click.wav")
 assert(f:IsVisible() and f.keyboard and not f.favorites:GetChecked() and f.pitch:GetValue()==180)
 assert(f.list.sortColumn==2 and f.list.descending and not f.list.Columns[2].descending)
 stale.pitch:SetValue(99)
@@ -710,12 +739,14 @@ assert(preferenceWrites==before and writes==7 and #starWrites==7 and #sent==0)
 f=open(69,0)
 reset(69)
 pending[3]()
+expectSound()
 assert(not valid(f) and gm.PHTauntMenu==nil)
 f=open(70,0)
 me.side=1
 pending[4]()
 assert(not f:IsVisible())
 tick()
+expectSound()
 assert(not valid(f) and preferenceWrites==before and writes==7 and #starWrites==7 and #sent==0)
 
 pending=nil

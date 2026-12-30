@@ -21,7 +21,8 @@ local function setAllowed(item, flag, value)
     end
 end
 
-local label, button, place = GM.PHDerma.Label, GM.PHDerma.ButtonWithTip, GM.PHDerma.Place
+local ui = GM.PHDerma
+local label, button, place = ui.Label, ui.ButtonWithTip, ui.Place
 
 local function update(panel, note, failed)
     local ready = panel.revision ~= nil and not panel.pending
@@ -47,7 +48,7 @@ local function makeRow(panel)
     row.boxes = {}
     for col, description in ipairs(descriptions) do
         local flag = 2 ^ (col-1)
-        local box = vgui.Create("DCheckBox", row)
+        local box = ui.Control("DCheckBox", row)
         row.boxes[col] = box
         box:SetTooltip(T(description))
         function box:OnChange(value)

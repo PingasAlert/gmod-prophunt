@@ -3,7 +3,7 @@
 local T = GM.PHText
 function GM:CreateTauntAnimation(parent, onSelect)
     local page = vgui.Create("DPanel", parent)
-    local list = vgui.Create("DListView", page)
+    local list = self.PHDerma.Control("DListView", page)
     local preview = vgui.Create("DModelPanel", page)
     local caption = vgui.Create("DLabel", page)
     page.list, page.preview = list, preview
