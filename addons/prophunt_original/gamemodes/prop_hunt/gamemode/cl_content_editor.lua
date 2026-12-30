@@ -1,5 +1,5 @@
 -- Stock Derma, separate from the nine-field gameplay draft on the F1 tab.
-local T, lower = GM.PHText, GM.PHLower
+local T, lower, logical = GM.PHText, GM.PHLower, GM.PHLogicalText
 local c, ui = GM.PHContent, GM.PHDerma
 local label, button, place = ui.DefaultLabel, ui.ButtonWithTip, ui.Place
 
@@ -96,7 +96,8 @@ local function refresh(f, reset)
         -- Keep the catalog IDs, names and details identical to ULX and the
         -- console. Accept both the displayed status and the command token.
         local state = T("admin." .. row.state)
-        local text = table.concat({row.id, row.name, row.state, state, source, row.detail}, " ")
+        local text = table.concat({row.id, row.name, row.state,
+            logical(state), logical(source), row.detail}, " ")
         if lower(text):find(needle, 1, true) then
             local line = list:AddLine(row.id, row.name, state, source, row.detail)
             line.row = row
@@ -165,7 +166,7 @@ local function dialog(f, title, hint, height)
     f.page:SetVisible(false)
     place(label(form,title,true),16,8,534,24)
     local description = label(form,hint)
-    description:SetWrap(true)
+    ui.WrapLabel(description, true)
     place(description,16,32,534,46)
     form.cancel = button(form,T("common.cancel"),"cross",T("admin.back"),function()
         if current() == f and f.form == form and not f.pending then browse(f) end
@@ -198,7 +199,7 @@ local function remove(f, row)
     if shop then
         place(label(form,T("admin.keep_hint")),16,81,534,22)
         local refund = label(form,T("admin.refund_hint", row.item.price),true)
-        refund:SetWrap(true)
+        ui.WrapLabel(refund, true)
         place(refund,16,108,534,50)
         confirm("refund",T("admin.refund"),"coins",T("admin.refund_tip"),372)
     end
@@ -328,6 +329,7 @@ local function add(f)
     end)
     place(save,404,form.height-44,146,28)
     form.controls[#form.controls+1] = save
+    GAMEMODE.PHApplyFonts(form)
 end
 
 function GM:OpenContentEditor()
@@ -342,7 +344,7 @@ function GM:OpenContentEditor()
     f:SetScreenLock(true)
     f.body = vgui.Create("DPanel",f)
     f.status = label(f.body,"")
-    f.status:SetWrap(true)
+    ui.WrapLabel(f.status, true)
     local page = vgui.Create("DPanel",f.body)
     f.page, f.group = page, "badge"
     f.category = ui.Control("DComboBox",page)
@@ -379,7 +381,7 @@ function GM:OpenContentEditor()
         actions(f)
     end
     f.details = label(page,"",true)
-    f.details:SetWrap(true)
+    ui.WrapLabel(f.details, true)
     f.count = label(page,"")
     f.toggle = button(page,T("admin.disable"),nil,T("admin.toggle_tip"),function()
         local row = f.selected

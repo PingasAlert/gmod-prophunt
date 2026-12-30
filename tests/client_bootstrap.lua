@@ -2,7 +2,8 @@
 local root = "addons/prophunt_original/gamemodes/prop_hunt/gamemode/"
 local manifest = "sh_client_files.lua"
 local expected = [[
-    sh_client_files cl_localization cl_notices cl_derma sh_init sh_ulx_convars sh_dice cl_dice sh_shop cl_shop
+    sh_client_files cl_localization cl_language_fonts cl_notices cl_derma cl_language_picker
+    sh_init sh_ulx_convars sh_dice cl_dice sh_shop cl_shop
     cl_chat_tags cl_shop_wearables cl_shop_fall cl_shop_death sh_hulls rotation_lock
     cl_round_hud cl_round_screens cl_spectator cl_prop_health cl_prop_camera cl_prop_orbit
     cl_keybinds sh_sprays cl_spray_art cl_sprays cl_spray_menu cl_selector cl_scoreboard

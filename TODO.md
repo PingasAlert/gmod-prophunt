@@ -234,6 +234,8 @@ Use Garry's Mod's default Derma controls and skin for new interface work. Keep t
 - [x] 8.3 Translate the Prop Selector, all 413 model descriptions, 39 fallback lines, taunt labels, sprays, shop, dice and F1 administration. Preserve custom content and ownership.
 - [x] 8.4 Validate translation keys, substitutions, source content, fallback and GMA packaging.
 - [ ] 8.5 Review the translations with native speakers and check a mixed-language round with friends.
+- [x] 8.6 Add the remaining 26 GMod languages in four batches. Cover all 1,506 phrases per language, multilingual search and Hebrew text layout.
+- [x] 8.7 Add Arabic and Hindi, a local language picker on the welcome screen and F1, and a single refresh for rapid language changes.
 
 ## Friends playtest feedback
 

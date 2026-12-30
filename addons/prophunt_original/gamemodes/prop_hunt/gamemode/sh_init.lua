@@ -46,9 +46,17 @@ function GM:RefreshPropHuntHelp()
     local loadout = grenades == 1
         and help("menu.help.loadout_one", "You start with %d HP and %d SMG grenade.", health, grenades)
         or help("menu.help.loadout", "You start with %d HP and %d SMG grenades.", health, grenades)
+    local hunters = help("menu.help.hunters", "Your blindfold lifts after %d seconds. Find every Prop before time runs out.", HUNTER_BLINDLOCK_TIME)
+    -- Each translated sentence is already in display order.
+    local rtl = self.PHIsRTL and self.PHIsRTL(hunters)
+    local function pair(first, second)
+        if not second then return first end
+        if rtl then return second .. " " .. first end
+        return first .. " " .. second
+    end
     local guide = {
-        hunters = help("menu.help.hunters", "Your blindfold lifts after %d seconds. Find every Prop before time runs out.", HUNTER_BLINDLOCK_TIME)
-            .. " " .. loadout .. " " .. penalty .. " " .. reward,
+        hunters = rtl and table.concat({reward, penalty, loadout, hunters}, " ")
+            or table.concat({hunters, loadout, penalty, reward}, " "),
         props = help("menu.help.props", "You have %d seconds to hide before the Hunters can see. "
             .. "Aim at an object and press Use to copy it. Larger props have more health. "
             .. "Changing disguise keeps your remaining health percentage. Stay hidden until time runs out.", HUNTER_BLINDLOCK_TIME),
@@ -59,11 +67,11 @@ function GM:RefreshPropHuntHelp()
     self.PHGuide = guide
     self.Help = table.concat({
         help("menu.help.intro", "Prop Hunt is a twist on the classic backyard game Hide and Seek."),
-        help("common.props", "Props") .. "\n" .. guide.props .. " " .. help("menu.help.use", "The default Use key is [E]."),
+        help("common.props", "Props") .. "\n" .. pair(guide.props, help("menu.help.use", "The default Use key is [E].")),
         help("common.hunters", "Hunters") .. "\n" .. guide.hunters,
-        help("menu.help.flashlight", "Use your flashlight key (default [F]) to toggle the light.") .. " " .. guide.light,
-        help("menu.help.lock", "Props can press [R] to lock their rotation.") .. (self:FeatureEnabled("orbit")
-            and " " .. help("menu.help.orbit", "Right-click to orbit your Prop without turning it. Right-click again to return to your aim.") or "")
+        pair(help("menu.help.flashlight", "Use your flashlight key (default [F]) to toggle the light."), guide.light),
+        pair(help("menu.help.lock", "Props can press [R] to lock their rotation."), self:FeatureEnabled("orbit")
+            and help("menu.help.orbit", "Right-click to orbit your Prop without turning it. Right-click again to return to your aim."))
     }, "\n\n")
 end
 GM:RefreshPropHuntHelp()

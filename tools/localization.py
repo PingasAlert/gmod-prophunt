@@ -10,8 +10,19 @@ import re
 ADDON = Path(__file__).resolve().parents[1] / "addons/prophunt_original"
 ROOT = ADDON / "resource/localization"
 FALLBACK = ADDON / "gamemodes/prop_hunt/gamemode/cl_english.lua"
-LANGUAGES = ("en", "es-es", "de", "fr", "ru", "pt-br")
+LANGUAGES = (
+    "en", "bg", "cs", "da", "de", "el", "en-pt", "es-es",
+    "et", "fi", "fr", "he", "hr", "hu", "it", "ja",
+    "ko", "lt", "nl", "no", "pl", "pt-br", "pt-pt", "ru",
+    "sk", "sv-se", "th", "tr", "uk", "vi", "zh-cn", "zh-tw",
+    "ar", "hi",
+)
 FIELD = re.compile(r"\{([1-9][0-9]*)\}")
+# Literal commands, bindings and asset locations are part of the instructions.
+LITERAL = re.compile(
+    r"![a-z_]+|\[[EFR]\]|gm_showhelp|GPoints|AGPLv3|ULX|ASCII|Steam|Team Fortress 2|"
+    r"materials/prop_hunt/sprays/|\.png|\.vmt|\n"
+)
 
 
 def read_catalog(path):
@@ -57,6 +68,9 @@ def verify():
             for key, text in source.items():
                 if Counter(FIELD.findall(text)) != Counter(FIELD.findall(phrases[key])):
                     raise ValueError(f"{target}: mismatched placeholders for {key}")
+                missing = Counter(LITERAL.findall(text)) - Counter(LITERAL.findall(phrases[key]))
+                if missing:
+                    raise ValueError(f"{target}: missing literals for {key}: {list(missing)}")
     return english
 
 

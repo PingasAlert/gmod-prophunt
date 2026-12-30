@@ -1,6 +1,6 @@
 -- These preferences belong to Prop Hunt. A new choice takes effect on the
 -- next spawn, without changing cl_playermodel or the current disguise.
-local T, lower = GM.PHText, GM.PHLower
+local T, lower, logical = GM.PHText, GM.PHLower, GM.PHLogicalText
 local hunter = CreateClientConVar("ph_hunter_model", "", true, true)
 local prop = CreateClientConVar("ph_prop_use_hunter_model", "0", true, true)
 local random = {key="", path="models/player/combine_soldier.mdl"}
@@ -83,7 +83,8 @@ local function filter(panel)
     local needle = lower(panel.search:GetText()):match("^%s*(.-)%s*$")
     panel.matches = {}
     for _, entry in ipairs(panel.catalog) do
-        if lower(displayName(entry)):find(needle, 1, true)
+        local name = entry == random and logical(displayName(entry)) or entry.name
+        if lower(name):find(needle, 1, true)
             or (entry ~= random and entry.path:lower():find(needle, 1, true)) then
             panel.matches[#panel.matches+1] = entry
         end

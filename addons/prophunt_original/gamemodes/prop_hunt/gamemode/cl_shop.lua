@@ -1,6 +1,6 @@
 local shop = GM.PHShop
 local OPEN, BUY, EQUIP, REMOVE = 0, 1, 2, 3
-local T, findText = GM.PHText, GM.PHFindText
+local T, findText, fontFor = GM.PHText, GM.PHFindText, GM.PHFont
 
 -- Tags must preview exactly what appears in chat. Keep custom names and
 -- the identifiers that drive sorting, purchases and ownership untouched.
@@ -180,7 +180,7 @@ local function preview(row, item)
         function row.swatch:PaintOver(w, h)
             local mat = row.ready and GAMEMODE.PHSprays.PersonalMaterial(LocalPlayer(), CurTime())
             if not mat then
-                draw.SimpleText(T("shop.no_spray"), "DermaDefault", w/2, h/2, color_white, 1, 1)
+                draw.SimpleText(T("shop.no_spray"), fontFor("DermaDefault"), w/2, h/2, color_white, 1, 1)
                 return
             end
             local wide, tall = mat:Width(), mat:Height()
@@ -286,6 +286,8 @@ local function itemRow(panel, item, height)
         place(self.price, w-232, 0, 98, h)
         place(self.action, w-128, math.floor((h-23)/2), 124, 23)
     end
+    -- Switching categories creates new rows after the menu's initial layout.
+    GAMEMODE.PHApplyFonts(row)
     return row
 end
 
@@ -449,7 +451,7 @@ function GM:AddShopTab(frame)
     panel.balance:SetContentAlignment(6)
     panel.hint = label(panel, "")
     panel.status = label(panel, "")
-    panel.status:SetWrap(true)
+    ui.WrapLabel(panel.status, true)
     -- The round may change while this tab stays open without an account update.
     function panel:Think()
         if not self.showRates or RealTime() < (self.nextRateCheck or 0) then return end

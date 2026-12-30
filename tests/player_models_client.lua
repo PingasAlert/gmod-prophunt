@@ -99,7 +99,8 @@ local env=setmetatable({
         Start=function(name) assert(name=="PH_RequestModels") end,
         SendToServer=function() sent=sent+1 end}
 },{__index=_G})
-dofile("tests/support/localization.lua")(env)
+local mounted = {}
+dofile("tests/support/localization.lua")(env, mounted)
 assert(loadfile(root.."cl_derma.lua","t",env))()
 assert(loadfile(root.."cl_player_models.lua","t",env))()
 local function chunk(first, final, items)
@@ -174,6 +175,10 @@ p.list:Click(2)
 p.list:Click(3)
 assert(previews==1 and writes==0 and p.list.lines[1].selected and p.status.text:find("unavailable"))
 local stale=p.list.lines[1]
+mounted["prophunt.menu.model.random"] = "אקראי"
+search(p,"אקראי")
+assert(#p.list.lines==1, "Search must accept the random option in reading order")
+mounted["prophunt.menu.model.random"] = nil
 search(p,"combine_soldier")
 assert(#p.list.lines==0, "Random should not match its preview's file name")
 search(p,"  [scout] ")

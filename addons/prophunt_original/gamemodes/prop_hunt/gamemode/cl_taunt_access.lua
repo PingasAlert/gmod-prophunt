@@ -212,7 +212,7 @@ function GM:AddTauntAccessTab(frame)
         end)
     end
     panel.status = label(panel, "")
-    panel.status:SetWrap(true)
+    ui.WrapLabel(panel.status, true)
     panel.reload = button(panel, T("admin.reload"), "arrow_rotate_clockwise", T("admin.access.reload_tip"),
         function() request(panel, false) end)
     panel.save = button(panel, T("admin.access.save"), "disk", T("admin.access.save_tip"),

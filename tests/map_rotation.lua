@@ -212,8 +212,20 @@ start(files,"ph_box")
 notice("Waiting for round start",8)
 flags.PH_WaitingForPlayers=true
 notice("Waiting for players to join",8)
+-- Prop Hunt supplies a font mapper. Run it after adding the translated
+-- HUD items, and only when the HUD actually rebuilds.
+local styled
+function client.PHApplyFonts(layout)
+    assert(layout.item and styled~=layout.item)
+    styled=layout.item
+end
+client.PHLanguageRevision=1
+notice("Waiting for players to join",8)
+assert(styled==hud.g_FrettaHUD.item)
+client:RefreshHUD()
 gm:EndOfGame(true)
 notice("Map vote imminent",2)
+assert(styled==hud.g_FrettaHUD.item)
 vars.fretta_voting_enabled=false
 notice("Waiting for players to join",8)
 flags.PH_WaitingForPlayers=false

@@ -1,5 +1,5 @@
 local sprays, ui = GM.PHSprays, GM.PHDerma
-local T, findText = GM.PHText, GM.PHFindText
+local T, findText, fontFor = GM.PHText, GM.PHFindText, GM.PHFont
 local design = CreateClientConVar("ph_spray_design", "", true, false)
 local tint = CreateClientConVar("ph_spray_color", "255 255 255 255", true, false)
 local motion = CreateClientConVar("ph_spray_motion", sprays.Motions[sprays.DefaultMotion], true, false)
@@ -149,7 +149,7 @@ local function bindTile(b, index, entry, position)
     local title = designName(entry)
     local caption = title
     if entry.shortName then
-        surface.SetFont("DermaDefault")
+        surface.SetFont(fontFor("DermaDefault"))
         if surface.GetTextSize(title) > b:GetWide()-8 then
             caption = findText("picker.brief." .. entry.key) or entry.shortName
         end
@@ -192,7 +192,7 @@ local function gallery(f)
             sprays.Draw(f.index, w/2, h/2, math.min(w,h)-12, CurTime(), f.tint, nil, f.motion)
         elseif f.index then
             local text = f.index == sprays.Personal and T("picker.no_personal") or T("picker.missing")
-            draw.SimpleText(text, "DermaDefaultBold", w/2, h/2, color_black, 1, 1)
+            draw.SimpleText(text, fontFor("DermaDefaultBold"), w/2, h/2, color_black, 1, 1)
         end
     end
     f.colorTitle = label(f.body, T("picker.color"), true)
@@ -268,7 +268,7 @@ local function gallery(f)
                 sprays.Draw(self.index, w/2, (h-16)/2, math.min(w,h-16)-10, CurTime(), f.tint, nil, f.motion)
             else
                 local text = self.index == sprays.Personal and T("picker.no_spray") or T("picker.missing")
-                draw.SimpleText(text, "DermaDefault", w/2, (h-16)/2, color_black, 1, 1)
+                draw.SimpleText(text, fontFor("DermaDefault"), w/2, (h-16)/2, color_black, 1, 1)
             end
             if self.index == f.index then outline(w, h) end
         end
@@ -356,7 +356,7 @@ local function build(f)
         if action == 1 and pending then
             -- A delayed reply should never dismiss a different F1 page.
             if not self.frame or self.frame.tabs:GetActiveTab() == self.tab then self:Close() end
-            notification.AddLegacy(T("picker.placed"), NOTIFY_GENERIC, 2)
+            GAMEMODE.PHSprayConfirmation()
             return
         end
         -- The live clock supersedes a server rejection's frozen countdown.
@@ -391,6 +391,7 @@ local function build(f)
     end
     f:RefreshCatalog()
     if f.frame then
+        GAMEMODE.PHApplyFonts(f)
         f.PerformLayout = layout
         f:InvalidateLayout()
     else

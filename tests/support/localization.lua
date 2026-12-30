@@ -13,4 +13,11 @@ return function(env, phrases)
         end
     }
     assert(loadfile(root .. "cl_localization.lua", "t", setmetatable(api, {__index=env})))()
+    local fonts = setmetatable({
+        surface={CreateFont=function() end}, vgui={Register=function() end},
+        FindMetaTable=function() return {SetTooltip=function() end} end
+    }, {__index=env})
+    assert(loadfile(root .. "cl_language_fonts.lua", "t", fonts))()
+    local notices = setmetatable({net={Receive=function() end}}, {__index=env})
+    assert(loadfile(root .. "cl_notices.lua", "t", notices))()
 end

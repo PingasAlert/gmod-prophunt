@@ -26,6 +26,19 @@ local function mount(lang, file)
     end
 end
 
+-- Hebrew is stored in reading order. Display order leaves inserted values intact.
+mount("he", "common")
+mount("he", "picker")
+assert(gm.PHIsHebrew(T("common.props")) and not gm.PHIsHebrew("English"))
+assert(T("common.props") == "םיצפח")
+assert(T("picker.stats") == "תיברמ תואירב\nרמוח\nלקשמ")
+assert(gm.PHLogicalText(T("picker.prop.chair_2")) == "כיסא 2")
+assert(gm.PHVisualText("משחקים ב־Prop Hunt (גרסה 2).") == ".(2 הסרג) Prop Hunt־ב םיקחשמ")
+assert(gm.PHVisualText("לחץ [R]") == "[R] ץחל")
+assert(gm.PHVisualText("כתוב !rtd") == "!rtd בותכ")
+mounted["prophunt.test.rtl"] = "{1} קיבל {2} GPoints."
+assert(T("test.rtl", "Alex 100% {2}", 42) == ".42 GPoints לביק Alex 100% {2}")
+for k in pairs(mounted) do mounted[k] = nil end
 -- A partial download should only fall back for the missing phrases.
 mount("es-es", "common")
 assert(gm.PHTeamName(1) == "Cazadores" and gm.PHTeamName(2) == "Objetos")
@@ -45,9 +58,14 @@ assert(offline.PHText("round.players", "A{2}", 7) == "A{2} (7 Players)")
 -- The callback runs before the engine finishes reloading its table. Only
 -- rebuild after that tick, and ignore callbacks for a replaced gamemode.
 local pending, refreshed, updates = nil, nil, 0
-function env.timer.Simple(delay, callback)
-    assert(delay == 0)
+local add, remove = env.hook.Add, env.hook.Remove
+function env.hook.Add(event, id, callback)
+    assert(event == "Think" and id == "PH_ApplyLanguage")
     pending = callback
+end
+function env.hook.Remove(event, id)
+    assert(event == "Think" and id == "PH_ApplyLanguage")
+    pending = nil
 end
 function gm:RefreshPropHuntHelp() refreshed = self.PHTeamName(1) end
 function env.hook.Run(event)
@@ -68,9 +86,19 @@ env.GAMEMODE = offline
 pending()
 assert(updates == 2 and not offline.PHLanguageRevision)
 env.GAMEMODE = gm
+env.hook.Add, env.hook.Remove = add, remove
 
 assert(gm.PHLower("ÉTÉ ŒUF ÇA ÜBER GROẞ ÑANDÚ AÇÃO ЁЖ ЯЩИК 🎲") ==
     "été œuf ça über groß ñandú ação ёж ящик 🎲")
+assert(gm.PHLower("ŁÓDŹ ŽLUŤOUČKÝ KÔŇ ŐRÜLT ĄŽUOLAS ĐAK ØL") ==
+    "łódź žluťoučký kôň őrült ąžuolas đak øl")
+assert(gm.PHLower("ҐАНОК ЇЖАК ЄНОТ СТІЛ КЪЩА") == "ґанок їжак єнот стіл къща")
+assert(gm.PHLower("ĐIỆN THOẠI TƯỜNG GỖ MŨ BẢO HIỂM") == "điện thoại tường gỗ mũ bảo hiểm")
+assert(gm.PHLower("ΚΥΝΗΓΌΣ") == gm.PHLower("κυνηγός"))
+assert(gm.PHLower("IŞIK İÇİN") == gm.PHLower("ışık için"))
+assert(gm.PHLower("模型 道具 ＢＯＸ 상자 กล่อง קופסה") == "模型 道具 ｂｏｘ 상자 กล่อง קופסה")
+assert(gm.PHLower("MODELS/Chair.MDL") == "models/chair.mdl")
+assert(gm.PHLower("\255A\195É\128Ệ\225\187") == "\255a\195é\128ệ\225\187")
 
 -- Cross-check dynamically assembled translation IDs against the actual stock
 -- data. A renamed English item or a reordered roll must not show stale copy.

@@ -1,6 +1,6 @@
 -- TAB stays a passive HUD panel until a click requests player controls.
 local keys, ui = GM.PHKeys, GM.PHDerma
-local T, teamName = GM.PHText, GM.PHTeamName
+local T, teamName, fontFor = GM.PHText, GM.PHTeamName, GM.PHFont
 
 -- These panels are placed manually. Keep polling live scores, but don't
 -- invalidate Derma layout on every quarter-second refresh.
@@ -24,7 +24,7 @@ end
 local function label(parent, text, align, font)
     local control = vgui.Create("DLabel", parent)
     control:SetDark(true)
-    control:SetFont(font or "DermaDefault")
+    control:SetFont(fontFor(font or "DermaDefault"))
     control:SetContentAlignment(align or 4)
     control:SetText(text)
     return control
@@ -86,6 +86,7 @@ local function newCard(parent)
         pl:SetMuted(not pl:IsMuted())
         updateCard(card, pl)
     end
+    GAMEMODE.PHApplyFonts(card)
     return card
 end
 
@@ -249,7 +250,7 @@ end
 local function groupPages(id, width, interactive)
     local players = team.GetPlayers(id)
     if #players == 0 then return {} end
-    surface.SetFont("DermaDefault")
+    surface.SetFont(fontFor("DermaDefault"))
     local title = id == TEAM_CONNECTING and T("round.connecting")
         or id == TEAM_UNASSIGNED and T("round.unassigned") or teamName(id)
     local prefix = title .. "   "
@@ -280,9 +281,9 @@ local function refresh(board)
     local half = math.floor((w-3*pad)/2)
     local compact = half < 400 or sh < 600
     if board.compact ~= compact then
-        board.host:SetFont(compact and "DermaDefaultBold" or "DermaLarge")
+        board.host:SetFont(fontFor(compact and "DermaDefaultBold" or "DermaLarge"))
         -- Measure localized headings once per layout, not once per player.
-        surface.SetFont("DermaDefaultBold")
+        surface.SetFont(fontFor("DermaDefaultBold"))
         board.killsWidth = math.max(compact and 36 or 56, surface.GetTextSize(T("round.kills")) + 1)
         board.deathsWidth = math.max(compact and 42 or 66, surface.GetTextSize(T("round.deaths")) + 1)
         board.pingWidth = math.max(compact and 36 or 56, surface.GetTextSize(T("round.ping")) + 1)

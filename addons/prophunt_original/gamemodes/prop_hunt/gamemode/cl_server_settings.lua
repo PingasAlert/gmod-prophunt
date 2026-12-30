@@ -150,7 +150,7 @@ function GM:AddServerSettingsTab(frame)
         T("admin.zero"))
     local queued = group(panel, T("admin.queued"), {"hunterHealth", "hunterGrenades", "duration", "hide", "pause"})
     panel.status = label(panel, "")
-    panel.status:SetWrap(true)
+    ui.WrapLabel(panel.status, true)
     panel.content = button(panel, T("admin.manage"), "box", T("admin.manage_tip"), function()
         if GAMEMODE:CanEditServerSettings() then GAMEMODE:OpenContentEditor() end
     end)

@@ -1,5 +1,5 @@
 -- Map names, totals and the local player's choice all come from the server.
-local T, ui = GM.PHText, GM.PHDerma
+local T, ui, fontFor = GM.PHText, GM.PHDerma, GM.PHFont
 local nextRepair = 0
 local function sync()
     nextRepair = RealTime() + 1
@@ -317,5 +317,5 @@ hook.Add("HUDPaint", "PH_MapVote", function()
     local reopen = key and T("round.reopen_vote", key:upper()) or T("round.reopen_command")
     local title = frame.winner ~= 0 and T("round.next_map", frame.maps[frame.winner]) or T("round.map_vote")
     local hint = title .. "   " .. util.ToMinutesSeconds(remaining(frame)) .. "   " .. reopen
-    draw.SimpleTextOutlined(hint, "DermaDefaultBold", ScrW()/2, 32, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    draw.SimpleTextOutlined(hint, fontFor("DermaDefaultBold"), ScrW()/2, 32, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 end)

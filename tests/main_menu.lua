@@ -39,6 +39,9 @@ function ui:SetSkin(s) self.skin=s end
 function ui:SetText(s) self.text=s end
 function ui:GetText() return self.text or "" end
 function ui:SetFont(font) self.font=font end
+function ui:GetFont() return self.font end
+function ui:SetAutoStretchVertical(v) self.stretch=v end
+function ui:SetContentAlignment(a) self.alignment=a end
 function ui:SetDark(dark) self.dark=dark end
 function ui:SetDefaultNumber(code) self.default=code end
 function ui:GetValue() return self.value or 0 end
@@ -89,8 +92,8 @@ function ui:SetActiveTab(tab)
     self.active=tab
 end
 local function noop() end
-for method in ("SetTitle SetTextInset SetBright SetImage SetBackgroundColor SetContentAlignment SetTextColor " ..
-    "SetScreenLock SetWrap SetAutoStretchVertical Dock DockMargin DockPadding " ..
+for method in ("SetTitle SetTextInset SetBright SetImage SetBackgroundColor PerformLayout InvalidateLayout SetTextColor " ..
+    "SetScreenLock SetWrap Dock DockMargin DockPadding " ..
     "SetKeyboardInputEnabled SetFOV SetCamPos SetLookAt SetModel GetEntity " ..
     "SetPlaceholderText SetUpdateOnType SetMultiSelect SetHideHeaders SetHeaderHeight " ..
     "SetDataHeight"):gmatch("%S+") do ui[method]=noop end
@@ -100,7 +103,7 @@ function ui:AddColumn() return {Header={DoClickInternal=noop}} end
 function ui:SetChecked(on) self.checked=on end
 
 local function clock(t) return ("%02d:%02d"):format(math.floor(t/60),math.floor(t%60)) end
-local function newClient(cookies)
+local function newClient(cookies, phrases)
     cookies=cookies or {}
     local saveSounds
     local gm={Name="Prop Hunt",Author="AMT",Website="https://example.org/repo",TeamBased=true,RoundBased=true,RoundLength=300,
@@ -145,6 +148,7 @@ local function newClient(cookies)
         CLIENT=true,GM=gm,GAMEMODE=gm,TEAM_HUNTERS=H,TEAM_PROPS=P,TEAM_UNASSIGNED=U,
         hook={Add=function(event,name,listener)
             if event=="PHFeatureChanged" then listeners[name]=listener end
+            if event=="PHLanguageChanged" and name=="PH_MainMenu" then gm.refreshMenu=listener end
             if event=="PHContentChanged" and name=="PH_Dice" then gm.refreshDice=listener end
         end},
         IsValid=valid,vgui={Create=create},RunConsoleCommand=record,LocalPlayer=function() return me end,
@@ -209,7 +213,8 @@ local function newClient(cookies)
         surface={PlaySound=noop,SetFont=noop,GetTextSize=function(s) return #s*6,14 end},util={ToMinutesSeconds=clock},
         math=setmetatable({Clamp=function(n,a,b) return math.max(a,math.min(n,b)) end},{__index=math})
     },{__index=_G})
-    dofile("tests/support/localization.lua")(env)
+    dofile("tests/support/localization.lua")(env,phrases)
+    function gm:CreatePHLanguagePicker(parent) return create("DComboBox",parent) end
     assert(loadfile(root.."cl_derma.lua","t",env))()
     assert(loadfile(root.."cl_keybinds.lua","t",env))()
     assert(loadfile(root.."sh_dice.lua","t",env))()
@@ -249,7 +254,7 @@ local function refresh(gm,dt)
         assert(f.vote.y+f.vote.h/2==f.map.y+f.map.h/2 and f.vote.y>=f.host.y+f.host.h)
         assert(f.vote.y+f.vote.h<=f.tabs.y and f.vote.w>=#f.vote:GetText()*6+28)
     end
-    checkRow(f,f.host)
+    checkRow(f,f.host,f.language)
     local width=11
     for _,sheet in ipairs(f.tabs:GetItems()) do
         assert(sheet.Tab.tooltip==sheet.Name)
@@ -260,6 +265,99 @@ local function refresh(gm,dt)
     return f
 end
 local function visible(button) return valid(button) and button:IsVisible() end
+
+-- The language hook runs once the new phrases and guide are ready. VGUI can
+-- miss Think calls while the game menu is up, including between switches.
+do
+    local phrases={}
+    local gm,env=newClient(nil,phrases)
+    env.GetHostName=function() return string.rep("Long server name ",8) end
+    local function switch(guide,short)
+        local old=gm.PHMainMenu
+        phrases["prophunt.common.guide"]=guide
+        phrases["prophunt.menu.short.guide"]=short
+        gm.PHGuide={hunters=guide.." H",props=guide.." P",light=guide.." L"}
+        gm.refreshMenu()
+        local f=gm.PHMainMenu
+        assert(valid(f) and not valid(old) and f.joining==old.joining)
+        local first=f.tabs:GetItems()[1]
+        assert(first.Name==guide and first.Tab.tooltip==guide)
+        assert(first.Tab:GetText()==(f.joining and guide or short))
+        assert(f.hunters:GetText()==gm.PHGuide.hunters and f.props:GetText()==gm.PHGuide.props
+            and f.light:GetText()==gm.PHGuide.light)
+        assert(visible(f.language) and f.language.parent==f and f.language.w==172 and f.language.h==24)
+        assert(f.language.y>=f.host.y and f.language.y+f.language.h<=f.host.y+f.host.h)
+        assert(f.host.tooltip==env.GetHostName() and f.host.mouse)
+        checkRow(f,f.host,f.language)
+        return f
+    end
+    gm:ShowSplash()
+    switch("Anleitung","Hilfe")
+    local f=switch("Guía","Guía")
+    assert(f.joining and not valid(gm.PHTeamPicker))
+    expect("")
+    f:Close()
+    expect("seensplash,teams")
+    me.canEdit=true
+    gm:ShowHelp()
+    f=refresh(gm)
+    local settings,access=f.settings,f.tauntAccess
+    settings.requested,settings.requestID=true,17
+    access.requested,access.items=true,{{mask=3,saved=7}}
+    f.tabs:SetActiveTab(access.tab)
+    switch("Anleitung","Hilfe")
+    f=switch("How to play","Help")
+    assert(f.settings==settings and settings.requestID==17 and valid(settings))
+    assert(f.tauntAccess==access and access.items[1].mask==3 and f.tabs:GetActiveTab()==access.tab)
+    assert(refresh(gm,0)==f,"a language switch should not queue another rebuild")
+    f:Close()
+    gm.refreshMenu()
+    assert(not gm.PHMainMenu)
+    me.canEdit=false
+    gm.CreatePHLanguagePicker=nil
+    gm:ShowHelp()
+    f=refresh(gm)
+    assert(not f.language and f.host:GetWide()==f:GetWide()-28)
+    f:Close()
+    expect("")
+end
+
+-- Derma sees the wrapped text, while consumers of GetText see the whole
+-- phrase. Hebrew starts at the right edge and Latin runs stay together.
+do
+    local gm,env=newClient()
+    local text=gm.PHVisualText("א ב 100 HP ג ד\n\nGMod")
+    gm.PHGuide.hunters=text
+    gm:ShowHelp()
+    local lbl=gm.PHMainMenu.hunters
+    local calls=0
+    env.surface.GetTextSize=function(s)
+        calls=calls+1
+        return utf8.len(s)*6,14
+    end
+    lbl:PerformLayout(38,14)
+    assert(lbl:GetText()==text and lbl.alignment==6)
+    assert(lbl.text=="   ב א\n100 HP\n   ד ג\n\nGMod",lbl.text)
+    assert(not lbl.stretch and lbl:GetTall()>=5*14,"preserve all manually wrapped lines")
+    calls=0
+    lbl:PerformLayout(38,70)
+    assert(calls==0,"auto-stretch must not measure the same text twice")
+    lbl:PerformLayout(240,70)
+    assert(lbl.text==text,"widening must discard the previous line breaks")
+    assert(lbl:GetTall()>=3*14 and lbl:GetTall()<4*14)
+    lbl:SetText("ד ג ב א")
+    lbl:PerformLayout(38,14)
+    assert(lbl.text==" ג ב א\n     ד")
+    lbl:SetFont("DermaDefaultBold")
+    env.surface.GetTextSize=function(s) return utf8.len(s)*8,14 end
+    lbl:PerformLayout(38,14)
+    assert(lbl.text==" ב א\n ד ג")
+    lbl:SetText("English stays intact")
+    env.surface.GetTextSize=function() error("LTR text must use native wrapping") end
+    lbl:PerformLayout(38,14)
+    assert(lbl.text=="English stays intact" and lbl.alignment==4 and lbl.stretch)
+    gm.PHMainMenu:Close()
+end
 
 -- Model the left-button dispatch used by Derma, including tab changes.
 do

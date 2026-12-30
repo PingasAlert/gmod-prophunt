@@ -22,7 +22,8 @@ end
 hook.Add("InitPostEntity", "PH_TestLanguages", function()
     if engine.ActiveGamemode() ~= "prop_hunt" or GetHostName() ~= "PH-Languages" then return end
     local gm = GAMEMODE
-    local code = GetConVar("gmod_language"):GetString():lower()
+    local code = gm.PHLanguageCode()
+    local native = GetConVar("ph_language"):GetString() == "auto"
     local source = read("en")
     local target = code == "en" and source or read(code)
     if not next(source) then
@@ -35,10 +36,10 @@ hook.Add("InitPostEntity", "PH_TestLanguages", function()
     for key, text in pairs(source) do
         assert(gm.PHEnglish(key) == text, "English fallback differs for " .. key)
         local expected = assert(target[key], "missing " .. code .. " phrase " .. key)
-        assert(language.GetPhrase("prophunt." .. key) == expected, "native mismatch for " .. key)
-        assert(gm.PHText(key) == expected, "lookup mismatch for " .. key)
+        if native then assert(language.GetPhrase("prophunt." .. key) == expected, "native mismatch for " .. key) end
+        assert(gm.PHText(key) == gm.PHVisualText(expected), "lookup mismatch for " .. key)
         count = count + 1
     end
     for key in pairs(target) do assert(source[key], "unexpected phrase " .. key) end
-    print("[PH8] Verified native phrases", code, count)
+    print(native and "[PH8] Verified native phrases" or "[PH8] Verified override phrases", code, count)
 end)

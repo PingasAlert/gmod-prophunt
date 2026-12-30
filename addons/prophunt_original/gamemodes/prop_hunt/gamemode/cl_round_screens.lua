@@ -1,6 +1,6 @@
 -- Team results come from Fretta. A round ending without a result is
 -- normal in solo practice and is distinct from a simultaneous elimination.
-local T, teamName = GM.PHText, GM.PHTeamName
+local T, teamName, fontFor = GM.PHText, GM.PHTeamName, GM.PHFont
 local DRAW = 1001
 local function playing(side)
     return side == TEAM_HUNTERS or side == TEAM_PROPS
@@ -18,7 +18,7 @@ local margin = 84
 local function label(parent, x, y, w, h, font, align)
     local text = vgui.Create("DLabel", parent)
     text:SetDark(true)
-    text:SetFont(font)
+    text:SetFont(fontFor(font))
     text:SetContentAlignment(align)
     text:SetPos(x, y)
     text:SetSize(w, h)
@@ -53,7 +53,7 @@ local function setup()
     if IsValid(gm.PHRoundScreen) then gm.PHRoundScreen:Remove() end
     -- Reserve the widest translated title up front so the score boxes
     -- stay centered and the panel doesn't jump between start and result.
-    surface.SetFont("DermaLarge")
+    surface.SetFont(fontFor("DermaLarge"))
     width = 384
     for _, key in ipairs({"round.hunter", "round.prop", "round.hunters_win", "round.props_win", "round.draw"}) do
         local pixels = surface.GetTextSize(T(key))

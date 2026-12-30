@@ -29,7 +29,7 @@ end
 local function unavailable()
     if ready and not connected then return end
     connected = false
-    chat.AddText(T("menu.save_failed"))
+    GAMEMODE.PHChatNotice(T("menu.save_failed"))
     finish()
 end
 

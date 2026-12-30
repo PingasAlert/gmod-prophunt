@@ -1,5 +1,5 @@
 -- Prop Hunt's welcome screen and F1 menu share the same stock Derma controls.
-local T = GM.PHText
+local T, fontFor, isRTL = GM.PHText, GM.PHFont, GM.PHIsRTL
 local keys, ui = GM.PHKeys, GM.PHDerma
 local button, place = ui.Button, ui.Place
 -- A server-supplied gamemode can lose FCVAR_ARCHIVE. Use the same local
@@ -34,7 +34,7 @@ local function heading(parent, title, id)
         local c = team.GetColor(id)
         panel:SetBackgroundColor(Color(56+0.78*c.r, 56+0.78*c.g, 56+0.78*c.b))
     end
-    local text = label(panel, title, "DermaDefaultBold")
+    local text = label(panel, title, "DermaDefaultBold", isRTL(title) and 6 or 4)
     text:Dock(FILL)
     text:DockMargin(10, 0, 10, 0)
     return panel
@@ -44,8 +44,7 @@ local function paragraph(parent, text)
     local lbl = label(parent, text)
     lbl:Dock(TOP)
     lbl:DockMargin(12, 6, 12, 8)
-    lbl:SetWrap(true)
-    lbl:SetAutoStretchVertical(true)
+    ui.WrapLabel(lbl)
     return lbl
 end
 
@@ -92,7 +91,7 @@ local function addShortcuts(frame, controls)
     local help = T("menu.key_help")
     local function message(text)
         feedback:SetText(text or help)
-        feedback:SetFont(text and "DermaDefaultBold" or "DermaDefault")
+        feedback:SetFont(fontFor(text and "DermaDefaultBold" or "DermaDefault"))
         feedback:SetTextColor(text and Color(96, 12, 8) or Color(28, 28, 28))
     end
     local reset = button(header, T("menu.reset"), "arrow_refresh", function()
@@ -142,8 +141,7 @@ local function addShortcuts(frame, controls)
     feedback = label(controls, "")
     feedback:Dock(TOP)
     feedback:DockMargin(12, 2, 12, 0)
-    feedback:SetWrap(true)
-    feedback:SetAutoStretchVertical(true)
+    ui.WrapLabel(feedback)
     frame.keyHelp = feedback
     message()
 end
@@ -337,7 +335,7 @@ local function fitTabs(tabs)
     -- Account for the enabled features and the two extra admin tabs.
     local items = tabs:GetItems()
     local width = 11 -- 3px margins and no overlap after the last tab
-    surface.SetFont("DermaDefault")
+    surface.SetFont(fontFor("DermaDefault"))
     for _, item in ipairs(items) do
         -- Stock DTab uses a 16px icon, 20px padding and 5px overlap.
         width = width + surface.GetTextSize(item.Name) + 31
@@ -355,7 +353,13 @@ local function layout(frame)
     local h = math.min(frame.joining and 458 or 640, frame.screenH-20)
     frame:SetSize(w, h)
     frame:Center()
-    place(frame.host, 14, 27, w-28, 34)
+    local hostWidth = w-28
+    if frame.language then
+        local pickerWidth = math.min(172, math.floor(hostWidth/3))
+        place(frame.language, w-14-pickerWidth, 32, pickerWidth, 24)
+        hostWidth = hostWidth-pickerWidth-10
+    end
+    place(frame.host, 14, 27, hostWidth, 34)
     place(frame.mapIcon, 14, 66, 16, 16)
     place(frame.playerIcon, w-323, 66, 16, 16)
     place(frame.players, w-301, 64, 124, 20)
@@ -408,7 +412,14 @@ end
 local function refresh(frame, gm)
     local pl = LocalPlayer()
     frame.menuSounds:SetChecked(ui.MenuSounds:GetBool())
-    frame.host:SetText(GetHostName())
+    local host = GetHostName()
+    if not frame.hostWidth or frame.host:GetText() ~= host then
+        frame.host:SetText(host)
+        frame.host:SetTooltip(host)
+        surface.SetFont(frame.host:GetFont())
+        frame.hostWidth = surface.GetTextSize(host)+2
+    end
+    frame.host:SetMouseInputEnabled(frame.host:GetWide() < frame.hostWidth)
     frame.players:SetText(T("menu.players", player.GetCount(), game.MaxPlayers()))
     frame.clock:SetText(timeLeft(gm))
     refreshMap(frame, pl)
@@ -433,7 +444,7 @@ end
 local function open(gm, joining, previous)
     if GetGlobalBool("InGamemodeVote", false) then return end
     local frame = gm.PHMainMenu
-    if IsValid(frame) then
+    if not previous and IsValid(frame) then
         refresh(frame, gm)
         frame:MakePopup()
         return
@@ -455,10 +466,11 @@ local function open(gm, joining, previous)
     end
     frame.host = label(frame, "", "DermaLarge")
     frame.host:SetBright(true)
+    if gm.CreatePHLanguagePicker then frame.language = gm:CreatePHLanguagePicker(frame) end
     frame.mapIcon, frame.map = info("map")
     frame.map:SetText(game.GetMap())
     frame.map:SetTooltip(game.GetMap())
-    surface.SetFont("DermaDefault")
+    surface.SetFont(fontFor("DermaDefault"))
     frame.mapWidth = surface.GetTextSize(game.GetMap())+2
     frame.voteWidth = math.max(surface.GetTextSize(T("menu.vote")), (surface.GetTextSize(T("menu.vote_sent"))))+36
     frame.playerIcon, frame.players = info("group")
@@ -469,6 +481,7 @@ local function open(gm, joining, previous)
     addPages(frame, gm, previous)
     addActions(frame, gm)
     function frame:OnClose()
+        if gm.PHMainMenu ~= self then return end
         gm.PHMainMenu = nil
         if self.joining then
             RunConsoleCommand("seensplash")
@@ -477,18 +490,15 @@ local function open(gm, joining, previous)
     end
     local baseThink = frame.Think
     function frame:Think()
+        if gm.PHMainMenu ~= self then return end
         baseThink(self)
-        if self.featuresChanged and gm.PHMainMenu == self then
-            -- Replace the contents once per profile update. Closing a
-            -- welcome frame normally would also open the team picker.
-            gm.PHMainMenu = nil
-            open(gm, self.joining, self)
-            self:Remove()
-            return
-        end
         if GetGlobalBool("InGamemodeVote", false) or (self.settings and not gm:CanEditServerSettings()) then
             self.skipPicker = true
             self:Close()
+            return
+        end
+        if self.featuresChanged then
+            open(gm, self.joining, self)
             return
         end
         local resized = self.screenW ~= ScrW() or self.screenH ~= ScrH()
@@ -497,6 +507,9 @@ local function open(gm, joining, previous)
     end
     layout(frame)
     refresh(frame, gm)
+    -- Retain live admin panels before removing the old window. Closing a
+    -- welcome frame normally would also open the team picker.
+    if previous then previous:Remove() end
     ui.Popup(frame, previous ~= nil)
 end
 
@@ -508,7 +521,9 @@ hook.Add("PHFeatureChanged", "PH_MainMenu", function(key)
 end)
 hook.Add("PHLanguageChanged", "PH_MainMenu", function()
     local frame = GAMEMODE.PHMainMenu
-    if IsValid(frame) then frame.featuresChanged = true end
+    -- The new guide and phrases are ready. VGUI Think may be suspended
+    -- while the player is changing language in the game menu.
+    if IsValid(frame) then open(GAMEMODE, frame.joining, frame) end
 end)
 
 -- Fretta normally opens the team picker underneath the splash. Defer it

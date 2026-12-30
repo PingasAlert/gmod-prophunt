@@ -3,8 +3,10 @@ local loader = SERVER and AddCSLuaFile or include
 
 if SERVER then AddCSLuaFile("cl_english.lua") end
 loader("cl_localization.lua")
+loader("cl_language_fonts.lua")
 loader("cl_notices.lua")
 loader("cl_derma.lua") -- sh_init loads the team picker.
+loader("cl_language_picker.lua")
 loader("sh_init.lua")
 loader("sh_ulx_convars.lua")
 loader("sh_dice.lua")

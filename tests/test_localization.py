@@ -14,8 +14,19 @@ import localization as loc
 
 
 class ShippedTranslations(unittest.TestCase):
+    def test_server_registers_every_language_once(self):
+        init = loc.FALLBACK.with_name("init.lua").read_text(encoding="utf-8")
+        languages = re.search(r"local languages = \{([^}]+)\}", init)
+        self.assertIsNotNone(languages)
+        self.assertCountEqual(re.findall(r'"([a-z-]+)"', languages[1]), loc.LANGUAGES)
+        self.assertEqual(len(set(loc.LANGUAGES)), len(loc.LANGUAGES))
+        self.assertIn("ipairs(languages)", init)
+        picker = loc.FALLBACK.with_name("cl_language_picker.lua").read_text(encoding="utf-8")
+        self.assertCountEqual(re.findall(r'\{"([a-z-]+)",', picker), ("auto", *loc.LANGUAGES))
+
     def test_catalogues_and_english_fallback_match(self):
-        self.assertTrue({"en", "es-es", "de", "fr", "ru", "pt-br"} <= set(loc.LANGUAGES))
+        self.assertEqual(loc.LANGUAGES[0], "en")
+        self.assertEqual({p.name for p in loc.ROOT.iterdir() if p.is_dir()}, set(loc.LANGUAGES))
         files = {p.name for p in (loc.ROOT / "en").glob("prophunt_*.properties")}
         for lang in loc.LANGUAGES:
             with self.subTest(lang=lang):
@@ -88,6 +99,15 @@ class CatalogueValidation(unittest.TestCase):
                 with self.subTest(row=row), self.assertRaises(ValueError):
                     self.target.write_text(f"\nprophunt.test.{row}\n", encoding="utf-8")
                     loc.verify()
+
+    def test_keep_commands_bindings_and_line_breaks(self):
+        with patch.object(loc, "ROOT", self.root), patch.object(loc, "LANGUAGES", ("en", "fr")):
+            for token in ("!rtd", "!roll", "[R]", r"\n", "GPoints", "gm_showhelp", "materials/prop_hunt/sprays/"):
+                with self.subTest(token=token):
+                    self.source.write_text(f"\nprophunt.test.name=Use {token} now\n", encoding="utf-8")
+                    self.target.write_text("\nprophunt.test.name=Utiliser\n", encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "missing literals"):
+                        loc.verify()
 
 
 if __name__ == "__main__":

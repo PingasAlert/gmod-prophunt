@@ -21,7 +21,7 @@ Press **C** for [taunts](#taunts) and **G** for [sprays](#moving-sprays). Open *
 
 ### Languages
 
-Prop Hunt follows each player's Garry's Mod language. English, Spanish (Spain), German, French, Russian and Brazilian Portuguese are available. Players on the same server can use different languages. Missing translations fall back to English. See [language support and translation checks](docs/phase8.md) for coverage and hosting notes.
+Prop Hunt supports 34 languages. It follows your Garry's Mod language by default. Use the dropdown at the top of **F1** or the welcome screen to pick a different language, including Arabic and Hindi. Your choice stays on this computer and only affects Prop Hunt. Missing translations fall back to English. See [languages and translation checks](docs/phase8.md) for the full list and review status.
 
 ## Features
 

@@ -2,6 +2,7 @@
 -- of changes left come from the server. A card never sends a model path.
 local keys, ui = GM.PHKeys, GM.PHDerma
 local T, english, lower = GM.PHText, GM.PHEnglish, GM.PHLower
+local logical, fontFor = GM.PHLogicalText, GM.PHFont
 local selector, details
 local nextRequest = 0
 
@@ -254,8 +255,7 @@ local function showInfo(data, title)
         local lbl = label(scroll, text, font or "DermaDefault")
         lbl:Dock(TOP)
         lbl:DockMargin(0, 0, 6, 8)
-        lbl:SetWrap(true)
-        lbl:SetAutoStretchVertical(true)
+        ui.WrapLabel(lbl)
     end
     line(title, "DermaLarge")
     local stats = vgui.Create("Panel", scroll)
@@ -279,7 +279,7 @@ local function showInfo(data, title)
 end
 
 local function fitName(name, width)
-    surface.SetFont("DermaDefaultBold")
+    surface.SetFont(fontFor("DermaDefaultBold"))
     if surface.GetTextSize(name) <= width then return name end
     for i = #name, 2, -1 do
         -- Trim only at UTF-8 character boundaries.
@@ -317,7 +317,7 @@ local function createCard(grid)
         end
         local health = T("picker.health", data.health)
         local description = health .. "  ·  " .. materialName(data.material)
-        surface.SetFont("DermaDefault")
+        surface.SetFont(fontFor("DermaDefault"))
         hp:SetText(surface.GetTextSize(description) <= w-32 and description or health)
         hp:SizeToContents()
         local size = math.min(w-10, h-46)
@@ -440,7 +440,7 @@ local function catalogue(frame, models, usesLeft)
             sorted, nameKeys = {}, {}
             for i, item in ipairs(models) do
                 sorted[i] = item
-                nameKeys[item] = lower(title(item))
+                nameKeys[item] = lower(logical(title(item)))
             end
         end
         table.sort(sorted, function(a, b)
@@ -460,8 +460,9 @@ local function catalogue(frame, models, usesLeft)
         if needle == "" then return true end
         -- Keep source prefixes searchable even though cards omit them.
         if not searches[item] then
+            local materials = materialName(item.material):gsub("[^/]+", logical)
             searches[item] = lower(item.name .. " " .. item.material .. " " .. item.model
-                .. "\n" .. title(item) .. " " .. materialName(item.material))
+                .. "\n" .. logical(title(item)) .. " " .. materials)
         end
         return searches[item]:find(needle, 1, true)
     end
@@ -552,11 +553,12 @@ local function footer(frame, usesLeft)
     row:SetTall(28)
 
     local status = vgui.Create("DLabel", row)
-    status:SetFont("DermaDefaultBold")
+    status:SetFont(fontFor("DermaDefaultBold"))
     status:SetText(T(usesLeft == 1 and "picker.change" or "picker.changes", usesLeft))
     status:SetBright(true)
     status:SizeToContents()
     local hint = vgui.Create("DLabel", row)
+    hint:SetFont(fontFor("DermaDefault"))
     hint:SetText(usesLeft > 0 and T("picker.click") or T("picker.inspect"))
     hint:SizeToContents()
     local toggle = ui.Control("DCheckBoxLabel", row)
@@ -605,9 +607,9 @@ local function open(usesLeft, models)
         if IsValid(details) then ui.CloseQuietly(details) end
         selector = nil
     end
-    ui.Popup(selector)
     footer(selector, usesLeft)
     catalogue(selector, models, usesLeft)
+    ui.Popup(selector)
 end
 
 -- Keep just one compressed offer. Decode fresh rows so old cards and delayed

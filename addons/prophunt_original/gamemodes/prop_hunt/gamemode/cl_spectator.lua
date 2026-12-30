@@ -1,6 +1,6 @@
 -- Fretta owns the camera, target selection and key presses. Only describe
 -- the current view here, including the gap while a lost target is replaced.
-local T, teamName = GM.PHText, GM.PHTeamName
+local T, teamName, fontFor = GM.PHText, GM.PHTeamName, GM.PHFont
 local modes = {
     [OBS_MODE_CHASE] = "round.chase",
     [OBS_MODE_IN_EYE] = "round.first_person",
@@ -33,7 +33,7 @@ end
 local function label(parent, x, y, w, h, alignment, bold)
     local item = vgui.Create("DLabel", parent)
     item:SetDark(true)
-    item:SetFont(bold and "DermaDefaultBold" or "DermaDefault")
+    item:SetFont(fontFor(bold and "DermaDefaultBold" or "DermaDefault"))
     item:SetContentAlignment(alignment)
     item:SetPos(x, y)
     item:SetSize(w, h)

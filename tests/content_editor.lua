@@ -144,6 +144,11 @@ local function choose(control,value)
 end
 local function selectLine(i) f.list:OnRowSelected(i,assert(f.list:GetLine(i))) end
 sizes()
+mounted["prophunt.admin.builtin"] = "מובנה"
+f.search:SetText("מובנה")
+f.search:OnValueChange()
+assert(#f.list.lines>0, "Search must accept translated source names in reading order")
+mounted["prophunt.admin.builtin"] = nil
 f.search:SetText("detective")
 f.search:OnValueChange()
 assert(#f.list.lines==1 and f.list.lines[1].row.id==2)

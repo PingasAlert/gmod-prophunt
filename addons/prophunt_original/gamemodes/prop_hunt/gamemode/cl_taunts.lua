@@ -449,7 +449,7 @@ net.Receive("PH_TauntReset", function()
     local frame = GAMEMODE.PHTauntMenu
     if not IsValid(frame) or token ~= frame.token then return end
     frame:Close()
-    chat.AddText(T("picker.access_changed"))
+    GAMEMODE.PHChatNotice(T("picker.access_changed"))
 end)
 
 hook.Add("Think", "PH_TauntKey", function()

@@ -11,7 +11,14 @@ include("sh_client_files.lua")
 -- Loose multiplayer installs have no Workshop dependency. Only send our
 -- catalogues, never other add-ons' strings in the shared resource folder.
 if resource then
-    for _, code in ipairs({"en", "es-es", "de", "fr", "ru", "pt-br"}) do
+    local languages = {
+        "en", "bg", "cs", "da", "de", "el", "en-pt", "es-es",
+        "et", "fi", "fr", "he", "hr", "hu", "it", "ja",
+        "ko", "lt", "nl", "no", "pl", "pt-br", "pt-pt", "ru",
+        "sk", "sv-se", "th", "tr", "uk", "vi", "zh-cn", "zh-tw",
+        "ar", "hi",
+    }
+    for _, code in ipairs(languages) do
         local folder = "resource/localization/" .. code .. "/"
         for _, name in ipairs(file.Find(folder .. "prophunt_*.properties", "GAME")) do
             resource.AddSingleFile(folder .. name)

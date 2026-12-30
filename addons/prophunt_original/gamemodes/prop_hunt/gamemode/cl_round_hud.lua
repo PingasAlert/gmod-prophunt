@@ -1,5 +1,5 @@
 -- These notices are independent of Fretta's bottom info bar.
-local T = GM.PHText
+local T, fontFor = GM.PHText, GM.PHFont
 local noticeHeight = 32
 local function makeNotice()
     local panel = vgui.Create("DPanel")
@@ -14,7 +14,7 @@ local function makeNotice()
     panel.icon:SetPos(12, (noticeHeight - 16) / 2)
     panel.label = vgui.Create("DLabel", panel)
     panel.label:SetDark(true)
-    panel.label:SetFont("DermaDefaultBold")
+    panel.label:SetFont(fontFor("DermaDefaultBold"))
     panel.label:SetContentAlignment(4)
     panel.label:SetPos(36, 0)
     return panel

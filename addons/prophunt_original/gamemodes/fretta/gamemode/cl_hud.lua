@@ -106,10 +106,7 @@ function GM:RefreshHUD()
 		local notice = vgui.Create( "DHudElement" )
 		notice:SetText( translated( "round.imminent", "Map vote imminent" ) )
 		GAMEMODE:AddHUDItem( notice, 2 )
-		return
-	end
-	
-	if ( RoundWinner and RoundWinner != NULL ) then
+	elseif ( RoundWinner and RoundWinner != NULL ) then
 		GAMEMODE:UpdateHUD_RoundResult( RoundWinner, Alive )
 	elseif ( RoundResult != 0 ) then
 		GAMEMODE:UpdateHUD_RoundResult( RoundResult, Alive )
@@ -122,6 +119,9 @@ function GM:RefreshHUD()
 	else
 		GAMEMODE:UpdateHUD_Alive( InRound )
 	end
+
+	-- Include the team and timer labels added after the bar was created.
+	if GAMEMODE.PHApplyFonts then GAMEMODE.PHApplyFonts( g_FrettaHUD ) end
 	
 end
 
